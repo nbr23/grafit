@@ -1,0 +1,15 @@
+apiVersion: 1
+
+datasources:
+  - name: ConnectQL SQLite
+    type: frser-sqlite-datasource
+    uid: sqlite-datasource
+    access: proxy
+    url: /home/grafana/fit.db
+    isDefault: false
+    editable: false
+    jsonData:
+      path: /home/grafana/fit.db
+      pathOptions: mode=ro&nolock=1
+    secureJsonData: {}
+    version: 1

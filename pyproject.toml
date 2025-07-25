@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "connectql"
+version = "0.1.0"
+description = "Import Garmin FIT files into SQLite database and visualize with Grafana"
+readme = "README.md"
+authors = [
+    {name = "Your Name", email = "your.email@example.com"}
+]
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "fitparse @ git+https://github.com/nbr23/python-fitparse.git",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "black>=23.0",
+    "ruff>=0.1.0",
+]
+
+[project.scripts]
+connectql = "connectql.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/yourusername/connectql"
+Repository = "https://github.com/yourusername/connectql"
+Issues = "https://github.com/yourusername/connectql/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.black]
+line-length = 100
+target-version = ["py38"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
