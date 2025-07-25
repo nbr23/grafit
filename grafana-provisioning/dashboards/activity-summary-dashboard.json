@@ -74,9 +74,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(total_elapsed_time AS REAL) as duration\nFROM session \nWHERE file_hash = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  CAST(total_elapsed_time AS REAL) as duration\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(total_elapsed_time AS REAL) as duration\nFROM session \nWHERE file_hash = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  CAST(total_elapsed_time AS REAL) as duration\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -135,9 +135,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(total_distance AS REAL) / 100000 as distance_km\nFROM session \nWHERE file_hash = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  CAST(total_distance AS REAL) / 1000 as distance_km\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(total_distance AS REAL) / 100000 as distance_km\nFROM session \nWHERE file_hash = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  CAST(total_distance AS REAL) / 1000 as distance_km\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -196,9 +196,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  avg_heart_rate as avg_hr\nFROM session \nWHERE file_hash = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  avg_heart_rate as avg_hr\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  avg_heart_rate as avg_hr\nFROM session \nWHERE file_hash = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  avg_heart_rate as avg_hr\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -257,9 +257,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session \nWHERE file_hash = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  CAST(avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session \nWHERE file_hash = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  CAST(avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -357,9 +357,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(altitude AS REAL) as altitude,\n  heart_rate,\n  CAST(speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE file_hash = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
+          "queryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE _file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(altitude AS REAL) as altitude,\n  heart_rate,\n  CAST(speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE file_hash = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
+          "rawQueryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE _file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
           "refId": "A"
         }
       ],
@@ -446,9 +446,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(altitude AS REAL) as elevation\nFROM record \nWHERE file_hash = '$activity'\n  AND altitude IS NOT NULL\n  AND altitude != ''\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record \nWHERE _file_id = '$activity'\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(altitude AS REAL) as elevation\nFROM record \nWHERE file_hash = '$activity'\n  AND altitude IS NOT NULL\n  AND altitude != ''\nORDER BY timestamp;",
+          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record \nWHERE _file_id = '$activity'\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
           "refId": "A"
         }
       ],
@@ -535,9 +535,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp * 1000 as time,\n  heart_rate\nFROM record \nWHERE file_hash = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp * 1000 as time,\n  heart_rate\nFROM record \nWHERE _file_id = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  heart_rate\nFROM record \nWHERE file_hash = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
+          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  heart_rate\nFROM record \nWHERE _file_id = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
           "refId": "A"
         }
       ],
@@ -624,9 +624,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE file_hash = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE file_hash = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
+          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
           "refId": "A"
         }
       ],
@@ -670,14 +670,14 @@
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT DISTINCT \n  datetime(timestamp, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  file_hash as __value\nFROM session \nWHERE sport = '$activity_type'\nORDER BY timestamp DESC;",
+        "definition": "SELECT DISTINCT \n  datetime(timestamp, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  _file_id as __value\nFROM session \nWHERE sport = '$activity_type'\nORDER BY timestamp DESC;",
         "hide": 0,
         "includeAll": false,
         "label": "Activity",
         "multi": false,
         "name": "activity",
         "options": [],
-        "query": "SELECT DISTINCT \n  datetime(timestamp, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  file_hash as __value\nFROM session \nWHERE sport = '$activity_type'\nORDER BY timestamp DESC;",
+        "query": "SELECT DISTINCT \n  datetime(timestamp, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  _file_id as __value\nFROM session \nWHERE sport = '$activity_type'\nORDER BY timestamp DESC;",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
