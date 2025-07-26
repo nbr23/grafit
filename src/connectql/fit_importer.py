@@ -187,21 +187,12 @@ class FitImporter:
         """Extract data from a FIT message."""
         data = {}
 
-        # Handle timestamp specially
-        if hasattr(message, "timestamp") and message.timestamp:
-            # Convert FIT timestamp to Unix timestamp
-            data["timestamp"] = int(message.timestamp.timestamp())
-
         # Extract all fields
         for field in message.fields:
             if field.value is None:
                 continue
 
             field_name = field.name.lower()
-
-            # Skip timestamp as we handle it above
-            if field_name == "timestamp":
-                continue
 
             # Convert field value to appropriate Python type
             value = self._convert_field_value(field)
@@ -235,6 +226,9 @@ class FitImporter:
 
         if value is None:
             return None
+
+        if field.name == "timestamp":
+            return int(field.value.timestamp())
 
         # Handle different value types
         if isinstance(value, (int, float, str)):
