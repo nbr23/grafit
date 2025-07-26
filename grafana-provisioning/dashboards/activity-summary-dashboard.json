@@ -103,7 +103,7 @@
               }
             ]
           },
-          "unit": "lengthkm"
+          "unit": "lengthm"
         },
         "overrides": []
       },
@@ -360,7 +360,12 @@
           "queryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE _file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
           "queryType": "",
           "rawQueryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE _file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
-          "refId": "A"
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
       "title": "Activity Route",
@@ -417,7 +422,7 @@
               }
             ]
           },
-          "unit": "lengthmillimeters"
+          "unit": "lengthm"
         },
         "overrides": []
       },
@@ -446,10 +451,15 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record \nWHERE _file_id = '$activity'\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record \nWHERE _file_id = '$activity'\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record \nWHERE _file_id = '$activity'\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
-          "refId": "A"
+          "rawQueryText": "SELECT \n  timestamp as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record \nWHERE _file_id = '$activity'\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
       "title": "Elevation Profile",
@@ -535,10 +545,15 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp * 1000 as time,\n  heart_rate\nFROM record \nWHERE _file_id = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp as time,\n  heart_rate\nFROM record \nWHERE _file_id = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  heart_rate\nFROM record \nWHERE _file_id = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
-          "refId": "A"
+          "rawQueryText": "SELECT \n  timestamp as time,\n  heart_rate\nFROM record \nWHERE _file_id = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
       "title": "Heart Rate",
@@ -624,10 +639,15 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp * 1000 as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
-          "refId": "A"
+          "rawQueryText": "SELECT \n  timestamp as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
       "title": "Speed",
@@ -670,14 +690,54 @@
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT DISTINCT \n  datetime(timestamp, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  _file_id as __value\nFROM session \nWHERE sport = '$activity_type'\nORDER BY timestamp DESC;",
+        "definition": "SELECT DISTINCT \n  datetime(timestamp, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  _file_id as __value\nFROM session \nWHERE sport = '$activity_type'\nORDER BY _file_id DESC;",
         "hide": 0,
         "includeAll": false,
         "label": "Activity",
         "multi": false,
         "name": "activity",
         "options": [],
-        "query": "SELECT DISTINCT \n  datetime(timestamp, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  _file_id as __value\nFROM session \nWHERE sport = '$activity_type'\nORDER BY timestamp DESC;",
+        "query": "SELECT DISTINCT \n  datetime(timestamp, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  _file_id as __value\nFROM session \nWHERE sport = '$activity_type'\nORDER BY _file_id DESC;",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT \n  (MIN(timestamp) - 60) as __value,\n  (MIN(timestamp) - 60) as __text\nFROM record \nWHERE _file_id = '$activity'\n  AND timestamp IS NOT NULL;",
+        "hide": 2,
+        "includeAll": false,
+        "label": "Activity Start",
+        "multi": false,
+        "name": "activity_start",
+        "options": [],
+        "query": "SELECT \n  (MIN(timestamp) - 60) as __value,\n  (MIN(timestamp) - 60) as __text\nFROM record \nWHERE _file_id = '$activity'\n  AND timestamp IS NOT NULL;",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT \n  (MAX(timestamp) + 60) as __value,\n  (MAX(timestamp) + 60) as __text\nFROM record \nWHERE _file_id = '$activity'\n  AND timestamp IS NOT NULL;",
+        "hide": 2,
+        "includeAll": false,
+        "label": "Activity End",
+        "multi": false,
+        "name": "activity_end",
+        "options": [],
+        "query": "SELECT \n  (MAX(timestamp) + 60) as __value,\n  (MAX(timestamp) + 60) as __text\nFROM record \nWHERE _file_id = '$activity'\n  AND timestamp IS NOT NULL;",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
@@ -687,8 +747,8 @@
     ]
   },
   "time": {
-    "from": "now-6h",
-    "to": "now"
+    "from": "${activity_start}",
+    "to": "${activity_end}"
   },
   "timepicker": {},
   "timezone": "",
