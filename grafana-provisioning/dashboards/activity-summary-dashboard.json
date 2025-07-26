@@ -257,9 +257,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  CAST(enhanced_avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  CAST(enhanced_avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session \nWHERE _file_id = '$activity'\nLIMIT 1;",
           "refId": "A"
         }
       ],
