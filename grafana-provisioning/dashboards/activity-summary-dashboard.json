@@ -639,9 +639,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp as time,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND enhanced_speed IS NOT NULL\n  AND enhanced_speed != ''\n  AND CAST(enhanced_speed AS REAL) > 0\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  CAST(speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND speed IS NOT NULL\n  AND speed != ''\n  AND CAST(speed AS REAL) > 0\nORDER BY timestamp;",
+          "rawQueryText": "SELECT \n  timestamp as time,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh\nFROM record \nWHERE _file_id = '$activity'\n  AND enhanced_speed IS NOT NULL\n  AND enhanced_speed != ''\n  AND CAST(enhanced_speed AS REAL) > 0\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
