@@ -103,7 +103,7 @@
               }
             ]
           },
-          "unit": "lengthm"
+          "unit": "lengthkm"
         },
         "overrides": []
       },
@@ -164,7 +164,7 @@
               }
             ]
           },
-          "unit": "short"
+          "unit": "bmp"
         },
         "overrides": []
       },
@@ -314,6 +314,7 @@
               "showLegend": false,
               "style": {
                 "color": {
+                  "field": "speed_kmh",
                   "fixed": "red"
                 },
                 "opacity": 0.8,
