@@ -357,9 +357,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE _file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
+          "queryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE _file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE _file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
+          "rawQueryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record \nWHERE _file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
