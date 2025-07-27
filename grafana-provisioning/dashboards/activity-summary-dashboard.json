@@ -750,9 +750,7 @@
     "from": "${activity_start}",
     "to": "${activity_end}"
   },
-  "timepicker": {
-    "hidden": true
-  },
+  "timepicker": {},
   "timezone": "",
   "title": "Activity Summary",
   "uid": "activity-summary",
