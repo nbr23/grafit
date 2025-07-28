@@ -274,7 +274,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
+            "mode": "continuous-GrYlRd"
           },
           "custom": {
             "hideFrom": {
@@ -302,11 +302,11 @@
         },
         "controls": {
           "mouseWheelZoom": true,
-          "showAttribution": true,
+          "showAttribution": false,
           "showDebug": false,
-          "showMeasure": false,
+          "showMeasure": true,
           "showScale": false,
-          "showZoom": true
+          "showZoom": false
         },
         "layers": [
           {
