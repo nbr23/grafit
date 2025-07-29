@@ -939,46 +939,6 @@
         "skipUrlSync": false,
         "sort": 0,
         "type": "query"
-      },
-      {
-        "current": {},
-        "datasource": {
-          "type": "frser-sqlite-datasource",
-          "uid": "sqlite-datasource"
-        },
-        "definition": "SELECT \n  (MIN(timestamp) - 60) as __value,\n  (MIN(timestamp) - 60) as __text\nFROM record \nWHERE _file_id = '$activity'\n  AND timestamp IS NOT NULL;",
-        "hide": 2,
-        "includeAll": false,
-        "label": "Activity Start",
-        "multi": false,
-        "name": "activity_start",
-        "options": [],
-        "query": "SELECT \n  (MIN(timestamp) - 60) as __value,\n  (MIN(timestamp) - 60) as __text\nFROM record \nWHERE _file_id = '$activity'\n  AND timestamp IS NOT NULL;",
-        "refresh": 2,
-        "regex": "",
-        "skipUrlSync": false,
-        "sort": 0,
-        "type": "query"
-      },
-      {
-        "current": {},
-        "datasource": {
-          "type": "frser-sqlite-datasource",
-          "uid": "sqlite-datasource"
-        },
-        "definition": "SELECT \n  (MAX(timestamp) + 60) as __value,\n  (MAX(timestamp) + 60) as __text\nFROM record \nWHERE _file_id = '$activity'\n  AND timestamp IS NOT NULL;",
-        "hide": 2,
-        "includeAll": false,
-        "label": "Activity End",
-        "multi": false,
-        "name": "activity_end",
-        "options": [],
-        "query": "SELECT \n  (MAX(timestamp) + 60) as __value,\n  (MAX(timestamp) + 60) as __text\nFROM record \nWHERE _file_id = '$activity'\n  AND timestamp IS NOT NULL;",
-        "refresh": 2,
-        "regex": "",
-        "skipUrlSync": false,
-        "sort": 0,
-        "type": "query"
       }
     ]
   },
