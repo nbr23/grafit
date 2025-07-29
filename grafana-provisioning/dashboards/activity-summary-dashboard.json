@@ -46,8 +46,7 @@
       "pluginVersion": "10.0.0",
       "transparent": true,
       "type": "text"
-    },
-{
+    },{
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "sqlite-datasource"
@@ -265,7 +264,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
+        "w": 3,
         "x": 12,
         "y": 1
       },
@@ -333,8 +332,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 16,
+        "w": 3,
+        "x": 15,
         "y": 1
       },
       "id": 4,
@@ -396,8 +395,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 20,
+        "w": 3,
+        "x": 18,
         "y": 1
       },
       "id": 11,
@@ -436,6 +435,70 @@
         }
       ],
       "title": "Calories",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "lengthm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 1
+      },
+      "id": 13,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT CAST(total_ascent AS REAL) as total_ascent FROM session WHERE _file_id = 'Activity_2025-07-01-08-37-45_20250701' LIMIT 1;",
+          "queryType": "",
+          "rawQueryText": "SELECT CAST(total_ascent AS REAL) as total_ascent FROM session WHERE _file_id = '$activity' LIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Ascent",
       "type": "stat"
     },
     {
