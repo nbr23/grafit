@@ -747,10 +747,6 @@
       }
     ]
   },
-  "time": {
-    "from": "${activity_start}",
-    "to": "${activity_end}"
-  },
   "timepicker": {},
   "timezone": "",
   "title": "Activity Summary",
