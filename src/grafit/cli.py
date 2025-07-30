@@ -1,4 +1,4 @@
-"""Command-line interface for ConnectQL."""
+"""Command-line interface for GraFIT."""
 
 import argparse
 import sys
@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from .schema_generator import generate_schema
-from .database import ConnectQLDatabase
+from .database import GraFITDatabase
 from .fit_importer import FitImporter
 
 
@@ -46,7 +46,7 @@ def cmd_init_database(args):
         sys.exit(1)
 
     try:
-        db = ConnectQLDatabase(str(db_path))
+        db = GraFITDatabase(str(db_path))
         db.initialize_schema(str(schema_path))
 
         version = db.get_schema_version()
@@ -86,11 +86,11 @@ def cmd_import(args):
             schema = generate_schema(str(profile_path))
 
             # Create database and initialize with schema
-            db = ConnectQLDatabase(str(db_path))
+            db = GraFITDatabase(str(db_path))
             db.execute_schema(schema)
             print(f"✓ Database created and initialized: {db_path}")
         else:
-            db = ConnectQLDatabase(str(db_path))
+            db = GraFITDatabase(str(db_path))
 
         importer = FitImporter(db)
 
@@ -154,7 +154,7 @@ def cmd_database_stats(args):
         sys.exit(1)
 
     try:
-        db = ConnectQLDatabase(str(db_path))
+        db = GraFITDatabase(str(db_path))
 
         version = db.get_schema_version()
         stats = db.get_import_stats()
@@ -188,7 +188,7 @@ def setup_logging(verbose: bool):
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        prog="connectql", description="Import Garmin FIT files into SQLite database"
+        prog="grafit", description="Import Garmin FIT files into SQLite database"
     )
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")

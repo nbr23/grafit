@@ -58,7 +58,7 @@ def generate_table_schema(message_name: str, message_type, profile) -> str:
         "id INTEGER PRIMARY KEY AUTOINCREMENT",
         "_file_hash TEXT NOT NULL",  # For deduplication
         "_file_id TEXT",  # Human-readable identifier: dirname_filename_startdate
-        "timestamp INTEGER",  # FIT timestamp if available
+        "timestamp DATETIME",  # FIT timestamp if available
         "_local_timestamp DATETIME DEFAULT CURRENT_TIMESTAMP",  # When imported
     ]
 
@@ -165,7 +165,7 @@ def generate_schema(profile_path: str) -> str:
 
     # Add metadata table for tracking schema version and migrations
     metadata_table = """-- METADATA TABLE for schema versioning
-CREATE TABLE IF NOT EXISTS _connectql_metadata (
+CREATE TABLE IF NOT EXISTS _grafit_metadata (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -173,8 +173,8 @@ CREATE TABLE IF NOT EXISTS _connectql_metadata (
 );
 
 -- Insert initial schema version
-INSERT OR IGNORE INTO _connectql_metadata (key, value) VALUES ('schema_version', '1.0.0');
-INSERT OR IGNORE INTO _connectql_metadata (key, value) VALUES ('generated_from_sdk', '21.141');"""
+INSERT OR IGNORE INTO _grafit_metadata (key, value) VALUES ('schema_version', '1.0.0');
+INSERT OR IGNORE INTO _grafit_metadata (key, value) VALUES ('generated_from_sdk', '21.141');"""
 
     schema_parts.append(metadata_table)
 

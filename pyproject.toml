@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "connectql"
+name = "grafit"
 version = "0.1.0"
 description = "Import Garmin FIT files into SQLite database and visualize with Grafana"
 readme = "README.md"
@@ -24,12 +24,12 @@ dev = [
 ]
 
 [project.scripts]
-connectql = "connectql.cli:main"
+grafit = "grafit.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/yourusername/connectql"
-Repository = "https://github.com/yourusername/connectql"
-Issues = "https://github.com/yourusername/connectql/issues"
+Homepage = "https://github.com/nbr23/grafit"
+Repository = "https://github.com/nbr23/grafit"
+Issues = "https://github.com/nbr23/grafit/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

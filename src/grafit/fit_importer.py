@@ -7,15 +7,15 @@ from typing import Dict, Any, List, Optional, Union, Generator
 from datetime import datetime
 import fitparse
 
-from .database import ConnectQLDatabase, calculate_file_hash
+from .database import GraFITDatabase, calculate_file_hash
 
 logger = logging.getLogger(__name__)
 
 
 class FitImporter:
-    """Handles importing FIT files into the ConnectQL database."""
+    """Handles importing FIT files into the GraFIT database."""
 
-    def __init__(self, database: ConnectQLDatabase):
+    def __init__(self, database: GraFITDatabase):
         """Initialize the FIT importer."""
         self.db = database
 

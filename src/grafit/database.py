@@ -1,4 +1,4 @@
-"""Database connection and initialization for ConnectQL."""
+"""Database connection and initialization for GraFIT."""
 
 import sqlite3
 import hashlib
@@ -10,8 +10,8 @@ from contextlib import contextmanager
 logger = logging.getLogger(__name__)
 
 
-class ConnectQLDatabase:
-    """Manages SQLite database connections and operations for ConnectQL."""
+class GraFITDatabase:
+    """Manages SQLite database connections and operations for GraFIT."""
 
     def __init__(self, db_path: str):
         """Initialize database connection."""
@@ -235,7 +235,7 @@ class ConnectQLDatabase:
         try:
             cursor.execute(
                 """
-                SELECT value FROM _connectql_metadata 
+                SELECT value FROM _grafit_metadata
                 WHERE key = 'schema_version'
             """
             )
@@ -254,7 +254,7 @@ class ConnectQLDatabase:
                 """
                 SELECT name FROM sqlite_master 
                 WHERE type='table' AND name NOT LIKE 'sqlite_%'
-                AND name != '_connectql_metadata'  -- Exclude only our metadata table
+                AND name != '_grafit_metadata'  -- Exclude only our metadata table
                 ORDER BY name
             """
             )
