@@ -13,7 +13,7 @@ authors = [
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-    "fitparse @ git+https://github.com/nbr23/python-fitparse.git",
+    "python-fitparse>=2.0.4",
 ]
 
 [project.optional-dependencies]
