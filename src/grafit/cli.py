@@ -79,8 +79,14 @@ def cmd_provisioning_install(args):
     source = resources.files("grafit") / "provisioning"
     with resources.as_file(source) as src_path:
         if dest.exists():
-            shutil.rmtree(dest)
-        shutil.copytree(src_path, dest)
+            for child in dest.iterdir():
+                if child.is_dir() and not child.is_symlink():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+            shutil.copytree(src_path, dest, dirs_exist_ok=True)
+        else:
+            shutil.copytree(src_path, dest)
 
     print(f"Provisioning files installed to {dest}")
 
