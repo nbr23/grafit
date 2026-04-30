@@ -1,0 +1,443 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "grafana"
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 100,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<script>\n(function() {\n    if (window.myButtonClickHandler) {\n        return;\n    }\n    window.myButtonClickHandler = true;\n\n    const selector = 'button[data-testid=\"time-series-zoom-to-data\"]';\n\n    const findAndClickButton = () => {\n        const button = document.querySelector(selector);\n        if (button) {\n            button.click();\n        }\n    };\n    const observer = new MutationObserver((mutations) => {\n        findAndClickButton();\n    });\n    observer.observe(document.body, {\n        childList: true,\n        subtree: true\n    });\n    setTimeout(findAndClickButton, 500);\n})();\n</script>",
+        "mode": "html"
+      },
+      "pluginVersion": "10.0.0",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT COUNT(DISTINCT file_hash) as activities\nFROM session\nWHERE sport LIKE '$sport';",
+          "queryType": "",
+          "rawQueryText": "SELECT COUNT(DISTINCT file_hash) as activities\nFROM session\nWHERE sport LIKE '$sport';",
+          "refId": "A"
+        }
+      ],
+      "title": "Activities",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT COUNT(*) as gps_points\nFROM record r\nJOIN session s ON r.file_hash = s.file_hash\nWHERE r.position_lat IS NOT NULL\n  AND r.position_lat != ''\n  AND s.sport LIKE '$sport';",
+          "queryType": "",
+          "rawQueryText": "SELECT COUNT(*) as gps_points\nFROM record r\nJOIN session s ON r.file_hash = s.file_hash\nWHERE r.position_lat IS NOT NULL\n  AND r.position_lat != ''\n  AND s.sport LIKE '$sport';",
+          "refId": "A"
+        }
+      ],
+      "title": "GPS Points",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session\nWHERE sport LIKE '$sport';",
+          "queryType": "",
+          "rawQueryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session\nWHERE sport LIKE '$sport';",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Distance",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "lengthm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session\nWHERE sport LIKE '$sport';",
+          "queryType": "",
+          "rawQueryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session\nWHERE sport LIKE '$sport';",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Ascent",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-GrYlRd"
+          },
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 16,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "id": 5,
+      "options": {
+        "basemap": {
+          "config": {},
+          "name": "Layer 0",
+          "type": "default"
+        },
+        "controls": {
+          "mouseWheelZoom": true,
+          "showAttribution": false,
+          "showDebug": false,
+          "showMeasure": true,
+          "showScale": false,
+          "showZoom": true
+        },
+        "layers": [
+          {
+            "config": {
+              "weight": {
+                "fixed": 1
+              },
+              "radius": 10,
+              "blur": 15,
+              "opacity": 0.6
+            },
+            "location": {
+              "coords": {
+                "lat": "position_lat",
+                "lon": "position_long"
+              },
+              "latitude": "position_lat",
+              "longitude": "position_long",
+              "mode": "coords"
+            },
+            "name": "GPS Heatmap",
+            "tooltip": true,
+            "type": "heatmap"
+          }
+        ],
+        "tooltip": {
+          "mode": "details"
+        },
+        "view": {
+          "allLayers": true,
+          "id": "fit",
+          "lastOnly": false,
+          "lat": 0,
+          "lon": 0,
+          "padding": 10,
+          "zoom": 15
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.file_hash = s.file_hash\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND r.id % 5 = 0;",
+          "queryType": "",
+          "rawQueryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.file_hash = s.file_hash\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND r.id % 5 = 0;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "GPS Heatmap",
+      "type": "geomap"
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": [
+    "garmin",
+    "gps",
+    "heatmap"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT DISTINCT\n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v\nWHERE sport IS NOT NULL\n  AND sport != ''\nORDER BY __text;",
+        "hide": 0,
+        "includeAll": true,
+        "allValue": "%",
+        "label": "Sport",
+        "multi": false,
+        "name": "sport",
+        "options": [],
+        "query": "SELECT DISTINCT\n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v\nWHERE sport IS NOT NULL\n  AND sport != ''\nORDER BY __text;",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      }
+    ]
+  },
+  "timepicker": {},
+  "timezone": "",
+  "title": "GPS Heatmap",
+  "uid": "gps-heatmap",
+  "version": 1,
+  "weekStart": ""
+}
