@@ -35,17 +35,12 @@
       },
       "id": 100,
       "options": {
-        "code": {
-          "language": "plaintext",
-          "showLineNumbers": false,
-          "showMiniMap": false
-        },
-        "content": "<script>\n(function() {\n    if (window.myButtonClickHandler) {\n        return;\n    }\n    window.myButtonClickHandler = true;\n\n    const selector = 'button[data-testid=\"time-series-zoom-to-data\"]';\n\n    const findAndClickButton = () => {\n        const button = document.querySelector(selector);\n        if (button) {\n            button.click();\n        }\n    };\n    const observer = new MutationObserver((mutations) => {\n        findAndClickButton();\n    });\n    observer.observe(document.body, {\n        childList: true,\n        subtree: true\n    });\n    setTimeout(findAndClickButton, 500);\n})();\n</script>",
-        "mode": "html"
+        "html": "<div></div>",
+        "renderOnMount": true,
+        "onRender": "if (window.myButtonClickHandler) return;\nwindow.myButtonClickHandler = true;\nconst selector = 'button[data-testid=\"time-series-zoom-to-data\"]';\nconst findAndClickButton = () => { const b = document.querySelector(selector); if (b) b.click(); };\nconst observer = new MutationObserver(() => findAndClickButton());\nobserver.observe(document.body, { childList: true, subtree: true });\nsetTimeout(findAndClickButton, 500);"
       },
-      "pluginVersion": "10.0.0",
       "transparent": true,
-      "type": "text"
+      "type": "gapit-htmlgraphics-panel"
     },
     {
       "datasource": {

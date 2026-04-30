@@ -30,16 +30,12 @@
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
       "id": 100,
       "options": {
-        "code": {
-          "language": "plaintext",
-          "showLineNumbers": false,
-          "showMiniMap": false
-        },
-        "content": "<script>\n(function() {\n    if (window.myButtonClickHandler) return;\n    window.myButtonClickHandler = true;\n    const selector = 'button[data-testid=\"time-series-zoom-to-data\"]';\n    const findAndClickButton = () => {\n        const button = document.querySelector(selector);\n        if (button) button.click();\n    };\n    const observer = new MutationObserver(() => findAndClickButton());\n    observer.observe(document.body, {childList: true, subtree: true});\n    setTimeout(findAndClickButton, 500);\n})();\n</script>",
-        "mode": "html"
+        "html": "<div></div>",
+        "renderOnMount": true,
+        "onRender": "if (window.myButtonClickHandler) return;\nwindow.myButtonClickHandler = true;\nconst selector = 'button[data-testid=\"time-series-zoom-to-data\"]';\nconst findAndClickButton = () => { const b = document.querySelector(selector); if (b) b.click(); };\nconst observer = new MutationObserver(() => findAndClickButton());\nobserver.observe(document.body, { childList: true, subtree: true });\nsetTimeout(findAndClickButton, 500);"
       },
       "transparent": true,
-      "type": "text"
+      "type": "gapit-htmlgraphics-panel"
     },
     {
       "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },

@@ -14,7 +14,7 @@ services:
     command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && uvx grafit init /db/fit.db && uvx grafit import /garmin /db/fit.db"
 
   grafana:
-    image: grafana/grafana-oss:10.4.0
+    image: grafana/grafana-oss:latest
     depends_on:
       grafit-init:
         condition: service_completed_successfully
@@ -22,11 +22,10 @@ services:
       - 3000:3000
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=secret
-      - GF_INSTALL_PLUGINS=frser-sqlite-datasource
+      - GF_PLUGINS_PREINSTALL_SYNC=frser-sqlite-datasource,gapit-htmlgraphics-panel
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
       - GF_AUTH_DISABLE_LOGIN_FORM=true
-      - GF_PANELS_DISABLE_SANITIZE_HTML=true
     volumes:
       - grafit_grafana_data:/var/lib/grafana
       - grafit_db:/home/grafana

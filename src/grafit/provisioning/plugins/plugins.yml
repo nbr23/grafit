@@ -3,3 +3,5 @@ apiVersion: 1
 apps:
   - type: frser-sqlite-datasource
     disabled: false
+  - type: gapit-htmlgraphics-panel
+    disabled: false
