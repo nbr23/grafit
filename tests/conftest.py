@@ -3,9 +3,8 @@ from pathlib import Path
 
 from grafit.db import Database
 
-PROJECT_ROOT = Path(__file__).parent.parent
-ACTIVITY_DIR = PROJECT_ROOT / "data" / "GARMIN" / "Activity"
-SAMPLE_FIT = ACTIVITY_DIR / "2024-01-04-13-20-43.fit"
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
+SAMPLE_FIT = FIXTURES_DIR / "sample.fit"
 
 
 @pytest.fixture
@@ -17,7 +16,12 @@ def db(tmp_path):
 
 
 @pytest.fixture
-def sample_fit():
+def sample_fit(tmp_path):
     if not SAMPLE_FIT.exists():
         pytest.skip("Sample FIT file not available")
-    return SAMPLE_FIT
+    dated_name = "2024-01-04-13-20-43.fit"
+    activity_dir = tmp_path / "Activity"
+    activity_dir.mkdir()
+    dest = activity_dir / dated_name
+    dest.write_bytes(SAMPLE_FIT.read_bytes())
+    return dest
