@@ -8,10 +8,11 @@ services:
     image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
     volumes:
       - ./GARMIN:/garmin:ro
+      - .:/src:ro
       - grafit_db:/db
       - grafit_provisioning:/provisioning
     entrypoint: sh
-    command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && uvx grafit init /db/fit.db && uvx grafit import /garmin /db/fit.db"
+    command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx --from /src grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && uvx --from /src grafit init /db/fit.db && uvx --from /src grafit import /garmin /db/fit.db"
 
   grafana:
     image: grafana/grafana-oss:latest
