@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grafit"
-version = "0.1.0"
+version = "1.0.0"
 description = "Import Garmin FIT files into SQLite database and visualize with Grafana"
 readme = "README.md"
 authors = [
