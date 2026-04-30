@@ -42,6 +42,8 @@ Global flag: `-v` / `--verbose` for debug logging.
 
 A `docker-compose.yml` is provided to run Grafana with the SQLite datasource plugin against `./fit_data.db` and the bundled dashboards mounted from `./grafana-provisioning`.
 
+> **Note:** the bundled compose file enables anonymous admin access and disables the login form. It is intended for local use only — do not expose it to a network.
+
 ```
 uvx grafit init fit_data.db
 uvx grafit import /path/to/fit/files fit_data.db

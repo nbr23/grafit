@@ -1,0 +1,18 @@
+volumes:
+  grafit_grafana_data:
+services:
+  grafana:
+    image: grafana/grafana-oss:latest
+    ports:
+      - 3000:3000
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=secret
+      - GF_INSTALL_PLUGINS=frser-sqlite-datasource
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+      - GF_PANELS_DISABLE_SANITIZE_HTML=true
+    volumes:
+      - grafit_grafana_data:/var/lib/grafana
+      - ./fit_data.db:/home/grafana/fit.db:ro
+      - ./grafana-provisioning:/etc/grafana/provisioning:ro
