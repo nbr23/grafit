@@ -1,12 +1,12 @@
 apiVersion: 1
 
 datasources:
-  - name: GarFIT SQLite
+  - name: GraFIT SQLite
     type: frser-sqlite-datasource
     uid: sqlite-datasource
     access: proxy
     url: /home/grafana/fit.db
-    isDefault: false
+    isDefault: true
     editable: false
     jsonData:
       path: /home/grafana/fit.db
