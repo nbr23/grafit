@@ -1,19 +1,14 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["uv_build>=0.5,<0.12"]
+build-backend = "uv_build"
 
 [project]
 name = "grafit"
 version = "1.0.0"
-description = "Import Garmin FIT files into SQLite database and visualize with Grafana"
-readme = "README.md"
-authors = [
-    {name = "nbr23", email = "max@23.tf"}
-]
-license = "MIT"
+description = "Garmin FIT file loader for SQLite + Grafana"
 requires-python = ">=3.11"
 dependencies = [
-    "python-fitparse>=2.0.4",
+    "python-fitparse>=2.1.6",
 ]
 
 [project.optional-dependencies]
@@ -26,18 +21,15 @@ dev = [
 [project.scripts]
 grafit = "grafit.cli:main"
 
-[project.urls]
-Homepage = "https://github.com/nbr23/grafit"
-Repository = "https://github.com/nbr23/grafit"
-Issues = "https://github.com/nbr23/grafit/issues"
-
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.uv.build-backend]
+module-name = "grafit"
+module-root = "src"
 
 [tool.black]
 line-length = 100
-target-version = ["py38"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py38"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
