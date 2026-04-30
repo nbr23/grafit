@@ -1,6 +1,8 @@
 import argparse
 import logging
+import shutil
 import sys
+from importlib import resources
 from pathlib import Path
 
 from grafit.db import Database
@@ -68,6 +70,21 @@ def cmd_purge(args):
     print(f"Purged {count} rows for hash {args.file_hash}")
 
 
+def cmd_provisioning_install(args):
+    dest = Path(args.dest)
+    if dest.exists() and not args.force:
+        print(f"Destination exists: {dest} (use --force to overwrite)", file=sys.stderr)
+        sys.exit(1)
+
+    source = resources.files("grafit") / "provisioning"
+    with resources.as_file(source) as src_path:
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(src_path, dest)
+
+    print(f"Provisioning files installed to {dest}")
+
+
 def main():
     parser = argparse.ArgumentParser(prog="grafit", description="Garmin FIT to SQLite loader")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -96,6 +113,11 @@ def main():
     p_purge.add_argument("db_path", help="SQLite database path")
     p_purge.add_argument("--file-hash", required=True, help="SHA-256 hash of file to purge")
     p_purge.set_defaults(func=cmd_purge)
+
+    p_prov = sub.add_parser("install-provisioning", help="Install bundled Grafana provisioning files")
+    p_prov.add_argument("dest", help="Destination directory (e.g. /etc/grafana/provisioning)")
+    p_prov.add_argument("--force", action="store_true", help="Overwrite destination if it exists")
+    p_prov.set_defaults(func=cmd_provisioning_install)
 
     args = parser.parse_args()
 
