@@ -3,11 +3,19 @@ import logging
 import shutil
 import sys
 from importlib import resources
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from grafit.db import Database
 from grafit.schema import generate_full_schema
 from grafit.importer import import_directory, import_file
+
+
+def get_version():
+    try:
+        return version("grafit")
+    except PackageNotFoundError:
+        return "unknown"
 
 
 def cmd_generate_schema(args):
@@ -92,8 +100,12 @@ def cmd_provisioning_install(args):
 
 
 def main():
+    ver = get_version()
+    print(f"grafit v{ver}", file=sys.stderr)
+
     parser = argparse.ArgumentParser(prog="grafit", description="Garmin FIT to SQLite loader")
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument("--version", action="version", version=f"grafit v{ver}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_schema = sub.add_parser("generate-schema", help="Generate DDL SQL from FIT profile")
