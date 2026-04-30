@@ -44,11 +44,12 @@ A `docker-compose.yml` is provided to run Grafana with the SQLite datasource plu
 
 > **Note:** the bundled compose file enables anonymous admin access and disables the login form. It is intended for local use only — do not expose it to a network.
 
+Drop your FIT files into `./GARMIN` and bring it up:
+
 ```
-uvx grafit init fit_data.db
-uvx grafit import /path/to/fit/files fit_data.db
-uvx grafit install-provisioning ./grafana-provisioning
 docker compose up
 ```
+
+A `grafit-init` container installs the bundled provisioning, runs `grafit init`, and runs `grafit import ./GARMIN` against shared volumes; Grafana waits for it to finish before starting. Re-running `docker compose up` reuses the database — already-imported files are skipped by hash.
 
 Grafana is then available at http://localhost:3000.

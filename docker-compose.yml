@@ -1,8 +1,23 @@
 volumes:
   grafit_grafana_data:
+  grafit_db:
+  grafit_provisioning:
+
 services:
+  grafit-init:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    volumes:
+      - ./GARMIN:/garmin:ro
+      - grafit_db:/db
+      - grafit_provisioning:/provisioning
+    entrypoint: sh
+    command: -c "[ -e /provisioning/dashboards ] || uvx grafit install-provisioning /provisioning && uvx grafit init /db/fit.db && uvx grafit import /garmin /db/fit.db"
+
   grafana:
     image: grafana/grafana-oss:latest
+    depends_on:
+      grafit-init:
+        condition: service_completed_successfully
     ports:
       - 3000:3000
     environment:
@@ -14,5 +29,5 @@ services:
       - GF_PANELS_DISABLE_SANITIZE_HTML=true
     volumes:
       - grafit_grafana_data:/var/lib/grafana
-      - ./fit_data.db:/home/grafana/fit.db:ro
-      - ./grafana-provisioning:/etc/grafana/provisioning:ro
+      - grafit_db:/home/grafana:ro
+      - grafit_provisioning:/etc/grafana/provisioning:ro
