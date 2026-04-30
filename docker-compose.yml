@@ -11,7 +11,7 @@ services:
       - grafit_db:/db
       - grafit_provisioning:/provisioning
     entrypoint: sh
-    command: -c "[ -e /provisioning/dashboards ] || uvx grafit install-provisioning /provisioning && uvx grafit init /db/fit.db && uvx grafit import /garmin /db/fit.db"
+    command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && uvx grafit init /db/fit.db && uvx grafit import /garmin /db/fit.db"
 
   grafana:
     image: grafana/grafana-oss:latest
