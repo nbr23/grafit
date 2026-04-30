@@ -14,7 +14,7 @@ services:
     command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && uvx grafit init /db/fit.db && uvx grafit import /garmin /db/fit.db"
 
   grafana:
-    image: grafana/grafana-oss:latest
+    image: grafana/grafana-oss:10.4.0
     depends_on:
       grafit-init:
         condition: service_completed_successfully
