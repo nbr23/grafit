@@ -29,5 +29,5 @@ services:
       - GF_PANELS_DISABLE_SANITIZE_HTML=true
     volumes:
       - grafit_grafana_data:/var/lib/grafana
-      - grafit_db:/home/grafana:ro
+      - grafit_db:/home/grafana
       - grafit_provisioning:/etc/grafana/provisioning:ro
