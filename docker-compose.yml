@@ -27,6 +27,7 @@ services:
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
       - GF_AUTH_DISABLE_LOGIN_FORM=true
+      - TZ=${TZ:-America/New_York}
     volumes:
       - grafit_grafana_data:/var/lib/grafana
       - grafit_db:/home/grafana
