@@ -37,6 +37,26 @@
   "panels": [
     {
       "datasource": {
+        "type": "datasource",
+        "uid": "grafana"
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 99,
+      "options": {
+        "html": "<div></div>",
+        "renderOnMount": true,
+        "onRender": "(() => { const CFG = { daysBack: 0 }; if (window.__grafitDayTimeSync) return; window.__grafitDayTimeSync = true; const sync = () => { const sp = new URLSearchParams(window.location.search); const day = sp.get('var-day'); if (!day || !/^\\d{4}-\\d{2}-\\d{2}$/.test(day)) return; if (window.__grafitDayLastSeen === day) return; const [y,m,d] = day.split('-').map(Number); const start = new Date(y, m-1, d - CFG.daysBack, 0, 0, 0, 0).getTime(); const end = new Date(y, m-1, d, 23, 59, 59, 999).getTime(); window.__grafitDayLastSeen = day; if (sp.get('from') === String(start) && sp.get('to') === String(end)) return; sp.set('from', String(start)); sp.set('to', String(end)); const url = window.location.pathname + '?' + sp.toString() + window.location.hash; history.replaceState(history.state, '', url); window.dispatchEvent(new PopStateEvent('popstate', { state: history.state })); }; const wrap = (k) => { const o = history[k]; history[k] = function(){ const r = o.apply(this, arguments); queueMicrotask(sync); return r; }; }; wrap('pushState'); wrap('replaceState'); window.addEventListener('popstate', () => queueMicrotask(sync)); setTimeout(sync, 250); setTimeout(sync, 1500); })();"
+      },
+      "transparent": true,
+      "type": "gapit-htmlgraphics-panel"
+    },
+    {
+      "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "sqlite-datasource"
       },
