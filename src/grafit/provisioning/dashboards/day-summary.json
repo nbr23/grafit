@@ -1,0 +1,782 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Overnight",
+      "tooltip": "Overnight summary for the same day",
+      "type": "link",
+      "url": "/d/overnight-summary"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "id": 15,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT total_distance_km as \"Distance\"\nFROM daily_steps_v\nWHERE day = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT total_distance_km as \"Distance\"\nFROM daily_steps_v\nWHERE day = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Distance",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 25
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "id": 16,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT avg_stress as \"Avg Stress\"\nFROM daily_stress_v\nWHERE day = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT avg_stress as \"Avg Stress\"\nFROM daily_stress_v\nWHERE day = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Stress",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 75
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "id": 17,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE day = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE day = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Max Stress",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 75
+              }
+            ]
+          },
+          "unit": "bpm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "id": 18,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT COALESCE(current_day_resting_hr, resting_hr) as \"Resting HR\"\nFROM daily_resting_hr_v\nWHERE day = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT COALESCE(current_day_resting_hr, resting_hr) as \"Resting HR\"\nFROM daily_resting_hr_v\nWHERE day = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Resting HR",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "id": 19,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE date(start_time, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE date(start_time, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Naps",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "id": 20,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT SUM(nap_duration_minutes) as \"Nap Time\"\nFROM nap_event_v\nWHERE date(start_time, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT SUM(nap_duration_minutes) as \"Nap Time\"\nFROM nap_event_v\nWHERE date(start_time, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Nap Time",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Stress",
+            "axisPlacement": "auto",
+            "axisSoftMax": 100,
+            "axisSoftMin": 0,
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "gradientMode": "scheme",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 0,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 75
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "id": 21,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT stress_level_time as time,\n  stress_level_value as \"Stress\"\nFROM stress_level\nWHERE stress_level_value > 0\n  AND date(stress_level_time, 'unixepoch') = '$day'\nORDER BY stress_level_time;",
+          "queryType": "",
+          "rawQueryText": "SELECT stress_level_time as time,\n  stress_level_value as \"Stress\"\nFROM stress_level\nWHERE stress_level_value > 0\n  AND date(stress_level_time, 'unixepoch') = '$day'\nORDER BY stress_level_time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Intraday Stress",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Distance (km)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "lengthkm"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration (min)"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Avg HR"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bpm"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      },
+      "id": 23,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT time(timestamp, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE date(timestamp, 'unixepoch') = '$day'\nORDER BY timestamp DESC;",
+          "queryType": "",
+          "rawQueryText": "SELECT time(timestamp, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE date(timestamp, 'unixepoch') = '$day'\nORDER BY timestamp DESC;",
+          "refId": "A"
+        }
+      ],
+      "title": "Activities",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration (min)"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 13
+      },
+      "id": 24,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT time(start_time, 'unixepoch') as \"Start\",\n  ROUND(nap_duration_minutes, 1) as \"Duration (min)\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE date(start_time, 'unixepoch') = '$day'\nORDER BY start_time;",
+          "queryType": "",
+          "rawQueryText": "SELECT time(start_time, 'unixepoch') as \"Start\",\n  ROUND(nap_duration_minutes, 1) as \"Duration (min)\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE date(start_time, 'unixepoch') = '$day'\nORDER BY start_time;",
+          "refId": "A"
+        }
+      ],
+      "title": "Naps",
+      "type": "table"
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": [
+    "day",
+    "summary"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT DISTINCT date(sleep_end, 'unixepoch') AS __text,\n                date(sleep_end, 'unixepoch') AS __value\nFROM sleep_assessment_v\nWHERE sleep_end IS NOT NULL\nORDER BY 1 DESC;",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Day",
+        "multi": false,
+        "name": "day",
+        "options": [],
+        "query": "SELECT DISTINCT date(sleep_end, 'unixepoch') AS __text,\n                date(sleep_end, 'unixepoch') AS __value\nFROM sleep_assessment_v\nWHERE sleep_end IS NOT NULL\nORDER BY 1 DESC;",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "${day}T00:00:00",
+    "to": "${day}T23:59:59"
+  },
+  "timepicker": {},
+  "timezone": "",
+  "title": "Day Summary",
+  "uid": "day-summary",
+  "version": 1,
+  "weekStart": ""
+}

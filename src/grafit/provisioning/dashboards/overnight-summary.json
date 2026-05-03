@@ -1,0 +1,1193 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Day",
+      "tooltip": "Daytime summary for the same day",
+      "type": "link",
+      "url": "/d/day-summary"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": 0},
+              {"color": "orange", "value": 60},
+              {"color": "green", "value": 80}
+            ]
+          },
+          "max": 100,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 4, "x": 0, "y": 0},
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT overall_sleep_score AS \"Sleep Score\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT overall_sleep_score AS \"Sleep Score\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Sleep Score",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": 0},
+              {"color": "orange", "value": 6},
+              {"color": "green", "value": 7}
+            ]
+          },
+          "unit": "h"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT sleep_hours AS \"Duration\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT sleep_hours AS \"Duration\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Duration",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "blue", "value": 0}]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 4, "x": 8, "y": 0},
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT strftime('%H:%M', sleep_start, 'unixepoch') AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT strftime('%H:%M', sleep_start, 'unixepoch') AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Bedtime",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "blue", "value": 0}]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 4, "x": 12, "y": 0},
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT strftime('%H:%M', sleep_end, 'unixepoch') AS \"Wake\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT strftime('%H:%M', sleep_end, 'unixepoch') AS \"Wake\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Wake",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": 0},
+              {"color": "orange", "value": 5},
+              {"color": "red", "value": 10}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 4, "x": 16, "y": 0},
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT awakenings_count AS \"Awakenings\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT awakenings_count AS \"Awakenings\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Awakenings",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": 0},
+              {"color": "orange", "value": 30},
+              {"color": "red", "value": 50}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 4, "x": 20, "y": 0},
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT average_stress_during_sleep AS \"Sleep Stress\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT average_stress_during_sleep AS \"Sleep Stress\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Sleep Stress",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"fixedColor": "purple", "mode": "fixed"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "purple", "value": 0}]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 3, "x": 0, "y": 4},
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT deep_minutes AS \"Deep\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT deep_minutes AS \"Deep\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Deep",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"fixedColor": "blue", "mode": "fixed"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "blue", "value": 0}]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 3, "x": 3, "y": 4},
+      "id": 8,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT light_minutes AS \"Light\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT light_minutes AS \"Light\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Light",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"fixedColor": "orange", "mode": "fixed"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "orange", "value": 0}]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 3, "x": 6, "y": 4},
+      "id": 9,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT rem_minutes AS \"REM\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT rem_minutes AS \"REM\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "REM",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"fixedColor": "red", "mode": "fixed"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "red", "value": 0}]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 3, "x": 9, "y": 4},
+      "id": 10,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT awake_minutes AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT awake_minutes AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Awake",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": 0}]
+          },
+          "unit": "m"
+        },
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "Deep"}, "properties": [{"id": "color", "value": {"fixedColor": "purple", "mode": "fixed"}}]},
+          {"matcher": {"id": "byName", "options": "Light"}, "properties": [{"id": "color", "value": {"fixedColor": "blue", "mode": "fixed"}}]},
+          {"matcher": {"id": "byName", "options": "REM"}, "properties": [{"id": "color", "value": {"fixedColor": "orange", "mode": "fixed"}}]},
+          {"matcher": {"id": "byName", "options": "Awake"}, "properties": [{"id": "color", "value": {"fixedColor": "red", "mode": "fixed"}}]}
+        ]
+      },
+      "gridPos": {"h": 4, "w": 12, "x": 12, "y": 4},
+      "id": 11,
+      "options": {
+        "displayMode": "gradient",
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "namePlacement": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT deep_minutes AS \"Deep\",\n  light_minutes AS \"Light\",\n  rem_minutes AS \"REM\",\n  awake_minutes AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT deep_minutes AS \"Deep\",\n  light_minutes AS \"Light\",\n  rem_minutes AS \"REM\",\n  awake_minutes AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Stage Breakdown",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": 0},
+              {"color": "orange", "value": 90},
+              {"color": "green", "value": 95}
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 5, "x": 0, "y": 8},
+      "id": 12,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT AVG(reading_spo2) AS \"Avg SpO2\"\nFROM spo2_data\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND reading_spo2 IS NOT NULL;",
+          "queryType": "",
+          "rawQueryText": "SELECT AVG(reading_spo2) AS \"Avg SpO2\"\nFROM spo2_data\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND reading_spo2 IS NOT NULL;",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg SpO2",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": 0}]
+          },
+          "unit": "rpm"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 5, "x": 5, "y": 8},
+      "id": 13,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT AVG(respiration_rate) AS \"Avg Resp\"\nFROM respiration_rate\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND respiration_rate > 0;",
+          "queryType": "",
+          "rawQueryText": "SELECT AVG(respiration_rate) AS \"Avg Resp\"\nFROM respiration_rate\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND respiration_rate > 0;",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Respiration",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": 0},
+              {"color": "orange", "value": 30},
+              {"color": "green", "value": 50}
+            ]
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 5, "x": 10, "y": 8},
+      "id": 14,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT last_night_average AS \"HRV\"\nFROM hrv_status_summary\nWHERE date(timestamp, 'unixepoch') = '$day'\nORDER BY timestamp DESC\nLIMIT 1;",
+          "queryType": "",
+          "rawQueryText": "SELECT last_night_average AS \"HRV\"\nFROM hrv_status_summary\nWHERE date(timestamp, 'unixepoch') = '$day'\nORDER BY timestamp DESC\nLIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Last-Night HRV",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "blue", "value": null},
+              {"color": "green", "value": -0.5},
+              {"color": "orange", "value": 0.5},
+              {"color": "red", "value": 1.5}
+            ]
+          },
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 5, "x": 15, "y": 8},
+      "id": 15,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT CAST(average_deviation AS REAL) AS \"Skin Temp\"\nFROM skin_temp_overnight\nWHERE date(timestamp, 'unixepoch') = '$day'\n  AND average_deviation IS NOT NULL\nORDER BY timestamp DESC\nLIMIT 1;",
+          "queryType": "",
+          "rawQueryText": "SELECT CAST(average_deviation AS REAL) AS \"Skin Temp\"\nFROM skin_temp_overnight\nWHERE date(timestamp, 'unixepoch') = '$day'\n  AND average_deviation IS NOT NULL\nORDER BY timestamp DESC\nLIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Skin Temp Δ",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": null},
+              {"color": "orange", "value": 20},
+              {"color": "green", "value": 40}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 4, "x": 20, "y": 8},
+      "id": 16,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE date(sleep_end, 'unixepoch') = '$day'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM hsa_body_battery_data b, sleep s\n  WHERE b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
+          "queryType": "",
+          "rawQueryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE date(sleep_end, 'unixepoch') = '$day'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM hsa_body_battery_data b, sleep s\n  WHERE b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
+          "refId": "A"
+        }
+      ],
+      "title": "Body Battery Charge",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "custom": {
+            "fillOpacity": 70,
+            "hideFrom": {"legend": false, "tooltip": false, "viz": false},
+            "insertNulls": false,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {"options": {"deep": {"color": "purple", "index": 0}}, "type": "value"},
+            {"options": {"light": {"color": "blue", "index": 1}}, "type": "value"},
+            {"options": {"rem": {"color": "orange", "index": 2}}, "type": "value"},
+            {"options": {"awake": {"color": "red", "index": 3}}, "type": "value"}
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 24, "x": 0, "y": 12},
+      "id": 17,
+      "options": {
+        "alignValue": "left",
+        "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true},
+        "mergeValues": true,
+        "rowHeight": 0.9,
+        "showValue": "auto",
+        "tooltip": {"mode": "single", "sort": "none"}
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT timestamp AS time, sleep_level AS \"Stage\"\nFROM sleep_level\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp AS time, sleep_level AS \"Stage\"\nFROM sleep_level\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": ["time", "ts", "timestamp"]
+        }
+      ],
+      "title": "Sleep Stages",
+      "type": "state-timeline"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "custom": {
+            "axisLabel": "HR",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "gradientMode": "none",
+            "hideFrom": {"legend": false, "tooltip": false, "viz": false},
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]},
+          "unit": "bpm"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "id": 18,
+      "options": {
+        "legend": {"calcs": ["mean", "min", "max"], "displayMode": "list", "placement": "bottom", "showLegend": true},
+        "tooltip": {"mode": "multi", "sort": "none"}
+      },
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM record\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM record\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": ["time", "ts", "timestamp"]
+        }
+      ],
+      "title": "Heart Rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "custom": {
+            "axisLabel": "Stress",
+            "axisSoftMax": 100,
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 20,
+            "gradientMode": "scheme",
+            "hideFrom": {"legend": false, "tooltip": false, "viz": false},
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": 0},
+              {"color": "orange", "value": 50},
+              {"color": "red", "value": 75}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "id": 19,
+      "options": {
+        "legend": {"calcs": ["mean", "max"], "displayMode": "list", "placement": "bottom", "showLegend": true},
+        "tooltip": {"mode": "multi", "sort": "none"}
+      },
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT stress_level_time AS time, stress_level_value AS \"Stress\"\nFROM stress_level\nWHERE stress_level_value > 0\n  AND stress_level_time BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY stress_level_time;",
+          "queryType": "",
+          "rawQueryText": "SELECT stress_level_time AS time, stress_level_value AS \"Stress\"\nFROM stress_level\nWHERE stress_level_value > 0\n  AND stress_level_time BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY stress_level_time;",
+          "refId": "A",
+          "timeColumns": ["time", "ts", "timestamp"]
+        }
+      ],
+      "title": "Overnight Stress",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "custom": {
+            "axisLabel": "rpm",
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "gradientMode": "none",
+            "hideFrom": {"legend": false, "tooltip": false, "viz": false},
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]},
+          "unit": "rpm"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "id": 20,
+      "options": {
+        "legend": {"calcs": ["mean", "min", "max"], "displayMode": "list", "placement": "bottom", "showLegend": true},
+        "tooltip": {"mode": "multi", "sort": "none"}
+      },
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT timestamp AS time, respiration_rate AS \"Resp\"\nFROM respiration_rate\nWHERE respiration_rate > 0\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp AS time, respiration_rate AS \"Resp\"\nFROM respiration_rate\nWHERE respiration_rate > 0\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": ["time", "ts", "timestamp"]
+        }
+      ],
+      "title": "Respiration Rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "custom": {
+            "axisLabel": "SpO2",
+            "axisSoftMax": 100,
+            "axisSoftMin": 85,
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "gradientMode": "none",
+            "hideFrom": {"legend": false, "tooltip": false, "viz": false},
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": 0},
+              {"color": "orange", "value": 90},
+              {"color": "green", "value": 95}
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "id": 21,
+      "options": {
+        "legend": {"calcs": ["mean", "min"], "displayMode": "list", "placement": "bottom", "showLegend": true},
+        "tooltip": {"mode": "multi", "sort": "none"}
+      },
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT timestamp AS time, reading_spo2 AS \"SpO2\"\nFROM spo2_data\nWHERE reading_spo2 IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp AS time, reading_spo2 AS \"SpO2\"\nFROM spo2_data\nWHERE reading_spo2 IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": ["time", "ts", "timestamp"]
+        }
+      ],
+      "title": "SpO2",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "custom": {
+            "axisLabel": "ms",
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "gradientMode": "none",
+            "hideFrom": {"legend": false, "tooltip": false, "viz": false},
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 32},
+      "id": 22,
+      "options": {
+        "legend": {"calcs": ["mean", "min", "max"], "displayMode": "list", "placement": "bottom", "showLegend": true},
+        "tooltip": {"mode": "multi", "sort": "none"}
+      },
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT timestamp AS time, value AS \"HRV\"\nFROM hrv_value\nWHERE value IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp AS time, value AS \"HRV\"\nFROM hrv_value\nWHERE value IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": ["time", "ts", "timestamp"]
+        }
+      ],
+      "title": "HRV",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "custom": {
+            "axisLabel": "Battery",
+            "axisSoftMax": 100,
+            "axisSoftMin": 0,
+            "drawStyle": "line",
+            "fillOpacity": 25,
+            "gradientMode": "scheme",
+            "hideFrom": {"legend": false, "tooltip": false, "viz": false},
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": 0},
+              {"color": "orange", "value": 25},
+              {"color": "green", "value": 50}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 32},
+      "id": 23,
+      "options": {
+        "legend": {"calcs": ["min", "max"], "displayMode": "list", "placement": "bottom", "showLegend": true},
+        "tooltip": {"mode": "multi", "sort": "none"}
+      },
+      "targets": [
+        {
+          "datasource": {"type": "frser-sqlite-datasource", "uid": "sqlite-datasource"},
+          "queryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM hsa_body_battery_data\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM hsa_body_battery_data\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": ["time", "ts", "timestamp"]
+        }
+      ],
+      "title": "Body Battery",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": [
+    "night",
+    "sleep",
+    "summary"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT DISTINCT date(sleep_end, 'unixepoch') AS __text,\n                date(sleep_end, 'unixepoch') AS __value\nFROM sleep_assessment_v\nWHERE sleep_end IS NOT NULL\nORDER BY 1 DESC;",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Day",
+        "multi": false,
+        "name": "day",
+        "options": [],
+        "query": "SELECT DISTINCT date(sleep_end, 'unixepoch') AS __text,\n                date(sleep_end, 'unixepoch') AS __value\nFROM sleep_assessment_v\nWHERE sleep_end IS NOT NULL\nORDER BY 1 DESC;",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT date('$day', '-1 day') AS __text, date('$day', '-1 day') AS __value;",
+        "hide": 2,
+        "includeAll": false,
+        "label": "Previous Day",
+        "multi": false,
+        "name": "prev_day",
+        "options": [],
+        "query": "SELECT date('$day', '-1 day') AS __text, date('$day', '-1 day') AS __value;",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "${prev_day}T00:00:00",
+    "to": "${day}T23:59:59"
+  },
+  "timepicker": {},
+  "timezone": "",
+  "title": "Overnight Summary",
+  "uid": "overnight-summary",
+  "version": 1,
+  "weekStart": ""
+}
