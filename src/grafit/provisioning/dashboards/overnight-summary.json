@@ -483,7 +483,6 @@
             "fixedColor": "purple",
             "mode": "fixed"
           },
-          "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -494,7 +493,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": ""
         },
         "overrides": []
       },
@@ -507,7 +506,7 @@
       "id": 7,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
@@ -515,7 +514,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         },
         "showPercentChange": false,
@@ -529,9 +528,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT deep_minutes AS \"Deep\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryText": "SELECT CASE WHEN deep_minutes >= 60 THEN printf('%dh %02dm', deep_minutes/60, deep_minutes%60) ELSE deep_minutes||'m' END AS \"Deep\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT deep_minutes AS \"Deep\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "rawQueryText": "SELECT CASE WHEN deep_minutes >= 60 THEN printf('%dh %02dm', deep_minutes/60, deep_minutes%60) ELSE deep_minutes||'m' END AS \"Deep\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "refId": "A"
         }
       ],
@@ -549,7 +548,6 @@
             "fixedColor": "blue",
             "mode": "fixed"
           },
-          "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -560,7 +558,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": ""
         },
         "overrides": []
       },
@@ -573,7 +571,7 @@
       "id": 8,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
@@ -581,7 +579,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         },
         "showPercentChange": false,
@@ -595,9 +593,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT light_minutes AS \"Light\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryText": "SELECT CASE WHEN light_minutes >= 60 THEN printf('%dh %02dm', light_minutes/60, light_minutes%60) ELSE light_minutes||'m' END AS \"Light\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT light_minutes AS \"Light\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "rawQueryText": "SELECT CASE WHEN light_minutes >= 60 THEN printf('%dh %02dm', light_minutes/60, light_minutes%60) ELSE light_minutes||'m' END AS \"Light\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "refId": "A"
         }
       ],
@@ -615,7 +613,6 @@
             "fixedColor": "orange",
             "mode": "fixed"
           },
-          "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -626,7 +623,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": ""
         },
         "overrides": []
       },
@@ -639,7 +636,7 @@
       "id": 9,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
@@ -647,7 +644,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         },
         "showPercentChange": false,
@@ -661,9 +658,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT rem_minutes AS \"REM\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryText": "SELECT CASE WHEN rem_minutes >= 60 THEN printf('%dh %02dm', rem_minutes/60, rem_minutes%60) ELSE rem_minutes||'m' END AS \"REM\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT rem_minutes AS \"REM\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "rawQueryText": "SELECT CASE WHEN rem_minutes >= 60 THEN printf('%dh %02dm', rem_minutes/60, rem_minutes%60) ELSE rem_minutes||'m' END AS \"REM\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "refId": "A"
         }
       ],
@@ -681,7 +678,6 @@
             "fixedColor": "red",
             "mode": "fixed"
           },
-          "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -692,7 +688,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": ""
         },
         "overrides": []
       },
@@ -705,7 +701,7 @@
       "id": 10,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
@@ -713,7 +709,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         },
         "showPercentChange": false,
@@ -727,9 +723,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT awake_minutes AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryText": "SELECT CASE WHEN awake_minutes >= 60 THEN printf('%dh %02dm', awake_minutes/60, awake_minutes%60) ELSE awake_minutes||'m' END AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT awake_minutes AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "rawQueryText": "SELECT CASE WHEN awake_minutes >= 60 THEN printf('%dh %02dm', awake_minutes/60, awake_minutes%60) ELSE awake_minutes||'m' END AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "refId": "A"
         }
       ],
@@ -746,7 +742,6 @@
           "color": {
             "mode": "palette-classic"
           },
-          "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -757,7 +752,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": [
           {
@@ -853,9 +848,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT deep_minutes AS \"Deep\",\n  light_minutes AS \"Light\",\n  rem_minutes AS \"REM\",\n  awake_minutes AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryText": "SELECT deep_minutes * 60 AS \"Deep\",\n  light_minutes * 60 AS \"Light\",\n  rem_minutes * 60 AS \"REM\",\n  awake_minutes * 60 AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT deep_minutes AS \"Deep\",\n  light_minutes AS \"Light\",\n  rem_minutes AS \"REM\",\n  awake_minutes AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "rawQueryText": "SELECT deep_minutes * 60 AS \"Deep\",\n  light_minutes * 60 AS \"Light\",\n  rem_minutes * 60 AS \"REM\",\n  awake_minutes * 60 AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "refId": "A"
         }
       ],
@@ -1322,9 +1317,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, sleep_level AS \"Stage\"\nFROM sleep_level\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "queryText": "WITH stages AS (\n  SELECT timestamp,\n         sleep_level,\n         LEAD(timestamp) OVER (ORDER BY timestamp) AS next_ts\n  FROM sleep_level\n  WHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n)\nSELECT timestamp AS time,\n       CASE WHEN next_ts IS NULL THEN NULL ELSE sleep_level END AS \"Stage\"\nFROM stages\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, sleep_level AS \"Stage\"\nFROM sleep_level\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "rawQueryText": "WITH stages AS (\n  SELECT timestamp,\n         sleep_level,\n         LEAD(timestamp) OVER (ORDER BY timestamp) AS next_ts\n  FROM sleep_level\n  WHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n)\nSELECT timestamp AS time,\n       CASE WHEN next_ts IS NULL THEN NULL ELSE sleep_level END AS \"Stage\"\nFROM stages\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
