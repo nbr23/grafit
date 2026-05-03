@@ -256,9 +256,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT strftime('%H:%M', sleep_start, 'unixepoch') AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryText": "SELECT strftime('%H:%M', sleep_start, 'unixepoch', 'localtime') AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT strftime('%H:%M', sleep_start, 'unixepoch') AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "rawQueryText": "SELECT strftime('%H:%M', sleep_start, 'unixepoch', 'localtime') AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "refId": "A"
         }
       ],
@@ -319,9 +319,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT strftime('%H:%M', sleep_end, 'unixepoch') AS \"Wake\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryText": "SELECT strftime('%H:%M', sleep_end, 'unixepoch', 'localtime') AS \"Wake\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT strftime('%H:%M', sleep_end, 'unixepoch') AS \"Wake\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "rawQueryText": "SELECT strftime('%H:%M', sleep_end, 'unixepoch', 'localtime') AS \"Wake\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "refId": "A"
         }
       ],
