@@ -56,15 +56,627 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": 0 },
-              { "color": "orange", "value": 50 },
-              { "color": "green", "value": 70 }
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 75
+              }
+            ]
+          },
+          "unit": "bpm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT AVG(resting_hr) as \"Avg Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT AVG(resting_hr) as \"Avg Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Resting HR",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "green",
+                "value": 50
+              }
+            ]
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT AVG(weekly_average) as \"Avg HRV\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT AVG(weekly_average) as \"Avg HRV\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg HRV",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "HRV (ms)",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Baseline Low"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "yellow",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Baseline High"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "yellow",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT timestamp as time,\n  weekly_average as \"Weekly Avg\",\n  last_night_average as \"Last Night\",\n  baseline_balanced_lower as \"Baseline Low\",\n  baseline_balanced_upper as \"Baseline High\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp as time,\n  weekly_average as \"Weekly Avg\",\n  last_night_average as \"Last Night\",\n  baseline_balanced_lower as \"Baseline Low\",\n  baseline_balanced_upper as \"Baseline High\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "HRV Trend",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Resting HR (bpm)",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "bpm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "id": 13,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT day_timestamp as time,\n  resting_hr as \"Resting HR\",\n  current_day_resting_hr as \"Current Day Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT day_timestamp as time,\n  resting_hr as \"Resting HR\",\n  current_day_resting_hr as \"Current Day Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Resting Heart Rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Stress Level",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
             ]
           }
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 3, "x": 0, "y": 1 },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "id": 14,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT day_timestamp as time,\n  ROUND(avg_stress, 1) as \"Avg Stress\",\n  max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT day_timestamp as time,\n  ROUND(avg_stress, 1) as \"Avg Stress\",\n  max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Daily Stress",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Temperature (\u00b0C)",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "id": 23,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT timestamp as time,\n  CAST(average_deviation AS REAL) as \"Avg Deviation\",\n  CAST(average_7_day_deviation AS REAL) as \"7-Day Deviation\",\n  CAST(nightly_value AS REAL) as \"Nightly Value\"\nFROM skin_temp_overnight\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\n  AND average_deviation IS NOT NULL\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp as time,\n  CAST(average_deviation AS REAL) as \"Avg Deviation\",\n  CAST(average_7_day_deviation AS REAL) as \"7-Day Deviation\",\n  CAST(nightly_value AS REAL) as \"Nightly Value\"\nFROM skin_temp_overnight\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\n  AND average_deviation IS NOT NULL\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Skin Temperature Overnight",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 37
+      },
+      "id": 200,
+      "panels": [],
+      "title": "Sleep & naps",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 50
+              },
+              {
+                "color": "green",
+                "value": 70
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 38
+      },
       "id": 1,
       "options": {
         "colorMode": "value",
@@ -72,7 +684,13 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -108,16 +726,30 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": 0 },
-              { "color": "orange", "value": 6 },
-              { "color": "green", "value": 7 }
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 6
+              },
+              {
+                "color": "green",
+                "value": 7
+              }
             ]
           },
           "unit": "h"
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 3, "x": 3, "y": 1 },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 38
+      },
       "id": 2,
       "options": {
         "colorMode": "value",
@@ -125,7 +757,13 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -154,27 +792,164 @@
       "fieldConfig": {
         "defaults": {
           "color": {
+            "fixedColor": "dark-blue",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 38
+      },
+      "id": 101,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT AVG(deep_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes + awake_minutes, 0)) as \"Avg Deep %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT AVG(deep_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes + awake_minutes, 0)) as \"Avg Deep %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Deep %",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "purple",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 38
+      },
+      "id": 102,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT AVG(rem_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes + awake_minutes, 0)) as \"Avg REM %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT AVG(rem_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes + awake_minutes, 0)) as \"Avg REM %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg REM %",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
             "mode": "thresholds"
           },
+          "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": 0 }
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 3
+              },
+              {
+                "color": "red",
+                "value": 6
+              }
             ]
           }
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 1 },
-      "id": 3,
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 38
+      },
+      "id": 103,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -186,13 +961,13 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(*) as \"Activities\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT AVG(awakenings_count) as \"Avg Awakenings\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "",
-          "rawQueryText": "SELECT COUNT(*) as \"Activities\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "rawQueryText": "SELECT AVG(awakenings_count) as \"Avg Awakenings\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
-      "title": "Total Activities",
+      "title": "Avg Awakenings",
       "type": "stat"
     },
     {
@@ -210,22 +985,43 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": 0 }
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 25
+              },
+              {
+                "color": "red",
+                "value": 40
+              }
             ]
-          },
-          "unit": "lengthkm"
+          }
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 4, "x": 9, "y": 1 },
-      "id": 4,
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 38
+      },
+      "id": 104,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -237,64 +1033,13 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(total_distance_km) as \"Total Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT AVG(average_stress_during_sleep) as \"Avg Stress\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(total_distance_km) as \"Total Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "rawQueryText": "SELECT AVG(average_stress_during_sleep) as \"Avg Stress\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
-      "title": "Total Distance",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "sqlite-datasource"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "decimals": 1,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "green", "value": 0 }
-            ]
-          },
-          "unit": "lengthkm"
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 4, "w": 4, "x": 13, "y": 1 },
-      "id": 30,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": true },
-        "showPercentChange": false,
-        "textMode": "value_and_name",
-        "wideLayout": true
-      },
-      "pluginVersion": "12.1.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "SELECT\n  ROUND(SUM(CASE WHEN sport = 'running' THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Running\",\n  ROUND(SUM(CASE WHEN sport = 'walking' THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Walking\",\n  ROUND(SUM(CASE WHEN sport NOT IN ('running', 'walking') THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Other\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "queryType": "",
-          "rawQueryText": "SELECT\n  ROUND(SUM(CASE WHEN sport = 'running' THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Running\",\n  ROUND(SUM(CASE WHEN sport = 'walking' THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Walking\",\n  ROUND(SUM(CASE WHEN sport NOT IN ('running', 'walking') THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Other\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
-        }
-      ],
-      "title": "Distance by Sport",
+      "title": "Avg Stress (Sleep)",
       "type": "stat"
     },
     {
@@ -311,24 +1056,43 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": 0 },
-              { "color": "orange", "value": 60 },
-              { "color": "red", "value": 75 }
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 50
+              },
+              {
+                "color": "green",
+                "value": 70
+              }
             ]
-          },
-          "unit": "bpm"
+          }
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 4, "x": 17, "y": 1 },
-      "id": 5,
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 38
+      },
+      "id": 105,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -340,13 +1104,13 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(resting_hr) as \"Avg Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT AVG(sleep_recovery_score) as \"Avg Recovery\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(resting_hr) as \"Avg Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "rawQueryText": "SELECT AVG(sleep_recovery_score) as \"Avg Recovery\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
-      "title": "Avg Resting HR",
+      "title": "Avg Recovery",
       "type": "stat"
     },
     {
@@ -363,24 +1127,43 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": 0 },
-              { "color": "orange", "value": 30 },
-              { "color": "green", "value": 50 }
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 50
+              },
+              {
+                "color": "green",
+                "value": 70
+              }
             ]
-          },
-          "unit": "ms"
+          }
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 3, "x": 21, "y": 1 },
-      "id": 6,
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 38
+      },
+      "id": 106,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -392,13 +1175,13 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(weekly_average) as \"Avg HRV\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT AVG(sleep_restlessness_score) as \"Avg Restlessness\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(weekly_average) as \"Avg HRV\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "rawQueryText": "SELECT AVG(sleep_restlessness_score) as \"Avg Restlessness\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
-      "title": "Avg HRV",
+      "title": "Avg Restlessness",
       "type": "stat"
     },
     {
@@ -420,30 +1203,61 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
             "insertNulls": false,
             "lineInterpolation": "smooth",
             "lineWidth": 2,
             "pointSize": 5,
-            "scaleDistribution": { "type": "linear" },
+            "scaleDistribution": {
+              "type": "linear"
+            },
             "showPoints": "auto",
             "spanNulls": false,
-            "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
           },
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
           }
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 5 },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 42
+      },
       "id": 10,
       "options": {
-        "legend": { "calcs": ["mean"], "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "multi", "sort": "none" }
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -455,11 +1269,259 @@
           "queryType": "",
           "rawQueryText": "SELECT sleep_end as time,\n  overall_sleep_score as \"Sleep Score\",\n  sleep_quality_score as \"Quality\",\n  sleep_recovery_score as \"Recovery\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
       "title": "Sleep Score",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Score",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 50
+      },
+      "id": 107,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT sleep_end as time,\n  deep_sleep_score as \"Deep\",\n  light_sleep_score as \"Light\",\n  rem_sleep_score as \"REM\",\n  sleep_quality_score as \"Quality\",\n  sleep_recovery_score as \"Recovery\",\n  sleep_restlessness_score as \"Restlessness\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "queryType": "",
+          "rawQueryText": "SELECT sleep_end as time,\n  deep_sleep_score as \"Deep\",\n  light_sleep_score as \"Light\",\n  rem_sleep_score as \"REM\",\n  sleep_quality_score as \"Quality\",\n  sleep_recovery_score as \"Recovery\",\n  sleep_restlessness_score as \"Restlessness\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Sub-score Trends",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Minutes",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "m"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Deep"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "dark-blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Light"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "REM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "purple",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Awake"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 50
+      },
+      "id": 108,
+      "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "never",
+        "stacking": "normal",
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xTickLabelSpacing": 80
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT sleep_end as time,\n  deep_minutes as \"Deep\",\n  light_minutes as \"Light\",\n  rem_minutes as \"REM\",\n  awake_minutes as \"Awake\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "queryType": "",
+          "rawQueryText": "SELECT sleep_end as time,\n  deep_minutes as \"Deep\",\n  light_minutes as \"Light\",\n  rem_minutes as \"REM\",\n  awake_minutes as \"Awake\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Sleep Stages per Night",
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -479,31 +1541,57 @@
             "axisPlacement": "auto",
             "fillOpacity": 80,
             "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
             "lineWidth": 1,
-            "scaleDistribution": { "type": "linear" }
+            "scaleDistribution": {
+              "type": "linear"
+            }
           },
           "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
           },
           "unit": "h"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 13 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 58
+      },
       "id": 11,
       "options": {
         "barRadius": 0.1,
         "barWidth": 0.8,
         "groupWidth": 0.7,
-        "legend": { "calcs": ["mean"], "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
         "orientation": "auto",
         "showValue": "never",
         "stacking": "none",
-        "tooltip": { "mode": "single", "sort": "none" },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
         "xTickLabelSpacing": 80
       },
       "targets": [
@@ -516,7 +1604,11 @@
           "queryType": "",
           "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  s.sleep_hours as \"Hours Slept\"\nFROM dates d\nLEFT JOIN sleep_assessment_v s ON date(s.sleep_end, 'unixepoch') = d.day\nORDER BY d.day;",
           "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
       "title": "Sleep Duration",
@@ -535,114 +1627,73 @@
           "custom": {
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "HRV (ms)",
+            "axisLabel": "Hour from midnight",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "drawStyle": "line",
-            "fillOpacity": 10,
+            "fillOpacity": 0,
             "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
             "insertNulls": false,
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": { "type": "linear" },
-            "showPoints": "auto",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 6,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "always",
             "spanNulls": false,
-            "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
           },
+          "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          }
-        },
-        "overrides": [
-          {
-            "matcher": { "id": "byName", "options": "Baseline Low" },
-            "properties": [
-              { "id": "custom.lineStyle", "value": { "dash": [10, 10], "fill": "dash" } },
-              { "id": "custom.fillOpacity", "value": 0 },
-              { "id": "color", "value": { "fixedColor": "yellow", "mode": "fixed" } }
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "gray",
+                "value": 0
+              }
             ]
           },
-          {
-            "matcher": { "id": "byName", "options": "Baseline High" },
-            "properties": [
-              { "id": "custom.lineStyle", "value": { "dash": [10, 10], "fill": "dash" } },
-              { "id": "custom.fillOpacity", "value": 0 },
-              { "id": "color", "value": { "fixedColor": "yellow", "mode": "fixed" } }
-            ]
-          }
-        ]
-      },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 21 },
-      "id": 12,
-      "options": {
-        "legend": { "calcs": ["mean"], "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "multi", "sort": "none" }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "SELECT timestamp as time,\n  weekly_average as \"Weekly Avg\",\n  last_night_average as \"Last Night\",\n  baseline_balanced_lower as \"Baseline Low\",\n  baseline_balanced_upper as \"Baseline High\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp;",
-          "queryType": "",
-          "rawQueryText": "SELECT timestamp as time,\n  weekly_average as \"Weekly Avg\",\n  last_night_average as \"Last Night\",\n  baseline_balanced_lower as \"Baseline Low\",\n  baseline_balanced_upper as \"Baseline High\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp;",
-          "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
-        }
-      ],
-      "title": "HRV Trend",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "sqlite-datasource"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "Resting HR (bpm)",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
-            "insertNulls": false,
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": { "type": "linear" },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          },
-          "unit": "bpm"
+          "unit": "h"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 29 },
-      "id": 13,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 58
+      },
+      "id": 109,
       "options": {
-        "legend": { "calcs": ["mean"], "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "multi", "sort": "none" }
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -650,14 +1701,18 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT day_timestamp as time,\n  resting_hr as \"Resting HR\",\n  current_day_resting_hr as \"Current Day Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "queryText": "SELECT sleep_end as time,\n  CASE WHEN ((sleep_start % 86400) / 3600.0) >= 12\n       THEN ((sleep_start % 86400) / 3600.0) - 24\n       ELSE ((sleep_start % 86400) / 3600.0) END as \"Bedtime\",\n  CASE WHEN ((sleep_end % 86400) / 3600.0) >= 12\n       THEN ((sleep_end % 86400) / 3600.0) - 24\n       ELSE ((sleep_end % 86400) / 3600.0) END as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT day_timestamp as time,\n  resting_hr as \"Resting HR\",\n  current_day_resting_hr as \"Current Day Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "rawQueryText": "SELECT sleep_end as time,\n  CASE WHEN ((sleep_start % 86400) / 3600.0) >= 12\n       THEN ((sleep_start % 86400) / 3600.0) - 24\n       ELSE ((sleep_start % 86400) / 3600.0) END as \"Bedtime\",\n  CASE WHEN ((sleep_end % 86400) / 3600.0) >= 12\n       THEN ((sleep_end % 86400) / 3600.0) - 24\n       ELSE ((sleep_end % 86400) / 3600.0) END as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
-      "title": "Resting Heart Rate",
+      "title": "Sleep Consistency",
       "type": "timeseries"
     },
     {
@@ -679,274 +1734,62 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
-            "insertNulls": false,
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 3,
-            "scaleDistribution": { "type": "linear" },
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 37 },
-      "id": 14,
-      "options": {
-        "legend": { "calcs": ["mean"], "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "multi", "sort": "none" }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "SELECT day_timestamp as time,\n  ROUND(avg_stress, 1) as \"Avg Stress\",\n  max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
-          "queryType": "",
-          "rawQueryText": "SELECT day_timestamp as time,\n  ROUND(avg_stress, 1) as \"Avg Stress\",\n  max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
-          "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
-        }
-      ],
-      "title": "Daily Stress",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "sqlite-datasource"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "fixedColor": "green",
-            "mode": "fixed"
-          },
-          "custom": {
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "Distance (km)",
-            "axisPlacement": "auto",
-            "fillOpacity": 80,
-            "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
-            "lineWidth": 1,
-            "scaleDistribution": { "type": "linear" }
-          },
-          "decimals": 1,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          },
-          "unit": "lengthkm"
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 45 },
-      "id": 15,
-      "options": {
-        "barRadius": 0.1,
-        "barWidth": 0.8,
-        "groupWidth": 0.7,
-        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "orientation": "auto",
-        "showValue": "never",
-        "stacking": "none",
-        "tooltip": { "mode": "single", "sort": "none" },
-        "xTickLabelSpacing": 80
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  s.total_distance_km as \"Daily Distance\"\nFROM dates d\nLEFT JOIN daily_steps_v s ON date(s.day_timestamp, 'unixepoch') = d.day\nORDER BY d.day;",
-          "queryType": "",
-          "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  s.total_distance_km as \"Daily Distance\"\nFROM dates d\nLEFT JOIN daily_steps_v s ON date(s.day_timestamp, 'unixepoch') = d.day\nORDER BY d.day;",
-          "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
-        }
-      ],
-      "title": "Daily Walking Distance",
-      "type": "barchart"
-    },
-    {
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "sqlite-datasource"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "align": "auto",
-            "cellOptions": { "type": "auto" },
-            "inspect": false
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          }
-        },
-        "overrides": [
-          {
-            "matcher": { "id": "byName", "options": "Distance (km)" },
-            "properties": [{ "id": "decimals", "value": 2 }]
-          },
-          {
-            "matcher": { "id": "byName", "options": "Duration (min)" },
-            "properties": [{ "id": "decimals", "value": 1 }]
-          }
-        ]
-      },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 53 },
-      "id": 20,
-      "options": {
-        "cellHeight": "sm",
-        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
-        "showHeader": true,
-        "sortBy": [{ "desc": true, "displayName": "Date" }]
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "SELECT datetime(timestamp, 'unixepoch') as \"Date\",\n  sport as \"Sport\",\n  CAST(total_distance AS REAL) / 1000.0 as \"Distance (km)\",\n  CAST(total_timer_time AS REAL) / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp DESC;",
-          "queryType": "",
-          "rawQueryText": "SELECT datetime(timestamp, 'unixepoch') as \"Date\",\n  sport as \"Sport\",\n  CAST(total_distance AS REAL) / 1000.0 as \"Distance (km)\",\n  CAST(total_timer_time AS REAL) / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp DESC;",
-          "refId": "A"
-        }
-      ],
-      "title": "Activity Recap",
-      "type": "table"
-    },
-    {
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "sqlite-datasource"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "Distance (km)",
-            "axisPlacement": "auto",
-            "fillOpacity": 80,
-            "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
-            "lineWidth": 1,
-            "scaleDistribution": { "type": "linear" }
-          },
-          "decimals": 1,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          },
-          "unit": "lengthkm"
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 61 },
-      "id": 21,
-      "options": {
-        "barRadius": 0.1,
-        "barWidth": 0.8,
-        "groupWidth": 0.7,
-        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "orientation": "auto",
-        "showValue": "never",
-        "stacking": "normal",
-        "tooltip": { "mode": "multi", "sort": "none" },
-        "xTickLabelSpacing": 80
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  SUM(CASE WHEN s.sport = 'running' THEN s.total_distance / 1000.0 ELSE 0 END) as \"Running (km)\",\n  SUM(CASE WHEN s.sport = 'walking' THEN s.total_distance / 1000.0 ELSE 0 END) as \"Walking (km)\",\n  SUM(CASE WHEN s.sport NOT IN ('running', 'walking') THEN s.total_distance / 1000.0 ELSE 0 END) as \"Other (km)\"\nFROM dates d\nLEFT JOIN session s ON date(s.timestamp, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
-          "queryType": "",
-          "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  SUM(CASE WHEN s.sport = 'running' THEN s.total_distance / 1000.0 ELSE 0 END) as \"Running (km)\",\n  SUM(CASE WHEN s.sport = 'walking' THEN s.total_distance / 1000.0 ELSE 0 END) as \"Walking (km)\",\n  SUM(CASE WHEN s.sport NOT IN ('running', 'walking') THEN s.total_distance / 1000.0 ELSE 0 END) as \"Other (km)\"\nFROM dates d\nLEFT JOIN session s ON date(s.timestamp, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
-          "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
-        }
-      ],
-      "title": "Activity Distance by Sport",
-      "type": "barchart"
-    },
-    {
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "sqlite-datasource"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
             "insertNulls": false,
             "lineInterpolation": "smooth",
             "lineWidth": 2,
             "pointSize": 5,
-            "scaleDistribution": { "type": "linear" },
+            "scaleDistribution": {
+              "type": "linear"
+            },
             "showPoints": "auto",
             "spanNulls": false,
-            "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
           },
+          "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          }
-        },
-        "overrides": [
-          {
-            "matcher": { "id": "byName", "options": "Total km" },
-            "properties": [
-              { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "unit", "value": "lengthkm" },
-              { "id": "decimals", "value": 1 }
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
             ]
           }
-        ]
+        },
+        "overrides": []
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 69 },
-      "id": 22,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 66
+      },
+      "id": 110,
       "options": {
-        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "multi", "sort": "none" }
+        "legend": {
+          "calcs": [
+            "mean"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -954,14 +1797,18 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CAST(strftime('%s', date(timestamp, 'unixepoch', 'weekday 1', '-6 days')) AS INTEGER) as time,\n  COUNT(*) as \"Activities\",\n  SUM(total_distance) / 1000.0 as \"Total km\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(timestamp, 'unixepoch', 'weekday 1', '-6 days')\nORDER BY time;",
+          "queryText": "SELECT sleep_end as time,\n  average_stress_during_sleep as \"Stress\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT CAST(strftime('%s', date(timestamp, 'unixepoch', 'weekday 1', '-6 days')) AS INTEGER) as time,\n  COUNT(*) as \"Activities\",\n  SUM(total_distance) / 1000.0 as \"Total km\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(timestamp, 'unixepoch', 'weekday 1', '-6 days')\nORDER BY time;",
+          "rawQueryText": "SELECT sleep_end as time,\n  average_stress_during_sleep as \"Stress\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
-      "title": "Activities per Week",
+      "title": "Stress During Sleep Trend",
       "type": "timeseries"
     },
     {
@@ -972,76 +1819,27 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
-          "custom": {
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "Temperature (\u00b0C)",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
-            "insertNulls": false,
-            "lineInterpolation": "smooth",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": { "type": "linear" },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
-          },
-          "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
           }
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 77 },
-      "id": 23,
-      "options": {
-        "legend": { "calcs": ["mean"], "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "multi", "sort": "none" }
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 74
       },
-      "targets": [
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "SELECT timestamp as time,\n  CAST(average_deviation AS REAL) as \"Avg Deviation\",\n  CAST(average_7_day_deviation AS REAL) as \"7-Day Deviation\",\n  CAST(nightly_value AS REAL) as \"Nightly Value\"\nFROM skin_temp_overnight\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\n  AND average_deviation IS NOT NULL\nORDER BY timestamp;",
-          "queryType": "",
-          "rawQueryText": "SELECT timestamp as time,\n  CAST(average_deviation AS REAL) as \"Avg Deviation\",\n  CAST(average_7_day_deviation AS REAL) as \"7-Day Deviation\",\n  CAST(nightly_value AS REAL) as \"Nightly Value\"\nFROM skin_temp_overnight\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\n  AND average_deviation IS NOT NULL\nORDER BY timestamp;",
-          "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
-        }
-      ],
-      "title": "Skin Temperature Overnight",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "sqlite-datasource"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [{ "color": "green", "value": 0 }]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 85 },
       "id": 24,
       "options": {
         "colorMode": "value",
@@ -1049,7 +1847,13 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -1077,18 +1881,30 @@
       },
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": 0 }]
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
           },
           "unit": "m"
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 85 },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 74
+      },
       "id": 25,
       "options": {
         "colorMode": "value",
@@ -1096,7 +1912,13 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -1124,18 +1946,30 @@
       },
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": 0 }]
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
           },
           "unit": "m"
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 85 },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 74
+      },
       "id": 26,
       "options": {
         "colorMode": "value",
@@ -1143,7 +1977,13 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
@@ -1182,31 +2022,55 @@
             "axisPlacement": "auto",
             "fillOpacity": 80,
             "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
             "lineWidth": 1,
-            "scaleDistribution": { "type": "linear" }
+            "scaleDistribution": {
+              "type": "linear"
+            }
           },
           "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
           },
           "unit": "m"
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 89 },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 78
+      },
       "id": 28,
       "options": {
         "barRadius": 0.1,
         "barWidth": 0.8,
         "groupWidth": 0.7,
-        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
         "orientation": "auto",
         "showValue": "never",
         "stacking": "none",
-        "tooltip": { "mode": "single", "sort": "none" },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
         "xTickLabelSpacing": 80
       },
       "targets": [
@@ -1219,7 +2083,11 @@
           "queryType": "",
           "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  COALESCE(SUM(ne.nap_duration_minutes), 0) as \"Nap minutes\"\nFROM dates d\nLEFT JOIN nap_event_v ne ON date(ne.start_time, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
           "refId": "A",
-          "timeColumns": ["time", "ts", "timestamp"]
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
         }
       ],
       "title": "Daily Nap Duration",
@@ -1232,32 +2100,66 @@
       },
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "palette-classic" },
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "align": "auto",
-            "cellOptions": { "type": "auto" },
+            "cellOptions": {
+              "type": "auto"
+            },
             "inspect": false
           },
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
           }
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Duration (min)" },
-            "properties": [{ "id": "decimals", "value": 1 }]
+            "matcher": {
+              "id": "byName",
+              "options": "Duration (min)"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 97 },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 86
+      },
       "id": 29,
       "options": {
         "cellHeight": "sm",
-        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
         "showHeader": true,
-        "sortBy": [{ "desc": true, "displayName": "When" }]
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "When"
+          }
+        ]
       },
       "targets": [
         {
@@ -1273,6 +2175,597 @@
       ],
       "title": "Nap Events",
       "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 94
+      },
+      "id": 201,
+      "panels": [],
+      "title": "Activities",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 95
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT COUNT(*) as \"Activities\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT COUNT(*) as \"Activities\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Activities",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 95
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT SUM(total_distance_km) as \"Total Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT SUM(total_distance_km) as \"Total Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Distance",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 95
+      },
+      "id": 30,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT\n  ROUND(SUM(CASE WHEN sport = 'running' THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Running\",\n  ROUND(SUM(CASE WHEN sport = 'walking' THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Walking\",\n  ROUND(SUM(CASE WHEN sport NOT IN ('running', 'walking') THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Other\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT\n  ROUND(SUM(CASE WHEN sport = 'running' THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Running\",\n  ROUND(SUM(CASE WHEN sport = 'walking' THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Walking\",\n  ROUND(SUM(CASE WHEN sport NOT IN ('running', 'walking') THEN total_distance ELSE 0 END) / 1000.0, 1) as \"Other\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Distance by Sport",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "green",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Distance (km)",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 99
+      },
+      "id": 15,
+      "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "never",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelSpacing": 80
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  s.total_distance_km as \"Daily Distance\"\nFROM dates d\nLEFT JOIN daily_steps_v s ON date(s.day_timestamp, 'unixepoch') = d.day\nORDER BY d.day;",
+          "queryType": "",
+          "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  s.total_distance_km as \"Daily Distance\"\nFROM dates d\nLEFT JOIN daily_steps_v s ON date(s.day_timestamp, 'unixepoch') = d.day\nORDER BY d.day;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Daily Walking Distance",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Distance (km)"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration (min)"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 107
+      },
+      "id": 20,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Date"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT datetime(timestamp, 'unixepoch') as \"Date\",\n  sport as \"Sport\",\n  CAST(total_distance AS REAL) / 1000.0 as \"Distance (km)\",\n  CAST(total_timer_time AS REAL) / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp DESC;",
+          "queryType": "",
+          "rawQueryText": "SELECT datetime(timestamp, 'unixepoch') as \"Date\",\n  sport as \"Sport\",\n  CAST(total_distance AS REAL) / 1000.0 as \"Distance (km)\",\n  CAST(total_timer_time AS REAL) / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp DESC;",
+          "refId": "A"
+        }
+      ],
+      "title": "Activity Recap",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Distance (km)",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 115
+      },
+      "id": 21,
+      "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "never",
+        "stacking": "normal",
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xTickLabelSpacing": 80
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  SUM(CASE WHEN s.sport = 'running' THEN s.total_distance / 1000.0 ELSE 0 END) as \"Running (km)\",\n  SUM(CASE WHEN s.sport = 'walking' THEN s.total_distance / 1000.0 ELSE 0 END) as \"Walking (km)\",\n  SUM(CASE WHEN s.sport NOT IN ('running', 'walking') THEN s.total_distance / 1000.0 ELSE 0 END) as \"Other (km)\"\nFROM dates d\nLEFT JOIN session s ON date(s.timestamp, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
+          "queryType": "",
+          "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  SUM(CASE WHEN s.sport = 'running' THEN s.total_distance / 1000.0 ELSE 0 END) as \"Running (km)\",\n  SUM(CASE WHEN s.sport = 'walking' THEN s.total_distance / 1000.0 ELSE 0 END) as \"Walking (km)\",\n  SUM(CASE WHEN s.sport NOT IN ('running', 'walking') THEN s.total_distance / 1000.0 ELSE 0 END) as \"Other (km)\"\nFROM dates d\nLEFT JOIN session s ON date(s.timestamp, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Activity Distance by Sport",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total km"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "lengthkm"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 123
+      },
+      "id": 22,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT CAST(strftime('%s', date(timestamp, 'unixepoch', 'weekday 1', '-6 days')) AS INTEGER) as time,\n  COUNT(*) as \"Activities\",\n  SUM(total_distance) / 1000.0 as \"Total km\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(timestamp, 'unixepoch', 'weekday 1', '-6 days')\nORDER BY time;",
+          "queryType": "",
+          "rawQueryText": "SELECT CAST(strftime('%s', date(timestamp, 'unixepoch', 'weekday 1', '-6 days')) AS INTEGER) as time,\n  COUNT(*) as \"Activities\",\n  SUM(total_distance) / 1000.0 as \"Total km\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(timestamp, 'unixepoch', 'weekday 1', '-6 days')\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Activities per Week",
+      "type": "timeseries"
     }
   ],
   "refresh": "",
@@ -1281,7 +2774,8 @@
   "tags": [
     "garmin",
     "health",
-    "overview"
+    "overview",
+    "sleep"
   ],
   "templating": {
     "list": []
