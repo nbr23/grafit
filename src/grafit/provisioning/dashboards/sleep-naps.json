@@ -554,7 +554,7 @@
           "custom": {
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Hour (noon-shifted)",
+            "axisLabel": "Hour from midnight",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "drawStyle": "line",
@@ -569,14 +569,18 @@
             "showPoints": "always",
             "spanNulls": false,
             "stacking": { "group": "A", "mode": "none" },
-            "thresholdsStyle": { "mode": "off" }
+            "thresholdsStyle": { "mode": "line" }
           },
           "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          }
+            "steps": [
+              { "color": "transparent", "value": null },
+              { "color": "gray", "value": 0 }
+            ]
+          },
+          "unit": "h"
         },
         "overrides": []
       },
@@ -589,9 +593,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT sleep_end as time,\n  ((sleep_start % 86400) / 3600.0 + 12) % 24 as \"Bedtime\",\n  ((sleep_end % 86400) / 3600.0 + 12) % 24 as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "queryText": "SELECT sleep_end as time,\n  CASE WHEN ((sleep_start % 86400) / 3600.0) >= 12\n       THEN ((sleep_start % 86400) / 3600.0) - 24\n       ELSE ((sleep_start % 86400) / 3600.0) END as \"Bedtime\",\n  CASE WHEN ((sleep_end % 86400) / 3600.0) >= 12\n       THEN ((sleep_end % 86400) / 3600.0) - 24\n       ELSE ((sleep_end % 86400) / 3600.0) END as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT sleep_end as time,\n  ((sleep_start % 86400) / 3600.0 + 12) % 24 as \"Bedtime\",\n  ((sleep_end % 86400) / 3600.0 + 12) % 24 as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "rawQueryText": "SELECT sleep_end as time,\n  CASE WHEN ((sleep_start % 86400) / 3600.0) >= 12\n       THEN ((sleep_start % 86400) / 3600.0) - 24\n       ELSE ((sleep_start % 86400) / 3600.0) END as \"Bedtime\",\n  CASE WHEN ((sleep_end % 86400) / 3600.0) >= 12\n       THEN ((sleep_end % 86400) / 3600.0) - 24\n       ELSE ((sleep_end % 86400) / 3600.0) END as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "refId": "A",
           "timeColumns": ["time", "ts", "timestamp"]
         }
@@ -1217,6 +1221,14 @@
       "type": "timeseries"
     },
     {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 62 },
+      "id": 34,
+      "panels": [],
+      "title": "Naps",
+      "type": "row"
+    },
+    {
       "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
       "fieldConfig": {
         "defaults": {
@@ -1229,7 +1241,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 62 },
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 63 },
       "id": 28,
       "options": {
         "colorMode": "value",
@@ -1270,7 +1282,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 62 },
+      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 63 },
       "id": 29,
       "options": {
         "colorMode": "value",
@@ -1311,7 +1323,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 62 },
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 63 },
       "id": 30,
       "options": {
         "colorMode": "value",
@@ -1341,57 +1353,6 @@
       "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
       "fieldConfig": {
         "defaults": {
-          "color": { "fixedColor": "purple", "mode": "fixed" },
-          "custom": {
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "Hour of day",
-            "axisPlacement": "auto",
-            "fillOpacity": 80,
-            "gradientMode": "none",
-            "hideFrom": { "legend": false, "tooltip": false, "vis": false },
-            "lineWidth": 1,
-            "scaleDistribution": { "type": "linear" }
-          },
-          "decimals": 0,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [{ "color": "green", "value": null }]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 66 },
-      "id": 31,
-      "options": {
-        "barRadius": 0.1,
-        "barWidth": 0.8,
-        "groupWidth": 0.7,
-        "legend": { "calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false },
-        "orientation": "auto",
-        "showValue": "auto",
-        "stacking": "none",
-        "tooltip": { "mode": "single", "sort": "none" },
-        "xField": "hour",
-        "xTickLabelSpacing": 0
-      },
-      "targets": [
-        {
-          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT CAST(strftime('%H', datetime(start_time, 'unixepoch')) AS INTEGER) as hour,\n  COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nGROUP BY hour\nORDER BY hour;",
-          "queryType": "",
-          "rawQueryText": "SELECT CAST(strftime('%H', datetime(start_time, 'unixepoch')) AS INTEGER) as hour,\n  COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nGROUP BY hour\nORDER BY hour;",
-          "refId": "A"
-        }
-      ],
-      "title": "Naps by Hour-of-day",
-      "type": "barchart"
-    },
-    {
-      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-      "fieldConfig": {
-        "defaults": {
           "color": { "fixedColor": "blue", "mode": "fixed" },
           "custom": {
             "axisCenteredZero": false,
@@ -1414,7 +1375,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 66 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 67 },
       "id": 32,
       "options": {
         "barRadius": 0.1,
@@ -1463,7 +1424,7 @@
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 74 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 75 },
       "id": 33,
       "options": {
         "cellHeight": "sm",
