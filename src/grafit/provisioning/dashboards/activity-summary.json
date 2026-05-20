@@ -1203,7 +1203,11 @@
   "templating": {
     "list": [
       {
-        "current": {},
+        "current": {
+          "selected": true,
+          "text": "running",
+          "value": "running"
+        },
         "datasource": {
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
