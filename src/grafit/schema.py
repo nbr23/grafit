@@ -176,20 +176,52 @@ CREATE INDEX IF NOT EXISTS idx__field_overflow_file_hash ON _field_overflow(file
 CREATE INDEX IF NOT EXISTS idx__field_overflow_message_type ON _field_overflow(message_type);"""
 
 
+def generate_extension_tables():
+    return """CREATE TABLE IF NOT EXISTS weather_hourly (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_hash TEXT NOT NULL,
+    hour_timestamp INTEGER NOT NULL,
+    temperature_c REAL,
+    apparent_temperature_c REAL,
+    relativehumidity_pct REAL,
+    fetched_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S','now')),
+    UNIQUE(file_hash, hour_timestamp)
+);
+CREATE INDEX IF NOT EXISTS idx_weather_hourly_file_hash ON weather_hourly(file_hash);
+CREATE INDEX IF NOT EXISTS idx_weather_hourly_hour ON weather_hourly(hour_timestamp);"""
+
+
 def generate_views():
-    return """CREATE VIEW IF NOT EXISTS record_v AS
+    return """DROP VIEW IF EXISTS record_v;
+CREATE VIEW record_v AS
 SELECT r.*, il.file_id FROM record r
 JOIN _import_log il ON r.file_hash = il.file_hash;
 
-CREATE VIEW IF NOT EXISTS session_v AS
-SELECT s.*, il.file_id FROM session s
+DROP VIEW IF EXISTS session_v;
+CREATE VIEW session_v AS
+SELECT s.*, il.file_id,
+  (SELECT wh.temperature_c FROM weather_hourly wh
+   WHERE wh.file_hash = s.file_hash
+     AND wh.hour_timestamp = (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
+   LIMIT 1) AS weather_temperature_c,
+  (SELECT wh.apparent_temperature_c FROM weather_hourly wh
+   WHERE wh.file_hash = s.file_hash
+     AND wh.hour_timestamp = (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
+   LIMIT 1) AS weather_apparent_temperature_c,
+  (SELECT wh.relativehumidity_pct FROM weather_hourly wh
+   WHERE wh.file_hash = s.file_hash
+     AND wh.hour_timestamp = (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
+   LIMIT 1) AS weather_relativehumidity_pct
+FROM session s
 JOIN _import_log il ON s.file_hash = il.file_hash;
 
-CREATE VIEW IF NOT EXISTS lap_v AS
+DROP VIEW IF EXISTS lap_v;
+CREATE VIEW lap_v AS
 SELECT l.*, il.file_id FROM lap l
 JOIN _import_log il ON l.file_hash = il.file_hash;
 
-CREATE VIEW IF NOT EXISTS sleep_assessment_v AS
+DROP VIEW IF EXISTS sleep_assessment_v;
+CREATE VIEW sleep_assessment_v AS
 SELECT sa.*, il.file_id,
   MIN(sl.timestamp) AS sleep_start,
   MAX(sl.timestamp) AS sleep_end,
@@ -199,7 +231,8 @@ JOIN _import_log il ON sa.file_hash = il.file_hash
 LEFT JOIN sleep_level sl ON sa.file_hash = sl.file_hash
 GROUP BY sa.id;
 
-CREATE VIEW IF NOT EXISTS daily_steps_v AS
+DROP VIEW IF EXISTS daily_steps_v;
+CREATE VIEW daily_steps_v AS
 SELECT date(timestamp, 'unixepoch') AS day,
   MAX(timestamp) AS day_timestamp,
   MAX(distance) / 1000.0 AS total_distance_km,
@@ -208,7 +241,8 @@ FROM monitoring
 WHERE timestamp IS NOT NULL AND distance IS NOT NULL
 GROUP BY date(timestamp, 'unixepoch');
 
-CREATE VIEW IF NOT EXISTS daily_stress_v AS
+DROP VIEW IF EXISTS daily_stress_v;
+CREATE VIEW daily_stress_v AS
 SELECT date(stress_level_time, 'unixepoch') AS day,
   MAX(stress_level_time) AS day_timestamp,
   AVG(CASE WHEN stress_level_value > 0 THEN stress_level_value END) AS avg_stress,
@@ -218,7 +252,8 @@ FROM stress_level
 WHERE stress_level_time IS NOT NULL
 GROUP BY date(stress_level_time, 'unixepoch');
 
-CREATE VIEW IF NOT EXISTS daily_resting_hr_v AS
+DROP VIEW IF EXISTS daily_resting_hr_v;
+CREATE VIEW daily_resting_hr_v AS
 SELECT date(timestamp, 'unixepoch') AS day,
   MAX(timestamp) AS day_timestamp,
   MIN(resting_heart_rate) AS resting_hr,
@@ -227,14 +262,16 @@ FROM monitoring_hr_data
 WHERE timestamp IS NOT NULL AND resting_heart_rate IS NOT NULL
 GROUP BY date(timestamp, 'unixepoch');
 
-CREATE VIEW IF NOT EXISTS nap_event_v AS
+DROP VIEW IF EXISTS nap_event_v;
+CREATE VIEW nap_event_v AS
 SELECT ne.*, il.file_id,
   (ne.end_time - ne.start_time) / 60.0 AS nap_duration_minutes
 FROM nap_event ne
 JOIN _import_log il ON ne.file_hash = il.file_hash
 WHERE ne.start_time IS NOT NULL AND ne.end_time IS NOT NULL;
 
-CREATE VIEW IF NOT EXISTS sleep_stage_totals_v AS
+DROP VIEW IF EXISTS sleep_stage_totals_v;
+CREATE VIEW sleep_stage_totals_v AS
 WITH transitions AS (
   SELECT sl.file_hash, sl.timestamp, sl.sleep_level,
     LEAD(sl.timestamp) OVER (PARTITION BY sl.file_hash ORDER BY sl.timestamp) AS next_ts
@@ -260,6 +297,8 @@ def generate_full_schema():
         parts.append(generate_table_ddl(mt.name, mt))
         parts.append("")
 
+    parts.append(generate_extension_tables())
+    parts.append("")
     parts.append(generate_views())
     return "\n".join(parts)
 

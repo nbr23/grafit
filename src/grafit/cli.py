@@ -6,6 +6,7 @@ from importlib import resources
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from grafit import weather
 from grafit.db import Database
 from grafit.schema import generate_full_schema
 from grafit.importer import import_directory, import_file
@@ -42,6 +43,7 @@ def cmd_import(args):
             db, source,
             force=args.force,
             recursive=not args.no_recursive,
+            fetch_weather=args.fetch_weather,
         )
 
     print(f"Processed: {result.files_processed}")
@@ -76,6 +78,13 @@ def cmd_purge(args):
     with Database(db_path) as db:
         count = db.purge_file(args.file_hash)
     print(f"Purged {count} rows for hash {args.file_hash}")
+
+
+def cmd_backfill_weather(args):
+    db_path = Path(args.db_path)
+    with Database(db_path) as db:
+        db.init_schema()
+        weather.backfill(db, force=args.force)
 
 
 def cmd_provisioning_install(args):
@@ -121,6 +130,10 @@ def main():
     p_import.add_argument("db_path", help="SQLite database path")
     p_import.add_argument("--force", action="store_true", help="Reimport existing files")
     p_import.add_argument("--no-recursive", action="store_true", help="Don't recurse into subdirectories")
+    p_import.add_argument(
+        "--fetch-weather", action="store_true",
+        help="Fetch historical weather (Open-Meteo) for each session's start coords/date",
+    )
     p_import.set_defaults(func=cmd_import)
 
     p_stats = sub.add_parser("stats", help="Show row counts per table")
@@ -131,6 +144,17 @@ def main():
     p_purge.add_argument("db_path", help="SQLite database path")
     p_purge.add_argument("--file-hash", required=True, help="SHA-256 hash of file to purge")
     p_purge.set_defaults(func=cmd_purge)
+
+    p_weather = sub.add_parser(
+        "backfill-weather",
+        help="Fetch historical weather for sessions that don't have it yet",
+    )
+    p_weather.add_argument("db_path", help="SQLite database path")
+    p_weather.add_argument(
+        "--force", action="store_true",
+        help="Re-fetch weather even for sessions that already have it",
+    )
+    p_weather.set_defaults(func=cmd_backfill_weather)
 
     p_prov = sub.add_parser("install-provisioning", help="Install bundled Grafana provisioning files")
     p_prov.add_argument("dest", help="Destination directory (e.g. /etc/grafana/provisioning)")

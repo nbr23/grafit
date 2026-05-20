@@ -30,6 +30,9 @@ uv run grafit <command> [options]
 - `import <path> <db_path>` — import a FIT file or directory of FIT files into the database.
   - `--force` reimport files already present in the database.
   - `--no-recursive` do not recurse into subdirectories.
+  - `--fetch-weather` look up historical hourly weather (temperature, apparent temperature, humidity) for each session's start coordinates and date from the [Open-Meteo](https://open-meteo.com) archive. Failures are logged and skipped — the FIT import itself never fails because of weather.
+- `backfill-weather <db_path>` — fetch weather for sessions already imported without `--fetch-weather`. Safe to re-run: only sessions missing weather are queried; rate-limited or failed sessions are picked up on the next run.
+  - `--force` re-fetch weather even for sessions that already have it.
 - `stats <db_path>` — show row counts per table.
 - `purge <db_path> --file-hash <sha256>` — remove all rows imported from a given file.
 - `generate-schema <output>` — write the full DDL SQL to a file.

@@ -86,3 +86,54 @@ def test_all_message_types_generate_valid_tables(tmp_path):
     conn = sqlite3.connect(str(db_path))
     conn.executescript(schema)
     conn.close()
+
+
+def test_weather_hourly_table_and_view_columns(tmp_path):
+    schema = generate_full_schema()
+    db_path = tmp_path / "weather.db"
+    conn = sqlite3.connect(str(db_path))
+    conn.executescript(schema)
+
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    assert "weather_hourly" in tables
+
+    wh_cols = {r[1] for r in conn.execute("PRAGMA table_info(weather_hourly)").fetchall()}
+    assert {"file_hash", "hour_timestamp", "temperature_c",
+            "apparent_temperature_c", "relativehumidity_pct"} <= wh_cols
+
+    cur = conn.execute("SELECT * FROM session_v LIMIT 0")
+    view_cols = {d[0] for d in cur.description}
+    assert "weather_temperature_c" in view_cols
+    assert "weather_apparent_temperature_c" in view_cols
+    assert "weather_relativehumidity_pct" in view_cols
+    conn.close()
+
+
+def test_session_v_weather_join_matches_hour(tmp_path):
+    schema = generate_full_schema()
+    db_path = tmp_path / "weather_join.db"
+    conn = sqlite3.connect(str(db_path))
+    conn.executescript(schema)
+
+    conn.execute(
+        "INSERT INTO _import_log (file_hash, file_path, file_id, file_dir) "
+        "VALUES ('h1', '/x', 'fid1', 'dir')"
+    )
+    conn.execute(
+        "INSERT INTO session (file_hash, timestamp, start_time) VALUES (?, ?, ?)",
+        ("h1", 1700003600, 1700001900),
+    )
+    conn.execute(
+        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
+        ("h1", 1700001900 // 3600 * 3600, 13.5),
+    )
+    conn.execute(
+        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
+        ("h1", (1700001900 // 3600 + 1) * 3600, 99.0),
+    )
+
+    row = conn.execute(
+        "SELECT weather_temperature_c FROM session_v WHERE file_id='fid1'"
+    ).fetchone()
+    assert row[0] == 13.5
+    conn.close()

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import fitparse
 
+from grafit import weather
 from grafit.db import Database
 from grafit.models import ImportResult, BatchImportResult
 
@@ -52,7 +53,7 @@ def _convert_value(val):
     return str(val)
 
 
-def import_file(db, fit_path, force=False, seen_unknown_types=None):
+def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weather=False):
     if seen_unknown_types is None:
         seen_unknown_types = set()
     fit_path = Path(fit_path)
@@ -93,9 +94,25 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
     overflow_rows = []
     tables_affected = set()
     msg_count = 0
+    session_start_lat = None
+    session_start_long = None
+    session_start_time = None
+    session_timestamp = None
 
     for message in messages:
         msg_name = message.name
+        if msg_name == "session" and session_start_lat is None:
+            for fd in message.fields:
+                n = fd.name.lower() if fd.name else None
+                if n == "start_position_lat" and fd.value is not None:
+                    session_start_lat = fd.value
+                elif n == "start_position_long" and fd.value is not None:
+                    session_start_long = fd.value
+                elif n == "start_time" and fd.value is not None:
+                    session_start_time = _convert_value(fd.value)
+                elif n == "timestamp" and fd.value is not None:
+                    session_timestamp = _convert_value(fd.value)
+
         known_cols = db.table_columns(msg_name)
         if not known_cols:
             if msg_name not in seen_unknown_types:
@@ -169,6 +186,10 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
             status="error", error_message=str(e),
         )
 
+    if fetch_weather:
+        ts = session_start_time if session_start_time is not None else session_timestamp
+        weather.fetch_for_session(db, fhash, session_start_lat, session_start_long, ts)
+
     return ImportResult(
         file_path=str(fit_path), file_hash=fhash, file_id=file_id,
         status="success", message_count=msg_count,
@@ -185,13 +206,13 @@ def _normalize_batch(rows):
             row.setdefault(key, None)
 
 
-def import_directory(db, path, force=False, recursive=True):
+def import_directory(db, path, force=False, recursive=True, fetch_weather=False):
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"Path not found: {path}")
 
     if path.is_file():
-        result = import_file(db, path, force)
+        result = import_file(db, path, force, fetch_weather=fetch_weather)
         batch = BatchImportResult()
         batch.add(result)
         return batch
@@ -203,7 +224,11 @@ def import_directory(db, path, force=False, recursive=True):
     seen_unknown_types = set()
     for fp in fit_files:
         if fp.suffix.lower() == ".fit":
-            result = import_file(db, fp, force, seen_unknown_types=seen_unknown_types)
+            result = import_file(
+                db, fp, force,
+                seen_unknown_types=seen_unknown_types,
+                fetch_weather=fetch_weather,
+            )
             batch.add(result)
             if result.status == "success":
                 logger.info("Imported %s (%d messages)", fp.name, result.message_count)
