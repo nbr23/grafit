@@ -120,8 +120,9 @@ def test_session_v_weather_join_matches_hour(tmp_path):
         "VALUES ('h1', '/x', 'fid1', 'dir')"
     )
     conn.execute(
-        "INSERT INTO session (file_hash, timestamp, start_time) VALUES (?, ?, ?)",
-        ("h1", 1700003600, 1700001900),
+        "INSERT INTO session (file_hash, timestamp, start_time, total_elapsed_time) "
+        "VALUES (?, ?, ?, ?)",
+        ("h1", 1700003600, 1700001900, 600),
     )
     conn.execute(
         "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
@@ -136,4 +137,43 @@ def test_session_v_weather_join_matches_hour(tmp_path):
         "SELECT weather_temperature_c FROM session_v WHERE file_id='fid1'"
     ).fetchone()
     assert row[0] == 13.5
+    conn.close()
+
+
+def test_session_v_weather_averages_over_activity_duration(tmp_path):
+    schema = generate_full_schema()
+    db_path = tmp_path / "weather_avg.db"
+    conn = sqlite3.connect(str(db_path))
+    conn.executescript(schema)
+
+    conn.execute(
+        "INSERT INTO _import_log (file_hash, file_path, file_id, file_dir) "
+        "VALUES ('h2', '/y', 'fid2', 'dir')"
+    )
+    start = 1700001900
+    duration = 3 * 3600 + 1200
+    conn.execute(
+        "INSERT INTO session (file_hash, timestamp, start_time, total_elapsed_time) "
+        "VALUES (?, ?, ?, ?)",
+        ("h2", start + duration, start, duration),
+    )
+    base_hour = start // 3600 * 3600
+    for i, temp in enumerate([10.0, 12.0, 14.0, 16.0]):
+        conn.execute(
+            "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c, "
+            "apparent_temperature_c, relativehumidity_pct) VALUES (?, ?, ?, ?, ?)",
+            ("h2", base_hour + i * 3600, temp, temp + 1, 50.0 + i),
+        )
+    conn.execute(
+        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
+        ("h2", base_hour + 5 * 3600, 99.0),
+    )
+
+    row = conn.execute(
+        "SELECT weather_temperature_c, weather_apparent_temperature_c, "
+        "weather_relativehumidity_pct FROM session_v WHERE file_id='fid2'"
+    ).fetchone()
+    assert row[0] == 13.0
+    assert row[1] == 14.0
+    assert row[2] == 51.5
     conn.close()

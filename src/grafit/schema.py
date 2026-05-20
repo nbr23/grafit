@@ -200,18 +200,24 @@ JOIN _import_log il ON r.file_hash = il.file_hash;
 DROP VIEW IF EXISTS session_v;
 CREATE VIEW session_v AS
 SELECT s.*, il.file_id,
-  (SELECT wh.temperature_c FROM weather_hourly wh
+  (SELECT AVG(wh.temperature_c) FROM weather_hourly wh
    WHERE wh.file_hash = s.file_hash
-     AND wh.hour_timestamp = (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
-   LIMIT 1) AS weather_temperature_c,
-  (SELECT wh.apparent_temperature_c FROM weather_hourly wh
+     AND wh.hour_timestamp BETWEEN
+       (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
+       AND ((COALESCE(s.start_time, s.timestamp) + COALESCE(s.total_elapsed_time, 0)) / 3600 * 3600)
+  ) AS weather_temperature_c,
+  (SELECT AVG(wh.apparent_temperature_c) FROM weather_hourly wh
    WHERE wh.file_hash = s.file_hash
-     AND wh.hour_timestamp = (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
-   LIMIT 1) AS weather_apparent_temperature_c,
-  (SELECT wh.relativehumidity_pct FROM weather_hourly wh
+     AND wh.hour_timestamp BETWEEN
+       (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
+       AND ((COALESCE(s.start_time, s.timestamp) + COALESCE(s.total_elapsed_time, 0)) / 3600 * 3600)
+  ) AS weather_apparent_temperature_c,
+  (SELECT AVG(wh.relativehumidity_pct) FROM weather_hourly wh
    WHERE wh.file_hash = s.file_hash
-     AND wh.hour_timestamp = (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
-   LIMIT 1) AS weather_relativehumidity_pct
+     AND wh.hour_timestamp BETWEEN
+       (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
+       AND ((COALESCE(s.start_time, s.timestamp) + COALESCE(s.total_elapsed_time, 0)) / 3600 * 3600)
+  ) AS weather_relativehumidity_pct
 FROM session s
 JOIN _import_log il ON s.file_hash = il.file_hash;
 
