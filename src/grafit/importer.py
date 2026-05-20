@@ -186,14 +186,18 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
             status="error", error_message=str(e),
         )
 
+    weather_rows = 0
     if fetch_weather:
         ts = session_start_time if session_start_time is not None else session_timestamp
-        weather.fetch_for_session(db, fhash, session_start_lat, session_start_long, ts)
+        weather_rows = weather.fetch_for_session(
+            db, fhash, session_start_lat, session_start_long, ts,
+        )
 
     return ImportResult(
         file_path=str(fit_path), file_hash=fhash, file_id=file_id,
         status="success", message_count=msg_count,
         tables_affected=sorted(tables_affected),
+        weather_rows=weather_rows,
     )
 
 

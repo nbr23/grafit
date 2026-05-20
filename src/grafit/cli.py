@@ -51,6 +51,8 @@ def cmd_import(args):
     print(f"Skipped:   {result.files_skipped}")
     print(f"Failed:    {result.files_failed}")
     print(f"Messages:  {result.total_messages}")
+    if args.fetch_weather:
+        print(f"Weather:   {result.total_weather_rows} rows")
 
     if result.files_failed:
         for r in result.results:

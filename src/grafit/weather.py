@@ -80,6 +80,7 @@ def fetch_for_session(db, file_hash, start_lat_semi, start_lon_semi, start_unix_
     except Exception as e:
         logger.warning("Weather insert failed for %s: %s", file_hash[:12], e)
         return 0
+    logger.info("Weather: %d rows for %s", len(rows), file_hash[:12])
     return len(rows)
 
 
