@@ -211,23 +211,41 @@ SELECT s.*, il.file_id,
        AND a.local_timestamp IS NOT NULL
        AND a.timestamp IS NOT NULL
      LIMIT 1), 0) AS local_start_time,
-  (SELECT AVG(wh.temperature_c) FROM weather_hourly wh
+  (SELECT SUM(wh.temperature_c * (
+       MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
+       - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
+     )) * 1.0 / NULLIF(SUM(
+       MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
+       - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
+     ), 0)
+   FROM weather_hourly wh
    WHERE wh.file_hash = s.file_hash
-     AND wh.hour_timestamp BETWEEN
-       (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
-       AND ((COALESCE(s.start_time, s.timestamp) + COALESCE(s.total_elapsed_time, 0)) / 3600 * 3600)
+     AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
+     AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
   ) AS weather_temperature_c,
-  (SELECT AVG(wh.apparent_temperature_c) FROM weather_hourly wh
+  (SELECT SUM(wh.apparent_temperature_c * (
+       MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
+       - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
+     )) * 1.0 / NULLIF(SUM(
+       MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
+       - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
+     ), 0)
+   FROM weather_hourly wh
    WHERE wh.file_hash = s.file_hash
-     AND wh.hour_timestamp BETWEEN
-       (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
-       AND ((COALESCE(s.start_time, s.timestamp) + COALESCE(s.total_elapsed_time, 0)) / 3600 * 3600)
+     AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
+     AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
   ) AS weather_apparent_temperature_c,
-  (SELECT AVG(wh.relativehumidity_pct) FROM weather_hourly wh
+  (SELECT SUM(wh.relativehumidity_pct * (
+       MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
+       - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
+     )) * 1.0 / NULLIF(SUM(
+       MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
+       - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
+     ), 0)
+   FROM weather_hourly wh
    WHERE wh.file_hash = s.file_hash
-     AND wh.hour_timestamp BETWEEN
-       (COALESCE(s.start_time, s.timestamp) / 3600 * 3600)
-       AND ((COALESCE(s.start_time, s.timestamp) + COALESCE(s.total_elapsed_time, 0)) / 3600 * 3600)
+     AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
+     AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
   ) AS weather_relativehumidity_pct
 FROM session s
 JOIN _import_log il ON s.file_hash = il.file_hash;

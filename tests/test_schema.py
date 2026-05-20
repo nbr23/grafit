@@ -1,5 +1,7 @@
 import sqlite3
 
+import pytest
+
 from grafit.schema import (
     generate_full_schema,
     generate_table_ddl,
@@ -173,7 +175,9 @@ def test_session_v_weather_averages_over_activity_duration(tmp_path):
         "SELECT weather_temperature_c, weather_apparent_temperature_c, "
         "weather_relativehumidity_pct FROM session_v WHERE file_id='fid2'"
     ).fetchone()
-    assert row[0] == 13.0
-    assert row[1] == 14.0
-    assert row[2] == 51.5
+    weights = [900, 3600, 3600, 3600]
+    total = sum(weights)
+    assert row[0] == pytest.approx(sum(t * w for t, w in zip([10.0, 12.0, 14.0, 16.0], weights)) / total)
+    assert row[1] == pytest.approx(sum(t * w for t, w in zip([11.0, 13.0, 15.0, 17.0], weights)) / total)
+    assert row[2] == pytest.approx(sum(t * w for t, w in zip([50.0, 51.0, 52.0, 53.0], weights)) / total)
     conn.close()
