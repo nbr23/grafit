@@ -200,6 +200,17 @@ JOIN _import_log il ON r.file_hash = il.file_hash;
 DROP VIEW IF EXISTS session_v;
 CREATE VIEW session_v AS
 SELECT s.*, il.file_id,
+  (SELECT a.local_timestamp - a.timestamp FROM activity a
+   WHERE a.file_hash = s.file_hash
+     AND a.local_timestamp IS NOT NULL
+     AND a.timestamp IS NOT NULL
+   LIMIT 1) AS tz_offset_seconds,
+  COALESCE(s.start_time, s.timestamp) + COALESCE(
+    (SELECT a.local_timestamp - a.timestamp FROM activity a
+     WHERE a.file_hash = s.file_hash
+       AND a.local_timestamp IS NOT NULL
+       AND a.timestamp IS NOT NULL
+     LIMIT 1), 0) AS local_start_time,
   (SELECT AVG(wh.temperature_c) FROM weather_hourly wh
    WHERE wh.file_hash = s.file_hash
      AND wh.hour_timestamp BETWEEN
