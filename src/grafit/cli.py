@@ -46,13 +46,14 @@ def cmd_import(args):
             fetch_weather=args.fetch_weather,
         )
 
-    print(f"Processed: {result.files_processed}")
-    print(f"Imported:  {result.files_imported}")
-    print(f"Skipped:   {result.files_skipped}")
-    print(f"Failed:    {result.files_failed}")
-    print(f"Messages:  {result.total_messages}")
-    if args.fetch_weather:
-        print(f"Weather:   {result.total_weather_rows} rows")
+        print(f"Processed: {result.files_processed}")
+        print(f"Imported:  {result.files_imported}")
+        print(f"Skipped:   {result.files_skipped}")
+        print(f"Failed:    {result.files_failed}")
+        print(f"Messages:  {result.total_messages}")
+        if args.fetch_weather:
+            print(f"Weather:   {result.total_weather_rows} rows from new imports")
+            weather.backfill(db)
 
     if result.files_failed:
         for r in result.results:
