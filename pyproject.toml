@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "grafit"
-version = "1.21.0"
+version = "1.22.0"
 description = "Garmin FIT file loader for SQLite + Grafana"
 readme = "README.md"
 requires-python = ">=3.11"
