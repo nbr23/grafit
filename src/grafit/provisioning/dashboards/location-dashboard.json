@@ -70,7 +70,6 @@
               "showLegend": true,
               "style": {
                 "color": {
-                  "field": "count",
                   "fixed": "dark-green"
                 },
                 "opacity": 0.4,
@@ -90,7 +89,7 @@
                   "mode": "fixed"
                 },
                 "text": {
-                  "field": "date",
+                  "field": "saved_date",
                   "fixed": "",
                   "mode": "field"
                 },
@@ -136,13 +135,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  date,\n  local_timestamp\nFROM location \nWHERE position_lat IS NOT NULL \n  AND position_long IS NOT NULL \n  AND position_lat != '' \n  AND position_long != ''\nORDER BY local_timestamp DESC;",
+          "queryText": "WITH locs AS (\n  SELECT id, file_hash, position_lat, position_long,\n         ROW_NUMBER() OVER (PARTITION BY file_hash ORDER BY id) AS rn\n  FROM location\n  WHERE position_lat IS NOT NULL AND position_long IS NOT NULL\n),\ndates AS (\n  SELECT file_hash, field_value,\n         ROW_NUMBER() OVER (PARTITION BY file_hash ORDER BY id) AS rn\n  FROM _field_overflow\n  WHERE message_type = 'location' AND field_name = 'unknown_0'\n)\nSELECT\n  CAST(l.position_lat AS REAL) / 11930465 AS position_lat,\n  CAST(l.position_long AS REAL) / 11930465 AS position_long,\n  COALESCE(d.field_value, '') || ' ' || COALESCE(strftime('%Y', il.imported_at), '') AS saved_date\nFROM locs l\nLEFT JOIN dates d ON d.file_hash = l.file_hash AND d.rn = l.rn\nLEFT JOIN _import_log il ON il.file_hash = l.file_hash\nORDER BY l.id DESC;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  date,\n  local_timestamp\nFROM location \nWHERE position_lat IS NOT NULL \n  AND position_long IS NOT NULL \n  AND position_lat != '' \n  AND position_long != ''\nORDER BY local_timestamp DESC;",
+          "rawQueryText": "WITH locs AS (\n  SELECT id, file_hash, position_lat, position_long,\n         ROW_NUMBER() OVER (PARTITION BY file_hash ORDER BY id) AS rn\n  FROM location\n  WHERE position_lat IS NOT NULL AND position_long IS NOT NULL\n),\ndates AS (\n  SELECT file_hash, field_value,\n         ROW_NUMBER() OVER (PARTITION BY file_hash ORDER BY id) AS rn\n  FROM _field_overflow\n  WHERE message_type = 'location' AND field_name = 'unknown_0'\n)\nSELECT\n  CAST(l.position_lat AS REAL) / 11930465 AS position_lat,\n  CAST(l.position_long AS REAL) / 11930465 AS position_long,\n  COALESCE(d.field_value, '') || ' ' || COALESCE(strftime('%Y', il.imported_at), '') AS saved_date\nFROM locs l\nLEFT JOIN dates d ON d.file_hash = l.file_hash AND d.rn = l.rn\nLEFT JOIN _import_log il ON il.file_hash = l.file_hash\nORDER BY l.id DESC;",
           "refId": "A"
         }
       ],
       "title": "Saved Locations Map",
+      "description": "Saved-location FIT files only store day/month/time — no year. The year appended to each label is inferred from when grafit imported the file.",
       "type": "geomap"
     },
     {
@@ -221,24 +221,12 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "date"
+              "options": "saved_date"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Date"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "local_timestamp"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Added"
+                "value": "Saved (year inferred from import)"
               }
             ]
           }
@@ -262,12 +250,7 @@
           "show": false
         },
         "showHeader": true,
-        "sortBy": [
-          {
-            "desc": true,
-            "displayName": "Added"
-          }
-        ]
+        "sortBy": []
       },
       "pluginVersion": "10.0.0",
       "targets": [
@@ -276,107 +259,15 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  date,\n  local_timestamp\nFROM location \nWHERE position_lat IS NOT NULL \n  AND position_long IS NOT NULL \n  AND position_lat != '' \n  AND position_long != ''\nORDER BY local_timestamp DESC;",
+          "queryText": "WITH locs AS (\n  SELECT id, file_hash, position_lat, position_long,\n         ROW_NUMBER() OVER (PARTITION BY file_hash ORDER BY id) AS rn\n  FROM location\n  WHERE position_lat IS NOT NULL AND position_long IS NOT NULL\n),\ndates AS (\n  SELECT file_hash, field_value,\n         ROW_NUMBER() OVER (PARTITION BY file_hash ORDER BY id) AS rn\n  FROM _field_overflow\n  WHERE message_type = 'location' AND field_name = 'unknown_0'\n)\nSELECT\n  CAST(l.position_lat AS REAL) / 11930465 AS position_lat,\n  CAST(l.position_long AS REAL) / 11930465 AS position_long,\n  COALESCE(d.field_value, '') || ' ' || COALESCE(strftime('%Y', il.imported_at), '') AS saved_date\nFROM locs l\nLEFT JOIN dates d ON d.file_hash = l.file_hash AND d.rn = l.rn\nLEFT JOIN _import_log il ON il.file_hash = l.file_hash\nORDER BY l.id DESC;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  date,\n  local_timestamp\nFROM location \nWHERE position_lat IS NOT NULL \n  AND position_long IS NOT NULL \n  AND position_lat != '' \n  AND position_long != ''\nORDER BY local_timestamp DESC;",
+          "rawQueryText": "WITH locs AS (\n  SELECT id, file_hash, position_lat, position_long,\n         ROW_NUMBER() OVER (PARTITION BY file_hash ORDER BY id) AS rn\n  FROM location\n  WHERE position_lat IS NOT NULL AND position_long IS NOT NULL\n),\ndates AS (\n  SELECT file_hash, field_value,\n         ROW_NUMBER() OVER (PARTITION BY file_hash ORDER BY id) AS rn\n  FROM _field_overflow\n  WHERE message_type = 'location' AND field_name = 'unknown_0'\n)\nSELECT\n  CAST(l.position_lat AS REAL) / 11930465 AS position_lat,\n  CAST(l.position_long AS REAL) / 11930465 AS position_long,\n  COALESCE(d.field_value, '') || ' ' || COALESCE(strftime('%Y', il.imported_at), '') AS saved_date\nFROM locs l\nLEFT JOIN dates d ON d.file_hash = l.file_hash AND d.rn = l.rn\nLEFT JOIN _import_log il ON il.file_hash = l.file_hash\nORDER BY l.id DESC;",
           "refId": "A"
         }
       ],
       "title": "Location Details Table",
+      "description": "Saved-location FIT files only store day/month/time — no year. The year shown in the Saved column is inferred from when grafit imported the file.",
       "type": "table"
-    },
-    {
-      "datasource": {
-        "type": "frser-sqlite-datasource",
-        "uid": "sqlite-datasource"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          },
-          "custom": {
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "vis": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 20
-      },
-      "id": 3,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "SELECT \n  local_timestamp as time,\n  COUNT(*) as locations_added\nFROM location \nGROUP BY DATE(local_timestamp)\nORDER BY local_timestamp;",
-          "queryType": "",
-          "rawQueryText": "SELECT \n  local_timestamp as time,\n  COUNT(*) as locations_added\nFROM location \nGROUP BY DATE(local_timestamp)\nORDER BY local_timestamp;",
-          "refId": "A"
-        }
-      ],
-      "title": "Locations Added Over Time",
-      "type": "timeseries"
     },
     {
       "datasource": {
@@ -403,8 +294,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 12,
-        "x": 12,
+        "w": 24,
+        "x": 0,
         "y": 20
       },
       "id": 4,
