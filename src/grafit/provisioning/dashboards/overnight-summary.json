@@ -1341,7 +1341,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "red"
           },
           "custom": {
             "axisLabel": "HR",
@@ -1520,7 +1521,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "semi-dark-blue"
           },
           "custom": {
             "axisLabel": "rpm",
@@ -1612,7 +1614,7 @@
             "axisSoftMin": 85,
             "drawStyle": "line",
             "fillOpacity": 15,
-            "gradientMode": "none",
+            "gradientMode": "scheme",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -1697,7 +1699,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "purple"
           },
           "custom": {
             "axisLabel": "ms",
