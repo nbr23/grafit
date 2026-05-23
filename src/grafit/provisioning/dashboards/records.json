@@ -1,0 +1,1549 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "panels": [],
+      "title": "Running",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 1 },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_elapsed_time AS REAL)) AS \"Longest Run\"\nFROM session_v WHERE sport='running';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_elapsed_time AS REAL)) AS \"Longest Run\"\nFROM session_v WHERE sport='running';",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Run (time)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 1 },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_distance AS REAL))/1000.0 AS \"Longest Run\"\nFROM session_v WHERE sport='running';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_distance AS REAL))/1000.0 AS \"Longest Run\"\nFROM session_v WHERE sport='running';",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Run (distance)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "semi-dark-orange", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "semi-dark-orange", "value": null }] },
+          "unit": "lengthm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 1 },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_ascent AS REAL)) AS \"Most Ascent\"\nFROM session_v WHERE sport='running';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_ascent AS REAL)) AS \"Most Ascent\"\nFROM session_v WHERE sport='running';",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Elevation Gained",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "velocitykmh"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 12, "y": 1 },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(enhanced_avg_speed AS REAL))*3.6 AS \"Best Avg Speed\"\nFROM session_v WHERE sport='running';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(enhanced_avg_speed AS REAL))*3.6 AS \"Best Avg Speed\"\nFROM session_v WHERE sport='running';",
+          "refId": "A"
+        }
+      ],
+      "title": "Best Avg Speed",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "velocitykmh"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 16, "y": 1 },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(enhanced_max_speed AS REAL))*3.6 AS \"Top Speed\"\nFROM session_v WHERE sport='running';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(enhanced_max_speed AS REAL))*3.6 AS \"Top Speed\"\nFROM session_v WHERE sport='running';",
+          "refId": "A"
+        }
+      ],
+      "title": "Top Speed",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 4 },
+      "id": 101,
+      "panels": [],
+      "title": "Cycling",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 5 },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_elapsed_time AS REAL)) AS \"Longest Ride\"\nFROM session_v WHERE sport='cycling';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_elapsed_time AS REAL)) AS \"Longest Ride\"\nFROM session_v WHERE sport='cycling';",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Ride (time)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 5 },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_distance AS REAL))/1000.0 AS \"Longest Ride\"\nFROM session_v WHERE sport='cycling';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_distance AS REAL))/1000.0 AS \"Longest Ride\"\nFROM session_v WHERE sport='cycling';",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Ride (distance)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "semi-dark-orange", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "semi-dark-orange", "value": null }] },
+          "unit": "lengthm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 5 },
+      "id": 8,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_ascent AS REAL)) AS \"Most Ascent\"\nFROM session_v WHERE sport='cycling';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_ascent AS REAL)) AS \"Most Ascent\"\nFROM session_v WHERE sport='cycling';",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Elevation Gained",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "velocitykmh"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 12, "y": 5 },
+      "id": 9,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(enhanced_avg_speed AS REAL))*3.6 AS \"Best Avg Speed\"\nFROM session_v WHERE sport='cycling';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(enhanced_avg_speed AS REAL))*3.6 AS \"Best Avg Speed\"\nFROM session_v WHERE sport='cycling';",
+          "refId": "A"
+        }
+      ],
+      "title": "Best Avg Speed",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "velocitykmh"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 16, "y": 5 },
+      "id": 10,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(enhanced_max_speed AS REAL))*3.6 AS \"Top Speed\"\nFROM session_v WHERE sport='cycling';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(enhanced_max_speed AS REAL))*3.6 AS \"Top Speed\"\nFROM session_v WHERE sport='cycling';",
+          "refId": "A"
+        }
+      ],
+      "title": "Top Speed",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 8 },
+      "id": 102,
+      "panels": [],
+      "title": "Hiking",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 9 },
+      "id": 11,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_elapsed_time AS REAL)) AS \"Longest Hike\"\nFROM session_v WHERE sport='hiking';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_elapsed_time AS REAL)) AS \"Longest Hike\"\nFROM session_v WHERE sport='hiking';",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Hike (time)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 9 },
+      "id": 12,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_distance AS REAL))/1000.0 AS \"Longest Hike\"\nFROM session_v WHERE sport='hiking';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_distance AS REAL))/1000.0 AS \"Longest Hike\"\nFROM session_v WHERE sport='hiking';",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Hike (distance)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "semi-dark-orange", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "semi-dark-orange", "value": null }] },
+          "unit": "lengthm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 9 },
+      "id": 13,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_ascent AS REAL)) AS \"Most Ascent\"\nFROM session_v WHERE sport='hiking';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_ascent AS REAL)) AS \"Most Ascent\"\nFROM session_v WHERE sport='hiking';",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Elevation Gained",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 12 },
+      "id": 103,
+      "panels": [],
+      "title": "Walking",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 13 },
+      "id": 14,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_elapsed_time AS REAL)) AS \"Longest Walk\"\nFROM session_v WHERE sport='walking';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_elapsed_time AS REAL)) AS \"Longest Walk\"\nFROM session_v WHERE sport='walking';",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Walk (time)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 13 },
+      "id": 15,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(CAST(total_distance AS REAL))/1000.0 AS \"Longest Walk\"\nFROM session_v WHERE sport='walking';",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(CAST(total_distance AS REAL))/1000.0 AS \"Longest Walk\"\nFROM session_v WHERE sport='walking';",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Walk (distance)",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 16 },
+      "id": 104,
+      "panels": [],
+      "title": "Pace PRs (Running, average over qualifying activity)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "yellow", "mode": "fixed" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 17 },
+      "id": 16,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 5000.0 / CAST(total_distance AS REAL)) AS \"Fastest 5k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 5000;",
+          "queryType": "",
+          "rawQueryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 5000.0 / CAST(total_distance AS REAL)) AS \"Fastest 5k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 5000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Fastest 5k",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "yellow", "mode": "fixed" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 17 },
+      "id": 17,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 10000.0 / CAST(total_distance AS REAL)) AS \"Fastest 10k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 10000;",
+          "queryType": "",
+          "rawQueryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 10000.0 / CAST(total_distance AS REAL)) AS \"Fastest 10k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 10000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Fastest 10k",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "yellow", "mode": "fixed" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }] },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 17 },
+      "id": 18,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 21097.5 / CAST(total_distance AS REAL)) AS \"Fastest Half\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 21097.5;",
+          "queryType": "",
+          "rawQueryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 21097.5 / CAST(total_distance AS REAL)) AS \"Fastest Half\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 21097.5;",
+          "refId": "A"
+        }
+      ],
+      "title": "Fastest Half-Marathon",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 20 },
+      "id": 105,
+      "panels": [],
+      "title": "Sleep",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "h"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 21 },
+      "id": 19,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(sleep_hours) AS \"Longest Sleep\"\nFROM sleep_assessment_v;",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(sleep_hours) AS \"Longest Sleep\"\nFROM sleep_assessment_v;",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Sleep",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "red", "mode": "fixed" },
+          "decimals": 2,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }] },
+          "unit": "h"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 21 },
+      "id": 20,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MIN(sleep_hours) AS \"Shortest Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_hours > 0;",
+          "queryType": "",
+          "rawQueryText": "SELECT MIN(sleep_hours) AS \"Shortest Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_hours > 0;",
+          "refId": "A"
+        }
+      ],
+      "title": "Shortest Sleep",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "green", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 21 },
+      "id": 21,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(overall_sleep_score) AS \"Best Sleep Score\"\nFROM sleep_assessment_v;",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(overall_sleep_score) AS \"Best Sleep Score\"\nFROM sleep_assessment_v;",
+          "refId": "A"
+        }
+      ],
+      "title": "Best Sleep Score",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "purple", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 12, "y": 21 },
+      "id": 22,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(deep_minutes) AS \"Most Deep Sleep\"\nFROM sleep_stage_totals_v;",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(deep_minutes) AS \"Most Deep Sleep\"\nFROM sleep_stage_totals_v;",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Deep Sleep (single night)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "purple", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 16, "y": 21 },
+      "id": 23,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(rem_minutes) AS \"Most REM Sleep\"\nFROM sleep_stage_totals_v;",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(rem_minutes) AS \"Most REM Sleep\"\nFROM sleep_stage_totals_v;",
+          "refId": "A"
+        }
+      ],
+      "title": "Most REM Sleep (single night)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "green", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 20, "y": 21 },
+      "id": 24,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MIN(awakenings_count) AS \"Fewest Awakenings\"\nFROM sleep_assessment_v\nWHERE awakenings_count IS NOT NULL;",
+          "queryType": "",
+          "rawQueryText": "SELECT MIN(awakenings_count) AS \"Fewest Awakenings\"\nFROM sleep_assessment_v\nWHERE awakenings_count IS NOT NULL;",
+          "refId": "A"
+        }
+      ],
+      "title": "Fewest Awakenings",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 },
+      "id": 106,
+      "panels": [],
+      "title": "Naps",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "light-blue", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "light-blue", "value": null }] },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 25 },
+      "id": 25,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(nap_duration_minutes) AS \"Longest Nap\"\nFROM nap_event_v;",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(nap_duration_minutes) AS \"Longest Nap\"\nFROM nap_event_v;",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Nap",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "light-blue", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "light-blue", "value": null }] },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 25 },
+      "id": 26,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MIN(nap_duration_minutes) AS \"Shortest Nap\"\nFROM nap_event_v\nWHERE nap_duration_minutes > 0;",
+          "queryType": "",
+          "rawQueryText": "SELECT MIN(nap_duration_minutes) AS \"Shortest Nap\"\nFROM nap_event_v\nWHERE nap_duration_minutes > 0;",
+          "refId": "A"
+        }
+      ],
+      "title": "Shortest Nap",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "light-blue", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "light-blue", "value": null }] }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 25 },
+      "id": 27,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(nap_count) AS \"Most Naps in a Day\"\nFROM (\n  SELECT date(start_time, 'unixepoch') AS day, COUNT(*) AS nap_count\n  FROM nap_event_v\n  GROUP BY date(start_time, 'unixepoch')\n);",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(nap_count) AS \"Most Naps in a Day\"\nFROM (\n  SELECT date(start_time, 'unixepoch') AS day, COUNT(*) AS nap_count\n  FROM nap_event_v\n  GROUP BY date(start_time, 'unixepoch')\n);",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Naps in a Day",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 28 },
+      "id": 107,
+      "panels": [],
+      "title": "Frequency & Streaks",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "green", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] },
+          "unit": "d"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 29 },
+      "id": 28,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "WITH active_days AS (\n  SELECT DISTINCT date(timestamp, 'unixepoch') AS day FROM session\n),\ngrp AS (\n  SELECT day, julianday(day) - row_number() OVER (ORDER BY day) AS g FROM active_days\n)\nSELECT MAX(streak) AS \"Longest Streak\" FROM (\n  SELECT COUNT(*) AS streak FROM grp GROUP BY g\n);",
+          "queryType": "",
+          "rawQueryText": "WITH active_days AS (\n  SELECT DISTINCT date(timestamp, 'unixepoch') AS day FROM session\n),\ngrp AS (\n  SELECT day, julianday(day) - row_number() OVER (ORDER BY day) AS g FROM active_days\n)\nSELECT MAX(streak) AS \"Longest Streak\" FROM (\n  SELECT COUNT(*) AS streak FROM grp GROUP BY g\n);",
+          "refId": "A"
+        }
+      ],
+      "title": "Longest Activity Streak",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "green", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 29 },
+      "id": 29,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', timestamp, 'unixepoch') AS week, COUNT(*) AS activity_count\n  FROM session GROUP BY week\n);",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', timestamp, 'unixepoch') AS week, COUNT(*) AS activity_count\n  FROM session GROUP BY week\n);",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Activities in a Week",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "green", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 29 },
+      "id": 30,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(activity_count) AS \"Most in a Day\" FROM (\n  SELECT date(timestamp, 'unixepoch') AS day, COUNT(*) AS activity_count\n  FROM session GROUP BY day\n);",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(activity_count) AS \"Most in a Day\" FROM (\n  SELECT date(timestamp, 'unixepoch') AS day, COUNT(*) AS activity_count\n  FROM session GROUP BY day\n);",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Activities in a Day",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "blue", "mode": "fixed" },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 12, "y": 29 },
+      "id": 31,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(month_km) AS \"Biggest Month (km)\" FROM (\n  SELECT strftime('%Y-%m', timestamp, 'unixepoch') AS month,\n         SUM(CAST(total_distance AS REAL)) / 1000.0 AS month_km\n  FROM session GROUP BY month\n);",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(month_km) AS \"Biggest Month (km)\" FROM (\n  SELECT strftime('%Y-%m', timestamp, 'unixepoch') AS month,\n         SUM(CAST(total_distance AS REAL)) / 1000.0 AS month_km\n  FROM session GROUP BY month\n);",
+          "refId": "A"
+        }
+      ],
+      "title": "Biggest Month (distance)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "semi-dark-orange", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "semi-dark-orange", "value": null }] },
+          "unit": "lengthm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 16, "y": 29 },
+      "id": 32,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(month_ascent) AS \"Biggest Month (climbing)\" FROM (\n  SELECT strftime('%Y-%m', timestamp, 'unixepoch') AS month,\n         SUM(CAST(total_ascent AS REAL)) AS month_ascent\n  FROM session GROUP BY month\n);",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(month_ascent) AS \"Biggest Month (climbing)\" FROM (\n  SELECT strftime('%Y-%m', timestamp, 'unixepoch') AS month,\n         SUM(CAST(total_ascent AS REAL)) AS month_ascent\n  FROM session GROUP BY month\n);",
+          "refId": "A"
+        }
+      ],
+      "title": "Biggest Month (climbing)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "light-blue", "mode": "fixed" },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "light-blue", "value": null }] },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 20, "y": 29 },
+      "id": 33,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(total_distance_km) AS \"Most in a Day\"\nFROM daily_steps_v;",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(total_distance_km) AS \"Most in a Day\"\nFROM daily_steps_v;",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Distance Walked (day)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "light-blue", "mode": "fixed" },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "light-blue", "value": null }] },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 32 },
+      "id": 34,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', day_timestamp, 'unixepoch') AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', day_timestamp, 'unixepoch') AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
+          "refId": "A"
+        }
+      ],
+      "title": "Most Distance Walked (week)",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 35 },
+      "id": 108,
+      "panels": [],
+      "title": "Heart & Stress",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "red", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }] },
+          "unit": "bpm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 36 },
+      "id": 35,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MIN(resting_hr) AS \"Lowest Resting HR\"\nFROM daily_resting_hr_v\nWHERE resting_hr > 0;",
+          "queryType": "",
+          "rawQueryText": "SELECT MIN(resting_hr) AS \"Lowest Resting HR\"\nFROM daily_resting_hr_v\nWHERE resting_hr > 0;",
+          "refId": "A"
+        }
+      ],
+      "title": "Lowest Resting HR",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "red", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }] },
+          "unit": "bpm"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 36 },
+      "id": 36,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(max_heart_rate) AS \"Highest Activity HR\"\nFROM session_v;",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(max_heart_rate) AS \"Highest Activity HR\"\nFROM session_v;",
+          "refId": "A"
+        }
+      ],
+      "title": "Highest Activity HR",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "green", "mode": "fixed" },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 36 },
+      "id": 37,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MIN(avg_stress) AS \"Calmest Day\"\nFROM daily_stress_v\nWHERE avg_stress IS NOT NULL;",
+          "queryType": "",
+          "rawQueryText": "SELECT MIN(avg_stress) AS \"Calmest Day\"\nFROM daily_stress_v\nWHERE avg_stress IS NOT NULL;",
+          "refId": "A"
+        }
+      ],
+      "title": "Calmest Day (avg stress)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "orange", "mode": "fixed" },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }] }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 3, "w": 4, "x": 12, "y": 36 },
+      "id": 38,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
+          "queryText": "SELECT MAX(max_stress) AS \"Peak Stress Reading\"\nFROM daily_stress_v;",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(max_stress) AS \"Peak Stress Reading\"\nFROM daily_stress_v;",
+          "refId": "A"
+        }
+      ],
+      "title": "Peak Stress Reading",
+      "type": "stat"
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": [
+    "garmin",
+    "records",
+    "personal-bests"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-5y",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "",
+  "title": "Records",
+  "uid": "records",
+  "version": 1,
+  "weekStart": ""
+}
