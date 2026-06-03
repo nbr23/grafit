@@ -68,3 +68,33 @@ def test_transaction_rollback(db):
         pass
     cursor = db.conn.execute("SELECT COUNT(*) as cnt FROM record")
     assert cursor.fetchone()["cnt"] == 0
+
+
+def test_body_battery_views_exist(db):
+    views = {
+        row["name"] for row in db.conn.execute("SELECT name FROM sqlite_master WHERE type='view'")
+    }
+    assert "body_battery_v" in views
+    assert "daily_body_battery_v" in views
+
+
+def test_body_battery_view_maps_stress_level(db):
+    db.insert_rows(
+        "stress_level",
+        [{"file_hash": "abc", "stress_level_time": 1000, "body_battery": 73}],
+    )
+    db.log_import("abc", "/path/Monitor/x.fit", "Monitor_x", "Monitor", 1024, 1)
+    db.conn.commit()
+
+    row = db.conn.execute("SELECT timestamp, level, file_id FROM body_battery_v").fetchone()
+    assert row["timestamp"] == 1000
+    assert row["level"] == 73
+    assert row["file_id"] == "Monitor_x"
+
+    daily = db.conn.execute(
+        "SELECT min_body_battery, max_body_battery, avg_body_battery, readings"
+        " FROM daily_body_battery_v"
+    ).fetchone()
+    assert daily["min_body_battery"] == 73
+    assert daily["max_body_battery"] == 73
+    assert daily["readings"] == 1

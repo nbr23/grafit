@@ -322,7 +322,28 @@ SELECT t.file_hash, il.file_id,
 FROM transitions t
 JOIN _import_log il ON t.file_hash = il.file_hash
 WHERE t.next_ts IS NOT NULL
-GROUP BY t.file_hash, il.file_id;"""
+GROUP BY t.file_hash, il.file_id;
+
+DROP VIEW IF EXISTS body_battery_v;
+CREATE VIEW body_battery_v AS
+SELECT sl.file_hash, il.file_id,
+  sl.stress_level_time AS timestamp,
+  sl.body_battery AS level
+FROM stress_level sl
+JOIN _import_log il ON sl.file_hash = il.file_hash
+WHERE sl.stress_level_time IS NOT NULL AND sl.body_battery IS NOT NULL;
+
+DROP VIEW IF EXISTS daily_body_battery_v;
+CREATE VIEW daily_body_battery_v AS
+SELECT date(stress_level_time, 'unixepoch') AS day,
+  MAX(stress_level_time) AS day_timestamp,
+  MIN(body_battery) AS min_body_battery,
+  MAX(body_battery) AS max_body_battery,
+  AVG(body_battery) AS avg_body_battery,
+  COUNT(body_battery) AS readings
+FROM stress_level
+WHERE stress_level_time IS NOT NULL AND body_battery IS NOT NULL
+GROUP BY date(stress_level_time, 'unixepoch');"""
 
 
 def generate_full_schema():

@@ -1210,9 +1210,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE date(sleep_end, 'unixepoch') = '$day'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM hsa_body_battery_data b, sleep s\n  WHERE b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
+          "queryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE date(sleep_end, 'unixepoch') = '$day'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM body_battery_v b, sleep s\n  WHERE b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
           "queryType": "",
-          "rawQueryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE date(sleep_end, 'unixepoch') = '$day'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM hsa_body_battery_data b, sleep s\n  WHERE b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
+          "rawQueryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE date(sleep_end, 'unixepoch') = '$day'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM body_battery_v b, sleep s\n  WHERE b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
           "refId": "A"
         }
       ],
@@ -1856,9 +1856,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM hsa_body_battery_data\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM body_battery_v\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM hsa_body_battery_data\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM body_battery_v\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
