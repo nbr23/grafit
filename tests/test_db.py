@@ -106,7 +106,14 @@ def test_body_battery_view_maps_stress_level(db):
 def test_reconcile_adds_missing_column(db):
     db.conn.execute("DROP VIEW body_battery_v")
     db.conn.execute("DROP VIEW daily_body_battery_v")
-    db.conn.execute("ALTER TABLE stress_level DROP COLUMN body_battery")
+    db.conn.execute("DROP TABLE stress_level")
+    db.conn.execute(
+        "CREATE TABLE stress_level ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "file_hash TEXT NOT NULL, "
+        "stress_level_value INTEGER, "
+        "stress_level_time INTEGER)"
+    )
     db.conn.commit()
     db._column_cache.clear()
     assert "body_battery" not in db.table_columns("stress_level")
