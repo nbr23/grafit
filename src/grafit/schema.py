@@ -1,3 +1,5 @@
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -367,3 +369,22 @@ def get_table_columns(message_name):
                 cols.add(name)
             return cols
     return None
+
+
+def message_table_column_specs():
+    specs = {}
+    for mt in MESSAGE_TYPES.values():
+        cols = []
+        if _has_timestamp(mt):
+            cols.append(("timestamp", "INTEGER"))
+        cols.extend(_collect_columns(mt))
+        specs[mt.name] = cols
+    return specs
+
+
+def schema_fingerprint():
+    canonical = json.dumps(
+        {t: sorted(c) for t, c in message_table_column_specs().items()},
+        sort_keys=True,
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()

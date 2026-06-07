@@ -38,7 +38,12 @@ def cmd_import(args):
     source = Path(args.path)
 
     with Database(db_path) as db:
-        db.init_schema()
+        added = db.init_schema()
+        if added:
+            print(
+                f"Schema:    added {len(added)} new column(s) "
+                "(re-import with --force or rebuild to backfill history)"
+            )
         result = import_directory(
             db, source,
             force=args.force,

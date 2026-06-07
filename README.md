@@ -41,6 +41,10 @@ uv run grafit <command> [options]
 
 Global flag: `-v` / `--verbose` for debug logging.
 
+### Upgrading
+
+The schema is generated from the FIT profile, so upgrading GraFIT (or its `python-fitparse` dependency) can add new fields. On the next `import`/`init`, missing columns are added to existing tables automatically (you'll see a `Schema: added N new column(s)` notice). New columns are NULL for already-imported rows — to backfill history, re-import the affected files with `--force` or rebuild the database from your FIT source.
+
 ## Grafana
 
 A `docker-compose.yml` is provided to run Grafana with the SQLite datasource plugin against `./fit_data.db` and the bundled dashboards mounted from `./grafana-provisioning`.

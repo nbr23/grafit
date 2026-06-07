@@ -6,6 +6,8 @@ from grafit.schema import (
     generate_full_schema,
     generate_table_ddl,
     get_table_columns,
+    message_table_column_specs,
+    schema_fingerprint,
     _sqlite_type_for_field,
     _collect_columns,
 )
@@ -52,6 +54,29 @@ def test_record_column_types():
     assert columns["speed"] == "REAL"
     assert columns["enhanced_speed"] == "REAL"
     assert columns["enhanced_altitude"] == "REAL"
+
+
+def test_message_table_column_specs_includes_body_battery():
+    specs = message_table_column_specs()
+    assert "stress_level" in specs
+    cols = dict(specs["stress_level"])
+    assert "body_battery" in cols
+    assert "stress_level_time" in cols
+    assert "id" not in cols
+    assert "file_hash" not in cols
+
+
+def test_schema_fingerprint_deterministic():
+    assert schema_fingerprint() == schema_fingerprint()
+
+
+def test_schema_fingerprint_changes_with_specs(monkeypatch):
+    baseline = schema_fingerprint()
+    real = message_table_column_specs()
+    drifted = dict(real)
+    drifted["stress_level"] = drifted["stress_level"] + [("new_field", "INTEGER")]
+    monkeypatch.setattr("grafit.schema.message_table_column_specs", lambda: drifted)
+    assert schema_fingerprint() != baseline
 
 
 def test_session_table_has_sport_index():

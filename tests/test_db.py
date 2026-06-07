@@ -1,4 +1,7 @@
+import logging
 import sqlite3
+
+from grafit.schema import schema_fingerprint
 
 
 def test_pragmas(db):
@@ -98,3 +101,40 @@ def test_body_battery_view_maps_stress_level(db):
     assert daily["min_body_battery"] == 73
     assert daily["max_body_battery"] == 73
     assert daily["readings"] == 1
+
+
+def test_reconcile_adds_missing_column(db):
+    db.conn.execute("DROP VIEW body_battery_v")
+    db.conn.execute("DROP VIEW daily_body_battery_v")
+    db.conn.execute("ALTER TABLE stress_level DROP COLUMN body_battery")
+    db.conn.commit()
+    db._column_cache.clear()
+    assert "body_battery" not in db.table_columns("stress_level")
+
+    added = db.init_schema()
+
+    assert ("stress_level", "body_battery") in added
+    assert "body_battery" in db.table_columns("stress_level")
+    db.conn.execute("SELECT level FROM body_battery_v").fetchall()
+
+
+def test_reconcile_noop_on_current_schema(db):
+    assert db.reconcile_columns() == []
+
+
+def test_init_schema_warns_on_drift(db, caplog):
+    db._set_meta("schema_fingerprint", "stale-fingerprint")
+    db.conn.commit()
+    with caplog.at_level(logging.WARNING, logger="grafit.db"):
+        db.init_schema()
+    assert any("Schema changed" in r.message for r in caplog.records)
+
+
+def test_init_schema_stores_fingerprint(db):
+    assert db._get_meta("schema_fingerprint") == schema_fingerprint()
+
+
+def test_init_schema_no_warn_when_unchanged(db, caplog):
+    with caplog.at_level(logging.WARNING, logger="grafit.db"):
+        db.init_schema()
+    assert not any("Schema changed" in r.message for r in caplog.records)

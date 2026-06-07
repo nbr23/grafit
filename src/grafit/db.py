@@ -1,8 +1,15 @@
+import logging
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from grafit.schema import generate_full_schema
+from grafit.schema import (
+    generate_full_schema,
+    message_table_column_specs,
+    schema_fingerprint,
+)
+
+logger = logging.getLogger(__name__)
 
 PRAGMAS = [
     "PRAGMA journal_mode = WAL",
@@ -45,13 +52,51 @@ class Database:
         return self._conn
 
     def init_schema(self):
-        schema_sql = generate_full_schema()
-        self.conn.executescript(schema_sql)
-        self.conn.execute(
-            "INSERT OR IGNORE INTO _schema_meta (key, value) VALUES (?, ?)",
-            ("schema_version", "1.0.0"),
-        )
+        self.conn.executescript(generate_full_schema())
+        added = self.reconcile_columns()
+        previous = self._get_meta("schema_fingerprint")
+        current = schema_fingerprint()
+        if previous is not None and previous != current:
+            logger.warning(
+                "Schema changed since last run (fitparse upgrade?). Added %d column(s) "
+                "across %d table(s). Existing rows are NULL for new columns — re-import "
+                "with --force or rebuild the DB to backfill history.",
+                len(added),
+                len({t for t, _ in added}),
+            )
+        self._set_meta("schema_version", "1.0.0")
+        self._set_meta("schema_fingerprint", current)
         self.conn.commit()
+        return added
+
+    def reconcile_columns(self):
+        self._column_cache.clear()
+        added = []
+        for table, cols in message_table_column_specs().items():
+            actual = self.table_columns(table)
+            if not actual:
+                continue
+            for name, sqltype in cols:
+                if name not in actual:
+                    self.conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {sqltype}')
+                    added.append((table, name))
+        if added:
+            self._column_cache.clear()
+        return added
+
+    def _get_meta(self, key):
+        cursor = self.conn.execute("SELECT value FROM _schema_meta WHERE key = ?", (key,))
+        row = cursor.fetchone()
+        return row["value"] if row else None
+
+    def _set_meta(self, key, value):
+        self.conn.execute(
+            """INSERT INTO _schema_meta (key, value) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = strftime('%Y-%m-%dT%H:%M:%S','now')""",
+            (key, value),
+        )
 
     @contextmanager
     def transaction(self):
