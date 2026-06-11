@@ -1,5 +1,4 @@
 import logging
-import sqlite3
 
 from grafit.schema import schema_fingerprint
 
@@ -52,6 +51,21 @@ def test_purge_file(db):
     count = db.purge_file("abc")
     assert count >= 1
     assert not db.is_imported("abc")
+
+
+def test_purge_file_keeps_weather(db):
+    db.insert_rows("record", [{"file_hash": "abc", "timestamp": 1000}])
+    db.insert_rows(
+        "weather_hourly",
+        [{"file_hash": "abc", "hour_timestamp": 3600, "temperature_c": 10.0}],
+    )
+    db.log_import("abc", "/a.fit", "fid", "Activity", 100, 1)
+    db.conn.commit()
+    db.purge_file("abc")
+    cursor = db.conn.execute("SELECT COUNT(*) as cnt FROM weather_hourly")
+    assert cursor.fetchone()["cnt"] == 1
+    cursor = db.conn.execute("SELECT COUNT(*) as cnt FROM record")
+    assert cursor.fetchone()["cnt"] == 0
 
 
 def test_get_stats(db):

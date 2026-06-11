@@ -1,7 +1,6 @@
 import logging
 import sqlite3
 from contextlib import contextmanager
-from pathlib import Path
 
 from grafit.schema import (
     generate_full_schema,
@@ -110,7 +109,7 @@ class Database:
     def table_columns(self, table_name):
         if table_name not in self._column_cache:
             try:
-                cursor = self.conn.execute(f"PRAGMA table_info(\"{table_name}\")")
+                cursor = self.conn.execute(f'PRAGMA table_info("{table_name}")')
                 self._column_cache[table_name] = {row["name"] for row in cursor.fetchall()}
             except sqlite3.OperationalError:
                 self._column_cache[table_name] = set()
@@ -133,13 +132,31 @@ class Database:
         )
         return cursor.fetchone() is not None
 
-    def log_import(self, file_hash, file_path, file_id, file_dir, file_size, message_count,
-                   status="success", error_message=None):
+    def log_import(
+        self,
+        file_hash,
+        file_path,
+        file_id,
+        file_dir,
+        file_size,
+        message_count,
+        status="success",
+        error_message=None,
+    ):
         self.conn.execute(
             """INSERT OR REPLACE INTO _import_log
             (file_hash, file_path, file_id, file_dir, file_size, message_count, status, error_message)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (file_hash, file_path, file_id, file_dir, file_size, message_count, status, error_message),
+            (
+                file_hash,
+                file_path,
+                file_id,
+                file_dir,
+                file_size,
+                message_count,
+                status,
+                error_message,
+            ),
         )
 
     def purge_file(self, file_hash):
@@ -147,9 +164,13 @@ class Database:
         count = 0
         with self.transaction():
             for table in tables:
+                if table == "weather_hourly":
+                    continue
                 cols = self.table_columns(table)
                 if "file_hash" in cols:
-                    cursor = self.conn.execute(f'DELETE FROM "{table}" WHERE file_hash = ?', (file_hash,))
+                    cursor = self.conn.execute(
+                        f'DELETE FROM "{table}" WHERE file_hash = ?', (file_hash,)
+                    )
                     count += cursor.rowcount
             self.conn.execute("DELETE FROM _import_log WHERE file_hash = ?", (file_hash,))
             self.conn.execute("DELETE FROM _field_overflow WHERE file_hash = ?", (file_hash,))

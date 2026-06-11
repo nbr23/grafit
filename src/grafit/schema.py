@@ -1,52 +1,26 @@
 import hashlib
 import json
-import sys
-from pathlib import Path
 
-from fitparse.profile import MESSAGE_TYPES, FIELD_TYPES
-from fitparse.records import BASE_TYPES, Field, SubField, ComponentField
-
-SQL_RESERVED = frozenset({
-    "abort", "action", "add", "after", "all", "alter", "always", "analyze",
-    "and", "as", "asc", "attach", "autoincrement", "before", "begin", "between",
-    "by", "cascade", "case", "cast", "check", "collate", "column", "commit",
-    "conflict", "constraint", "create", "cross", "current", "current_date",
-    "current_time", "current_timestamp", "database", "default", "deferrable",
-    "deferred", "delete", "desc", "detach", "distinct", "do", "drop", "each",
-    "else", "end", "escape", "except", "exclude", "exclusive", "exists",
-    "explain", "fail", "filter", "first", "following", "for", "foreign", "from",
-    "full", "glob", "group", "groups", "having", "if", "ignore", "immediate",
-    "in", "index", "indexed", "initially", "inner", "insert", "instead",
-    "intersect", "into", "is", "isnull", "join", "key", "last", "left", "like",
-    "limit", "match", "materialized", "natural", "no", "not", "nothing",
-    "notnull", "null", "nulls", "of", "offset", "on", "or", "order", "others",
-    "outer", "over", "partition", "plan", "pragma", "preceding", "primary",
-    "query", "raise", "range", "recursive", "references", "regexp", "reindex",
-    "release", "rename", "replace", "restrict", "returning", "right", "rollback",
-    "row", "rows", "savepoint", "select", "set", "table", "temp", "temporary",
-    "then", "ties", "to", "transaction", "trigger", "unbounded", "union",
-    "unique", "update", "using", "vacuum", "values", "view", "virtual", "when",
-    "where", "window", "with", "without",
-})
+from fitparse.profile import MESSAGE_TYPES
 
 BASE_TYPE_TO_SQLITE = {
-    0x00: "TEXT",      # enum -> store resolved string
-    0x01: "INTEGER",   # sint8
-    0x02: "INTEGER",   # uint8
-    0x83: "INTEGER",   # sint16
-    0x84: "INTEGER",   # uint16
-    0x85: "INTEGER",   # sint32
-    0x86: "INTEGER",   # uint32
-    0x07: "TEXT",      # string
-    0x88: "REAL",      # float32
-    0x89: "REAL",      # float64
-    0x0A: "INTEGER",   # uint8z
-    0x8B: "INTEGER",   # uint16z
-    0x8C: "INTEGER",   # uint32z
-    0x0D: "BLOB",      # byte
-    0x8E: "INTEGER",   # sint64
-    0x8F: "INTEGER",   # uint64
-    0x90: "INTEGER",   # uint64z
+    0x00: "TEXT",  # enum -> store resolved string
+    0x01: "INTEGER",  # sint8
+    0x02: "INTEGER",  # uint8
+    0x83: "INTEGER",  # sint16
+    0x84: "INTEGER",  # uint16
+    0x85: "INTEGER",  # sint32
+    0x86: "INTEGER",  # uint32
+    0x07: "TEXT",  # string
+    0x88: "REAL",  # float32
+    0x89: "REAL",  # float64
+    0x0A: "INTEGER",  # uint8z
+    0x8B: "INTEGER",  # uint16z
+    0x8C: "INTEGER",  # uint32z
+    0x0D: "BLOB",  # byte
+    0x8E: "INTEGER",  # sint64
+    0x8F: "INTEGER",  # uint64
+    0x90: "INTEGER",  # uint64z
 }
 
 
@@ -124,21 +98,20 @@ def generate_table_ddl(message_name, message_type):
 
     stmts = ["\n".join(lines)]
 
-    stmts.append(
-        f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_file_hash ON {table}(file_hash);"
-    )
+    stmts.append(f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_file_hash ON {table}(file_hash);")
     if has_ts:
-        stmts.append(
-            f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_timestamp ON {table}(timestamp);"
-        )
+        stmts.append(f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_timestamp ON {table}(timestamp);")
         stmts.append(
             f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_file_hash_timestamp "
             f"ON {table}(file_hash, timestamp);"
         )
 
     if raw_name == "session":
+        stmts.append(f"CREATE INDEX IF NOT EXISTS idx_session_sport ON {table}(sport);")
+
+    if raw_name == "stress_level":
         stmts.append(
-            f"CREATE INDEX IF NOT EXISTS idx_session_sport ON {table}(sport);"
+            f"CREATE INDEX IF NOT EXISTS idx_stress_level_time ON {table}(stress_level_time);"
         )
 
     return "\n".join(stmts)
@@ -259,24 +232,44 @@ JOIN _import_log il ON l.file_hash = il.file_hash;
 
 DROP VIEW IF EXISTS sleep_assessment_v;
 CREATE VIEW sleep_assessment_v AS
-SELECT sa.*, il.file_id,
-  MIN(sl.timestamp) AS sleep_start,
-  MAX(sl.timestamp) AS sleep_end,
-  (MAX(sl.timestamp) - MIN(sl.timestamp)) / 3600.0 AS sleep_hours
-FROM sleep_assessment sa
-JOIN _import_log il ON sa.file_hash = il.file_hash
-LEFT JOIN sleep_level sl ON sa.file_hash = sl.file_hash
-GROUP BY sa.id;
+WITH base AS (
+  SELECT sa.*, il.file_id,
+    MIN(sl.timestamp) AS sleep_start,
+    MAX(sl.timestamp) AS sleep_end,
+    (MAX(sl.timestamp) - MIN(sl.timestamp)) / 3600.0 AS sleep_hours
+  FROM sleep_assessment sa
+  JOIN _import_log il ON sa.file_hash = il.file_hash
+  LEFT JOIN sleep_level sl ON sa.file_hash = sl.file_hash
+  GROUP BY sa.id
+)
+SELECT b.*,
+  (SELECT mi.local_timestamp - mi.timestamp FROM monitoring_info mi
+   WHERE mi.local_timestamp IS NOT NULL AND mi.timestamp IS NOT NULL
+     AND ABS(mi.timestamp - b.sleep_end) = (
+       SELECT MIN(ABS(mi2.timestamp - b.sleep_end)) FROM monitoring_info mi2
+       WHERE mi2.local_timestamp IS NOT NULL AND mi2.timestamp IS NOT NULL)
+   LIMIT 1) AS tz_offset_seconds
+FROM base b;
 
 DROP VIEW IF EXISTS daily_steps_v;
 CREATE VIEW daily_steps_v AS
-SELECT date(timestamp, 'unixepoch') AS day,
-  MAX(timestamp) AS day_timestamp,
-  MAX(distance) / 1000.0 AS total_distance_km,
-  MAX(distance) AS total_distance_m
-FROM monitoring
-WHERE timestamp IS NOT NULL AND distance IS NOT NULL
-GROUP BY date(timestamp, 'unixepoch');
+WITH per_type AS (
+  SELECT date(timestamp, 'unixepoch') AS day,
+    activity_type,
+    MAX(timestamp) AS ts,
+    MAX(distance) AS dist,
+    MAX(steps) AS steps
+  FROM monitoring
+  WHERE timestamp IS NOT NULL AND (distance IS NOT NULL OR steps IS NOT NULL)
+  GROUP BY date(timestamp, 'unixepoch'), activity_type
+)
+SELECT day,
+  MAX(ts) AS day_timestamp,
+  SUM(dist) / 1000.0 AS total_distance_km,
+  SUM(dist) AS total_distance_m,
+  SUM(steps) AS total_steps
+FROM per_type
+GROUP BY day;
 
 DROP VIEW IF EXISTS daily_stress_v;
 CREATE VIEW daily_stress_v AS

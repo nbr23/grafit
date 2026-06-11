@@ -8,7 +8,6 @@ from grafit.schema import (
     get_table_columns,
     message_table_column_specs,
     schema_fingerprint,
-    _sqlite_type_for_field,
     _collect_columns,
 )
 from fitparse.profile import MESSAGE_TYPES
@@ -19,9 +18,7 @@ def test_generate_full_schema_is_valid_sql(tmp_path):
     db_path = tmp_path / "schema_test.db"
     conn = sqlite3.connect(str(db_path))
     conn.executescript(schema)
-    tables = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ).fetchall()
+    tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
     table_names = {t[0] for t in tables}
     assert "_import_log" in table_names
     assert "_schema_meta" in table_names
@@ -97,9 +94,7 @@ def test_views_created(tmp_path):
     db_path = tmp_path / "view_test.db"
     conn = sqlite3.connect(str(db_path))
     conn.executescript(schema)
-    views = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='view'"
-    ).fetchall()
+    views = conn.execute("SELECT name FROM sqlite_master WHERE type='view'").fetchall()
     view_names = {v[0] for v in views}
     assert "record_v" in view_names
     assert "session_v" in view_names
@@ -121,12 +116,19 @@ def test_weather_hourly_table_and_view_columns(tmp_path):
     conn = sqlite3.connect(str(db_path))
     conn.executescript(schema)
 
-    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    tables = {
+        r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+    }
     assert "weather_hourly" in tables
 
     wh_cols = {r[1] for r in conn.execute("PRAGMA table_info(weather_hourly)").fetchall()}
-    assert {"file_hash", "hour_timestamp", "temperature_c",
-            "apparent_temperature_c", "relativehumidity_pct"} <= wh_cols
+    assert {
+        "file_hash",
+        "hour_timestamp",
+        "temperature_c",
+        "apparent_temperature_c",
+        "relativehumidity_pct",
+    } <= wh_cols
 
     cur = conn.execute("SELECT * FROM session_v LIMIT 0")
     view_cols = {d[0] for d in cur.description}
@@ -134,6 +136,66 @@ def test_weather_hourly_table_and_view_columns(tmp_path):
     assert "weather_apparent_temperature_c" in view_cols
     assert "weather_relativehumidity_pct" in view_cols
     conn.close()
+
+
+def test_stress_level_time_index(db):
+    names = {
+        row["name"] for row in db.conn.execute("SELECT name FROM sqlite_master WHERE type='index'")
+    }
+    assert "idx_stress_level_time" in names
+
+
+def test_daily_steps_v_sums_activity_types(db):
+    db.insert_rows(
+        "monitoring",
+        [
+            {
+                "file_hash": "m1",
+                "timestamp": 1000,
+                "activity_type": "walking",
+                "distance": 100.0,
+                "steps": 50,
+            },
+            {
+                "file_hash": "m1",
+                "timestamp": 2000,
+                "activity_type": "walking",
+                "distance": 500.0,
+                "steps": 400,
+            },
+            {
+                "file_hash": "m1",
+                "timestamp": 1500,
+                "activity_type": "running",
+                "distance": 300.0,
+                "steps": 200,
+            },
+        ],
+    )
+    db.conn.commit()
+    row = db.conn.execute("SELECT total_distance_m, total_steps FROM daily_steps_v").fetchone()
+    assert row["total_distance_m"] == 800.0
+    assert row["total_steps"] == 600
+
+
+def test_sleep_assessment_v_tz_offset(db):
+    db.insert_rows("sleep_assessment", [{"file_hash": "s1", "overall_sleep_score": 80}])
+    db.insert_rows(
+        "sleep_level",
+        [{"file_hash": "s1", "timestamp": 100000}, {"file_hash": "s1", "timestamp": 130000}],
+    )
+    db.insert_rows(
+        "monitoring_info",
+        [{"file_hash": "s1", "timestamp": 120000, "local_timestamp": 120000 - 14400}],
+    )
+    db.log_import("s1", "/Sleep/x.fit", "Sleep_x", "Sleep", 10, 1)
+    db.conn.commit()
+    row = db.conn.execute(
+        "SELECT tz_offset_seconds, sleep_start, sleep_end FROM sleep_assessment_v"
+    ).fetchone()
+    assert row["tz_offset_seconds"] == -14400
+    assert row["sleep_start"] == 100000
+    assert row["sleep_end"] == 130000
 
 
 def test_session_v_weather_join_matches_hour(tmp_path):
@@ -202,7 +264,13 @@ def test_session_v_weather_averages_over_activity_duration(tmp_path):
     ).fetchone()
     weights = [900, 3600, 3600, 3600]
     total = sum(weights)
-    assert row[0] == pytest.approx(sum(t * w for t, w in zip([10.0, 12.0, 14.0, 16.0], weights)) / total)
-    assert row[1] == pytest.approx(sum(t * w for t, w in zip([11.0, 13.0, 15.0, 17.0], weights)) / total)
-    assert row[2] == pytest.approx(sum(t * w for t, w in zip([50.0, 51.0, 52.0, 53.0], weights)) / total)
+    assert row[0] == pytest.approx(
+        sum(t * w for t, w in zip([10.0, 12.0, 14.0, 16.0], weights)) / total
+    )
+    assert row[1] == pytest.approx(
+        sum(t * w for t, w in zip([11.0, 13.0, 15.0, 17.0], weights)) / total
+    )
+    assert row[2] == pytest.approx(
+        sum(t * w for t, w in zip([50.0, 51.0, 52.0, 53.0], weights)) / total
+    )
     conn.close()

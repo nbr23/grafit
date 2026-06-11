@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 API_URL = "https://archive-api.open-meteo.com/v1/archive"
 WEATHER_VARIABLES = ("temperature_2m", "apparent_temperature", "relativehumidity_2m")
-SEMICIRCLE_TO_DEGREE = 180.0 / (2 ** 31)
+SEMICIRCLE_TO_DEGREE = 180.0 / (2**31)
 
 
 def semicircles_to_degrees(semicircles):
@@ -41,17 +41,25 @@ def fetch_hourly(lat_deg, lon_deg, date_str, *, timeout=10):
 
     rows = []
     for i, iso in enumerate(times):
-        rows.append({
-            "hour_timestamp": _parse_iso_utc(iso),
-            "temperature_c": temps[i] if i < len(temps) else None,
-            "apparent_temperature_c": apparent[i] if i < len(apparent) else None,
-            "relativehumidity_pct": humidity[i] if i < len(humidity) else None,
-        })
+        rows.append(
+            {
+                "hour_timestamp": _parse_iso_utc(iso),
+                "temperature_c": temps[i] if i < len(temps) else None,
+                "apparent_temperature_c": apparent[i] if i < len(apparent) else None,
+                "relativehumidity_pct": humidity[i] if i < len(humidity) else None,
+            }
+        )
     return rows
 
 
 def fetch_for_session(db, file_hash, start_lat_semi, start_lon_semi, start_unix_ts):
     if start_lat_semi is None or start_lon_semi is None or start_unix_ts is None:
+        return 0
+
+    existing = db.conn.execute(
+        "SELECT 1 FROM weather_hourly WHERE file_hash = ? LIMIT 1", (file_hash,)
+    ).fetchone()
+    if existing:
         return 0
 
     lat = semicircles_to_degrees(start_lat_semi)
@@ -62,7 +70,9 @@ def fetch_for_session(db, file_hash, start_lat_semi, start_lon_semi, start_unix_
         readings = fetch_hourly(lat, lon, date_str)
     except urllib.error.HTTPError as e:
         if e.code == 429:
-            logger.warning("Weather API rate limited for %s, will retry on next run", file_hash[:12])
+            logger.warning(
+                "Weather API rate limited for %s, will retry on next run", file_hash[:12]
+            )
         else:
             logger.warning("Weather API HTTP %d for %s: %s", e.code, file_hash[:12], e.reason)
         return 0
@@ -120,7 +130,11 @@ def backfill(db, *, force=False):
             db.conn.execute("DELETE FROM weather_hourly WHERE file_hash = ?", (fhash,))
             db.conn.commit()
         count = fetch_for_session(
-            db, fhash, row["start_position_lat"], row["start_position_long"], row["ts"],
+            db,
+            fhash,
+            row["start_position_lat"],
+            row["start_position_long"],
+            row["ts"],
         )
         if count > 0:
             fetched += 1
