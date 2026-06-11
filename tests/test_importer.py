@@ -1,6 +1,21 @@
-import pytest
-from grafit.importer import import_file, import_directory, file_hash, _generate_file_id
+from grafit.importer import (
+    import_file,
+    import_directory,
+    file_hash,
+    _convert_value,
+    _generate_file_id,
+)
+from datetime import datetime, timezone
 from pathlib import Path
+
+
+def test_convert_value_naive_datetime_is_utc():
+    assert _convert_value(datetime(2024, 1, 4, 13, 20, 43)) == 1704374443
+
+
+def test_convert_value_aware_datetime():
+    aware = datetime(2024, 1, 4, 13, 20, 43, tzinfo=timezone.utc)
+    assert _convert_value(aware) == 1704374443
 
 
 def test_file_hash_deterministic(sample_fit):

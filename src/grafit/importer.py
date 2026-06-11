@@ -2,13 +2,12 @@ import hashlib
 import logging
 import re
 from collections import defaultdict
-from datetime import datetime, time
+from datetime import datetime, time, timezone
 from pathlib import Path
 
 import fitparse
 
 from grafit import weather
-from grafit.db import Database
 from grafit.models import ImportResult, BatchImportResult
 
 logger = logging.getLogger(__name__)
@@ -39,6 +38,8 @@ def _convert_value(val):
     if val is None:
         return None
     if isinstance(val, datetime):
+        if val.tzinfo is None:
+            val = val.replace(tzinfo=timezone.utc)
         return int(val.timestamp())
     if isinstance(val, time):
         return val.hour * 3600 + val.minute * 60 + val.second
@@ -59,7 +60,9 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
     fit_path = Path(fit_path)
     if not fit_path.exists():
         return ImportResult(
-            file_path=str(fit_path), file_hash="", status="error",
+            file_path=str(fit_path),
+            file_hash="",
+            status="error",
             error_message=f"File not found: {fit_path}",
         )
 
@@ -67,7 +70,9 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
 
     if not force and db.is_imported(fhash):
         return ImportResult(
-            file_path=str(fit_path), file_hash=fhash, status="skipped",
+            file_path=str(fit_path),
+            file_hash=fhash,
+            status="skipped",
         )
 
     if force:
@@ -76,15 +81,27 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
     try:
         fit = fitparse.FitFile(str(fit_path))
         messages = list(fit.get_messages())
-    except (fitparse.FitParseError, fitparse.FitEOFError, fitparse.FitCRCError,
-            fitparse.FitHeaderError) as e:
+    except (
+        fitparse.FitParseError,
+        fitparse.FitEOFError,
+        fitparse.FitCRCError,
+        fitparse.FitHeaderError,
+    ) as e:
         result = ImportResult(
-            file_path=str(fit_path), file_hash=fhash, status="error",
+            file_path=str(fit_path),
+            file_hash=fhash,
+            status="error",
             error_message=str(e),
         )
         db.log_import(
-            fhash, str(fit_path), "", fit_path.parent.name,
-            fit_path.stat().st_size, 0, "error", str(e),
+            fhash,
+            str(fit_path),
+            "",
+            fit_path.parent.name,
+            fit_path.stat().st_size,
+            0,
+            "error",
+            str(e),
         )
         db.conn.commit()
         return result
@@ -120,7 +137,8 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
                 logger.warning(
                     "Unknown message type %r (first seen in %s) — skipping. "
                     "Re-import with --force after upgrading fitparse to ingest.",
-                    msg_name, fit_path.name,
+                    msg_name,
+                    fit_path.name,
                 )
             continue
 
@@ -145,15 +163,17 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
             if name in known_cols:
                 row[name] = val
             else:
-                overflow_rows.append({
-                    "file_hash": fhash,
-                    "message_type": msg_name,
-                    "timestamp": msg_timestamp,
-                    "field_name": name,
-                    "field_value": str(val) if not isinstance(val, str) else val,
-                    "field_units": field_data.units,
-                    "field_type": field_data.field_type,
-                })
+                overflow_rows.append(
+                    {
+                        "file_hash": fhash,
+                        "message_type": msg_name,
+                        "timestamp": msg_timestamp,
+                        "field_name": name,
+                        "field_value": str(val) if not isinstance(val, str) else val,
+                        "field_units": field_data.units,
+                        "field_type": field_data.field_type,
+                    }
+                )
 
         batches[msg_name].append(row)
         tables_affected.add(msg_name)
@@ -168,34 +188,54 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
                 db.insert_rows("_field_overflow", overflow_rows)
 
             db.log_import(
-                fhash, str(fit_path), file_id, fit_path.parent.name,
-                fit_path.stat().st_size, msg_count,
+                fhash,
+                str(fit_path),
+                file_id,
+                fit_path.parent.name,
+                fit_path.stat().st_size,
+                msg_count,
             )
     except Exception as e:
         logger.error("Failed to import %s: %s", fit_path.name, e)
         try:
             db.log_import(
-                fhash, str(fit_path), file_id, fit_path.parent.name,
-                fit_path.stat().st_size, 0, "error", str(e),
+                fhash,
+                str(fit_path),
+                file_id,
+                fit_path.parent.name,
+                fit_path.stat().st_size,
+                0,
+                "error",
+                str(e),
             )
             db.conn.commit()
         except Exception:
             pass
         return ImportResult(
-            file_path=str(fit_path), file_hash=fhash, file_id=file_id,
-            status="error", error_message=str(e),
+            file_path=str(fit_path),
+            file_hash=fhash,
+            file_id=file_id,
+            status="error",
+            error_message=str(e),
         )
 
     weather_rows = 0
     if fetch_weather:
         ts = session_start_time if session_start_time is not None else session_timestamp
         weather_rows = weather.fetch_for_session(
-            db, fhash, session_start_lat, session_start_long, ts,
+            db,
+            fhash,
+            session_start_lat,
+            session_start_long,
+            ts,
         )
 
     return ImportResult(
-        file_path=str(fit_path), file_hash=fhash, file_id=file_id,
-        status="success", message_count=msg_count,
+        file_path=str(fit_path),
+        file_hash=fhash,
+        file_id=file_id,
+        status="success",
+        message_count=msg_count,
         tables_affected=sorted(tables_affected),
         weather_rows=weather_rows,
     )
@@ -229,7 +269,9 @@ def import_directory(db, path, force=False, recursive=True, fetch_weather=False)
     for fp in fit_files:
         if fp.suffix.lower() == ".fit":
             result = import_file(
-                db, fp, force,
+                db,
+                fp,
+                force,
                 seen_unknown_types=seen_unknown_types,
                 fetch_weather=fetch_weather,
             )
