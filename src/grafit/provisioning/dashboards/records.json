@@ -37,7 +37,7 @@
           "color": { "fixedColor": "blue", "mode": "fixed" },
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
-          "unit": "s"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -234,7 +234,7 @@
           "color": { "fixedColor": "blue", "mode": "fixed" },
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
-          "unit": "s"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -431,7 +431,7 @@
           "color": { "fixedColor": "blue", "mode": "fixed" },
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
-          "unit": "s"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -552,7 +552,7 @@
           "color": { "fixedColor": "blue", "mode": "fixed" },
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
-          "unit": "s"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -635,7 +635,7 @@
           "color": { "fixedColor": "yellow", "mode": "fixed" },
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }] },
-          "unit": "s"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -672,7 +672,7 @@
           "color": { "fixedColor": "yellow", "mode": "fixed" },
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }] },
-          "unit": "s"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -709,7 +709,7 @@
           "color": { "fixedColor": "yellow", "mode": "fixed" },
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }] },
-          "unit": "s"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -755,7 +755,7 @@
           "decimals": 2,
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
-          "unit": "h"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -776,9 +776,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(sleep_hours) AS \"Longest Sleep\"\nFROM sleep_assessment_v;",
+          "queryText": "SELECT MAX(sleep_hours) * 3600 AS \"Longest Sleep\"\nFROM sleep_assessment_v;",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(sleep_hours) AS \"Longest Sleep\"\nFROM sleep_assessment_v;",
+          "rawQueryText": "SELECT MAX(sleep_hours) * 3600 AS \"Longest Sleep\"\nFROM sleep_assessment_v;",
           "refId": "A"
         }
       ],
@@ -793,7 +793,7 @@
           "decimals": 2,
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }] },
-          "unit": "h"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -814,9 +814,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MIN(sleep_hours) AS \"Shortest Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_hours > 0;",
+          "queryText": "SELECT MIN(sleep_hours) * 3600 AS \"Shortest Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_hours > 0;",
           "queryType": "",
-          "rawQueryText": "SELECT MIN(sleep_hours) AS \"Shortest Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_hours > 0;",
+          "rawQueryText": "SELECT MIN(sleep_hours) * 3600 AS \"Shortest Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_hours > 0;",
           "refId": "A"
         }
       ],
@@ -868,7 +868,7 @@
           "decimals": 0,
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -889,9 +889,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(deep_minutes) AS \"Most Deep Sleep\"\nFROM sleep_stage_totals_v;",
+          "queryText": "SELECT MAX(deep_minutes) * 60 AS \"Most Deep Sleep\"\nFROM sleep_stage_totals_v;",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(deep_minutes) AS \"Most Deep Sleep\"\nFROM sleep_stage_totals_v;",
+          "rawQueryText": "SELECT MAX(deep_minutes) * 60 AS \"Most Deep Sleep\"\nFROM sleep_stage_totals_v;",
           "refId": "A"
         }
       ],
@@ -906,7 +906,7 @@
           "decimals": 0,
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -927,9 +927,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(rem_minutes) AS \"Most REM Sleep\"\nFROM sleep_stage_totals_v;",
+          "queryText": "SELECT MAX(rem_minutes) * 60 AS \"Most REM Sleep\"\nFROM sleep_stage_totals_v;",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(rem_minutes) AS \"Most REM Sleep\"\nFROM sleep_stage_totals_v;",
+          "rawQueryText": "SELECT MAX(rem_minutes) * 60 AS \"Most REM Sleep\"\nFROM sleep_stage_totals_v;",
           "refId": "A"
         }
       ],
@@ -989,7 +989,7 @@
           "decimals": 0,
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "light-blue", "value": null }] },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -1010,9 +1010,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(nap_duration_minutes) AS \"Longest Nap\"\nFROM nap_event_v;",
+          "queryText": "SELECT MAX(nap_duration_minutes) * 60 AS \"Longest Nap\"\nFROM nap_event_v;",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(nap_duration_minutes) AS \"Longest Nap\"\nFROM nap_event_v;",
+          "rawQueryText": "SELECT MAX(nap_duration_minutes) * 60 AS \"Longest Nap\"\nFROM nap_event_v;",
           "refId": "A"
         }
       ],
@@ -1027,7 +1027,7 @@
           "decimals": 0,
           "mappings": [],
           "thresholds": { "mode": "absolute", "steps": [{ "color": "light-blue", "value": null }] },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -1048,9 +1048,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MIN(nap_duration_minutes) AS \"Shortest Nap\"\nFROM nap_event_v\nWHERE nap_duration_minutes > 0;",
+          "queryText": "SELECT MIN(nap_duration_minutes) * 60 AS \"Shortest Nap\"\nFROM nap_event_v\nWHERE nap_duration_minutes > 0;",
           "queryType": "",
-          "rawQueryText": "SELECT MIN(nap_duration_minutes) AS \"Shortest Nap\"\nFROM nap_event_v\nWHERE nap_duration_minutes > 0;",
+          "rawQueryText": "SELECT MIN(nap_duration_minutes) * 60 AS \"Shortest Nap\"\nFROM nap_event_v\nWHERE nap_duration_minutes > 0;",
           "refId": "A"
         }
       ],

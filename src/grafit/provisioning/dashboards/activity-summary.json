@@ -188,7 +188,7 @@
               }
             ]
           },
-          "unit": "s"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -1667,7 +1667,7 @@
               }
             ]
           },
-          "unit": "dtdurations"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -1759,11 +1759,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "dtdurations"
-              },
-              {
-                "id": "decimals",
-                "value": 0
+                "value": "dthms"
               }
             ]
           },
@@ -1775,11 +1771,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "dtdurations"
-              },
-              {
-                "id": "decimals",
-                "value": 0
+                "value": "dthms"
               }
             ]
           }

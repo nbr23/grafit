@@ -1904,7 +1904,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": [
           {
@@ -2001,9 +2001,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT sleep_end as time,\n  deep_minutes as \"Deep\",\n  light_minutes as \"Light\",\n  rem_minutes as \"REM\",\n  awake_minutes as \"Awake\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "queryText": "SELECT sleep_end as time,\n  deep_minutes * 60 as \"Deep\",\n  light_minutes * 60 as \"Light\",\n  rem_minutes * 60 as \"REM\",\n  awake_minutes * 60 as \"Awake\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT sleep_end as time,\n  deep_minutes as \"Deep\",\n  light_minutes as \"Light\",\n  rem_minutes as \"REM\",\n  awake_minutes as \"Awake\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "rawQueryText": "SELECT sleep_end as time,\n  deep_minutes * 60 as \"Deep\",\n  light_minutes * 60 as \"Light\",\n  rem_minutes * 60 as \"REM\",\n  awake_minutes * 60 as \"Awake\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -2388,7 +2388,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -2423,9 +2423,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(nap_duration_minutes) as \"Avg Nap\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT AVG(nap_duration_minutes) * 60 as \"Avg Nap\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(nap_duration_minutes) as \"Avg Nap\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
+          "rawQueryText": "SELECT AVG(nap_duration_minutes) * 60 as \"Avg Nap\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -2453,7 +2453,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -2488,9 +2488,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(nap_duration_minutes) as \"Total Nap Time\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Total Nap Time\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(nap_duration_minutes) as \"Total Nap Time\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
+          "rawQueryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Total Nap Time\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -2536,7 +2536,7 @@
               }
             ]
           },
-          "unit": "m"
+          "unit": "dthms"
         },
         "overrides": []
       },
@@ -2572,9 +2572,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  COALESCE(SUM(ne.nap_duration_minutes), 0) as \"Nap minutes\"\nFROM dates d\nLEFT JOIN nap_event_v ne ON date(ne.start_time, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
+          "queryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  COALESCE(SUM(ne.nap_duration_minutes), 0) * 60 as \"Nap time\"\nFROM dates d\nLEFT JOIN nap_event_v ne ON date(ne.start_time, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
           "queryType": "",
-          "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  COALESCE(SUM(ne.nap_duration_minutes), 0) as \"Nap minutes\"\nFROM dates d\nLEFT JOIN nap_event_v ne ON date(ne.start_time, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
+          "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  COALESCE(SUM(ne.nap_duration_minutes), 0) * 60 as \"Nap time\"\nFROM dates d\nLEFT JOIN nap_event_v ne ON date(ne.start_time, 'unixepoch') = d.day\nGROUP BY d.day\nORDER BY d.day;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -2618,12 +2618,12 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Duration (min)"
+              "options": "Duration"
             },
             "properties": [
               {
-                "id": "decimals",
-                "value": 1
+                "id": "unit",
+                "value": "dthms"
               }
             ]
           }
@@ -2660,9 +2660,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT datetime(start_time, 'unixepoch') as \"When\",\n  ROUND(nap_duration_minutes, 1) as \"Duration (min)\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nORDER BY start_time DESC;",
+          "queryText": "SELECT datetime(start_time, 'unixepoch') as \"When\",\n  nap_duration_minutes * 60 as \"Duration\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nORDER BY start_time DESC;",
           "queryType": "",
-          "rawQueryText": "SELECT datetime(start_time, 'unixepoch') as \"When\",\n  ROUND(nap_duration_minutes, 1) as \"Duration (min)\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nORDER BY start_time DESC;",
+          "rawQueryText": "SELECT datetime(start_time, 'unixepoch') as \"When\",\n  nap_duration_minutes * 60 as \"Duration\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nORDER BY start_time DESC;",
           "refId": "A"
         }
       ],
@@ -2880,12 +2880,12 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Duration (min)"
+              "options": "Duration"
             },
             "properties": [
               {
-                "id": "decimals",
-                "value": 1
+                "id": "unit",
+                "value": "dthms"
               }
             ]
           }
@@ -2922,9 +2922,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT datetime(timestamp, 'unixepoch') as \"Date\",\n  sport as \"Sport\",\n  CAST(total_distance AS REAL) / 1000.0 as \"Distance (km)\",\n  CAST(total_timer_time AS REAL) / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp DESC;",
+          "queryText": "SELECT datetime(timestamp, 'unixepoch') as \"Date\",\n  sport as \"Sport\",\n  CAST(total_distance AS REAL) / 1000.0 as \"Distance (km)\",\n  CAST(total_timer_time AS REAL) as \"Duration\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp DESC;",
           "queryType": "",
-          "rawQueryText": "SELECT datetime(timestamp, 'unixepoch') as \"Date\",\n  sport as \"Sport\",\n  CAST(total_distance AS REAL) / 1000.0 as \"Distance (km)\",\n  CAST(total_timer_time AS REAL) / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp DESC;",
+          "rawQueryText": "SELECT datetime(timestamp, 'unixepoch') as \"Date\",\n  sport as \"Sport\",\n  CAST(total_distance AS REAL) / 1000.0 as \"Distance (km)\",\n  CAST(total_timer_time AS REAL) as \"Duration\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp DESC;",
           "refId": "A"
         }
       ],

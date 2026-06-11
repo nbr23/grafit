@@ -139,7 +139,6 @@
           "color": {
             "mode": "thresholds"
           },
-          "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -157,8 +156,7 @@
                 "value": 7
               }
             ]
-          },
-          "unit": "h"
+          }
         },
         "overrides": []
       },
@@ -179,7 +177,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         },
         "showPercentChange": false,
@@ -193,9 +191,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT sleep_hours AS \"Duration\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
-          "queryType": "",
-          "rawQueryText": "SELECT sleep_hours AS \"Duration\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryText": "SELECT CASE WHEN CAST(sleep_hours * 60 AS INTEGER) >= 60\n  THEN printf('%dh %02dm', CAST(sleep_hours * 60 AS INTEGER) / 60, CAST(sleep_hours * 60 AS INTEGER) % 60)\n  ELSE CAST(sleep_hours * 60 AS INTEGER) || 'm' END AS \"Duration\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
+          "queryType": "table",
+          "rawQueryText": "SELECT CASE WHEN CAST(sleep_hours * 60 AS INTEGER) >= 60\n  THEN printf('%dh %02dm', CAST(sleep_hours * 60 AS INTEGER) / 60, CAST(sleep_hours * 60 AS INTEGER) % 60)\n  ELSE CAST(sleep_hours * 60 AS INTEGER) || 'm' END AS \"Duration\"\nFROM sleep_assessment_v\nWHERE date(sleep_end, 'unixepoch') = '$day';",
           "refId": "A"
         }
       ],
