@@ -9,7 +9,7 @@ from pathlib import Path
 from grafit import weather
 from grafit.db import Database
 from grafit.schema import generate_full_schema
-from grafit.importer import import_directory, import_file
+from grafit.importer import import_directory
 
 
 def get_version():
@@ -45,7 +45,8 @@ def cmd_import(args):
                 "(re-import with --force or rebuild to backfill history)"
             )
         result = import_directory(
-            db, source,
+            db,
+            source,
             force=args.force,
             recursive=not args.no_recursive,
             fetch_weather=args.fetch_weather,
@@ -137,9 +138,12 @@ def main():
     p_import.add_argument("path", help="FIT file or directory")
     p_import.add_argument("db_path", help="SQLite database path")
     p_import.add_argument("--force", action="store_true", help="Reimport existing files")
-    p_import.add_argument("--no-recursive", action="store_true", help="Don't recurse into subdirectories")
     p_import.add_argument(
-        "--fetch-weather", action="store_true",
+        "--no-recursive", action="store_true", help="Don't recurse into subdirectories"
+    )
+    p_import.add_argument(
+        "--fetch-weather",
+        action="store_true",
         help="Fetch historical weather (Open-Meteo) for each session's start coords/date",
     )
     p_import.set_defaults(func=cmd_import)
@@ -159,12 +163,15 @@ def main():
     )
     p_weather.add_argument("db_path", help="SQLite database path")
     p_weather.add_argument(
-        "--force", action="store_true",
+        "--force",
+        action="store_true",
         help="Re-fetch weather even for sessions that already have it",
     )
     p_weather.set_defaults(func=cmd_backfill_weather)
 
-    p_prov = sub.add_parser("install-provisioning", help="Install bundled Grafana provisioning files")
+    p_prov = sub.add_parser(
+        "install-provisioning", help="Install bundled Grafana provisioning files"
+    )
     p_prov.add_argument("dest", help="Destination directory (e.g. /etc/grafana/provisioning)")
     p_prov.add_argument("--force", action="store_true", help="Overwrite destination if it exists")
     p_prov.set_defaults(func=cmd_provisioning_install)

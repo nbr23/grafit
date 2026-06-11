@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 from grafit import weather
 
-
 SAMPLE_PAYLOAD = {
     "hourly": {
         "time": [f"2024-04-19T{h:02d}:00" for h in range(24)],
@@ -112,9 +111,7 @@ def test_backfill_picks_up_missing_sessions(db):
     assert warnings == 1
 
     hashes_with_weather = {
-        r[0] for r in db.conn.execute(
-            "SELECT DISTINCT file_hash FROM weather_hourly"
-        ).fetchall()
+        r[0] for r in db.conn.execute("SELECT DISTINCT file_hash FROM weather_hourly").fetchall()
     }
     assert len(hashes_with_weather) == 2
 
@@ -123,6 +120,6 @@ def test_backfill_picks_up_missing_sessions(db):
         fetched2, warnings2 = weather.backfill(db)
     assert fetched2 == 1
     assert warnings2 == 0
-    assert db.conn.execute(
-        "SELECT COUNT(DISTINCT file_hash) FROM weather_hourly"
-    ).fetchone()[0] == 3
+    assert (
+        db.conn.execute("SELECT COUNT(DISTINCT file_hash) FROM weather_hourly").fetchone()[0] == 3
+    )
