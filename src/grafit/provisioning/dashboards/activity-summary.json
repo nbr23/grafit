@@ -853,7 +853,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 23
       },
       "id": 6,
       "options": {
@@ -948,7 +948,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 31
       },
       "id": 7,
       "options": {
@@ -1043,7 +1043,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 39
       },
       "id": 8,
       "options": {
@@ -1144,7 +1144,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 47
       },
       "id": 14,
       "options": {
@@ -1167,9 +1167,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0)) * 2 as cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
           "queryType": "table",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "rawQueryText": "SELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0)) * 2 as cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1247,7 +1247,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 55
       },
       "id": 15,
       "options": {
@@ -1350,7 +1350,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 63
       },
       "id": 16,
       "options": {
@@ -1402,7 +1402,7 @@
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Temperature (°C)",
+            "axisLabel": "Temperature (\u00b0C)",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "barWidthFactor": 0.6,
@@ -1449,7 +1449,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 63
+        "y": 71
       },
       "id": 18,
       "options": {
@@ -1485,6 +1485,344 @@
       ],
       "title": "Temperature",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 3
+              },
+              {
+                "color": "orange",
+                "value": 4
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 5,
+        "x": 0,
+        "y": 15
+      },
+      "id": 21,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT CAST(total_training_effect AS REAL) as aerobic_te\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryType": "",
+          "rawQueryText": "SELECT CAST(total_training_effect AS REAL) as aerobic_te\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
+        }
+      ],
+      "title": "Aerobic TE",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 3
+              },
+              {
+                "color": "orange",
+                "value": 4
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 5,
+        "x": 5,
+        "y": 15
+      },
+      "id": 22,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT CAST(total_anaerobic_training_effect AS REAL) as anaerobic_te\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryType": "",
+          "rawQueryText": "SELECT CAST(total_anaerobic_training_effect AS REAL) as anaerobic_te\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
+        }
+      ],
+      "title": "Anaerobic TE",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-GrYlRd"
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "dtdurations"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 10,
+        "x": 0,
+        "y": 18
+      },
+      "id": 23,
+      "options": {
+        "displayMode": "gradient",
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "maxVizHeight": 300,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "namePlacement": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN _import_log il ON il.file_hash = t.file_hash\nJOIN json_each('[' || t.time_in_hr_zone || ']') je\nWHERE il.file_id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.time_in_hr_zone IS NOT NULL;",
+          "queryType": "",
+          "rawQueryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN _import_log il ON il.file_hash = t.file_hash\nJOIN json_each('[' || t.time_in_hr_zone || ']') je\nWHERE il.file_id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.time_in_hr_zone IS NOT NULL;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
+        }
+      ],
+      "title": "Time in HR Zone",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pace"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 14,
+        "x": 10,
+        "y": 15
+      },
+      "id": 24,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT ROW_NUMBER() OVER (ORDER BY start_time) AS \"Lap\",\n  ROUND(total_distance / 1000.0, 2) AS \"Distance (km)\",\n  total_timer_time AS \"Time\",\n  total_timer_time / NULLIF(total_distance / 1000.0, 0) AS \"Pace\",\n  avg_heart_rate AS \"Avg HR\"\nFROM lap_v\nWHERE file_id = '$activity'\nORDER BY start_time;",
+          "queryType": "table",
+          "rawQueryText": "SELECT ROW_NUMBER() OVER (ORDER BY start_time) AS \"Lap\",\n  ROUND(total_distance / 1000.0, 2) AS \"Distance (km)\",\n  total_timer_time AS \"Time\",\n  total_timer_time / NULLIF(total_distance / 1000.0, 0) AS \"Pace\",\n  avg_heart_rate AS \"Avg HR\"\nFROM lap_v\nWHERE file_id = '$activity'\nORDER BY start_time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
+        }
+      ],
+      "title": "Lap Splits",
+      "type": "table"
     }
   ],
   "refresh": "",

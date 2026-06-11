@@ -82,7 +82,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
+        "w": 3,
         "x": 0,
         "y": 1
       },
@@ -138,6 +138,70 @@
               {
                 "color": "green",
                 "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 1
+      },
+      "id": 101,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT total_steps as \"Steps\"\nFROM daily_steps_v\nWHERE day = '$day';",
+          "queryType": "",
+          "rawQueryText": "SELECT total_steps as \"Steps\"\nFROM daily_steps_v\nWHERE day = '$day';",
+          "refId": "A"
+        }
+      ],
+      "title": "Steps",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
               },
               {
                 "color": "orange",
@@ -154,8 +218,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 4,
+        "w": 3,
+        "x": 6,
         "y": 1
       },
       "id": 16,
@@ -226,8 +290,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 8,
+        "w": 3,
+        "x": 9,
         "y": 1
       },
       "id": 17,
@@ -299,7 +363,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
+        "w": 3,
         "x": 12,
         "y": 1
       },
@@ -362,8 +426,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 16,
+        "w": 3,
+        "x": 15,
         "y": 1
       },
       "id": 19,
@@ -427,8 +491,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 20,
+        "w": 6,
+        "x": 18,
         "y": 1
       },
       "id": 20,
@@ -765,9 +829,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT time(timestamp, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE date(timestamp, 'unixepoch') = '$day'\nORDER BY timestamp DESC;",
+          "queryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE date(timestamp, 'unixepoch') = '$day'\nORDER BY timestamp DESC;",
           "queryType": "",
-          "rawQueryText": "SELECT time(timestamp, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE date(timestamp, 'unixepoch') = '$day'\nORDER BY timestamp DESC;",
+          "rawQueryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time / 60.0 as \"Duration (min)\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE date(timestamp, 'unixepoch') = '$day'\nORDER BY timestamp DESC;",
           "refId": "A"
         }
       ],
@@ -867,14 +931,14 @@
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT DISTINCT date(sleep_end, 'unixepoch') AS __text,\n                date(sleep_end, 'unixepoch') AS __value\nFROM sleep_assessment_v\nWHERE sleep_end IS NOT NULL\nORDER BY 1 DESC;",
+        "definition": "SELECT DISTINCT day AS __text, day AS __value FROM (\n  SELECT date(timestamp, 'unixepoch') AS day FROM monitoring WHERE timestamp IS NOT NULL\n  UNION\n  SELECT date(stress_level_time, 'unixepoch') AS day FROM stress_level WHERE stress_level_time IS NOT NULL\n) ORDER BY 1 DESC;",
         "hide": 0,
         "includeAll": false,
         "label": "Day",
         "multi": false,
         "name": "day",
         "options": [],
-        "query": "SELECT DISTINCT date(sleep_end, 'unixepoch') AS __text,\n                date(sleep_end, 'unixepoch') AS __value\nFROM sleep_assessment_v\nWHERE sleep_end IS NOT NULL\nORDER BY 1 DESC;",
+        "query": "SELECT DISTINCT day AS __text, day AS __value FROM (\n  SELECT date(timestamp, 'unixepoch') AS day FROM monitoring WHERE timestamp IS NOT NULL\n  UNION\n  SELECT date(stress_level_time, 'unixepoch') AS day FROM stress_level WHERE stress_level_time IS NOT NULL\n) ORDER BY 1 DESC;",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,

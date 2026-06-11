@@ -656,9 +656,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 5000.0 / CAST(total_distance AS REAL)) AS \"Fastest 5k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 5000;",
+          "queryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 5000.0 / CAST(total_distance AS REAL)) AS \"Fastest 5k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 5000;",
           "queryType": "",
-          "rawQueryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 5000.0 / CAST(total_distance AS REAL)) AS \"Fastest 5k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 5000;",
+          "rawQueryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 5000.0 / CAST(total_distance AS REAL)) AS \"Fastest 5k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 5000;",
           "refId": "A"
         }
       ],
@@ -693,9 +693,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 10000.0 / CAST(total_distance AS REAL)) AS \"Fastest 10k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 10000;",
+          "queryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 10000.0 / CAST(total_distance AS REAL)) AS \"Fastest 10k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 10000;",
           "queryType": "",
-          "rawQueryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 10000.0 / CAST(total_distance AS REAL)) AS \"Fastest 10k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 10000;",
+          "rawQueryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 10000.0 / CAST(total_distance AS REAL)) AS \"Fastest 10k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 10000;",
           "refId": "A"
         }
       ],
@@ -730,9 +730,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 21097.5 / CAST(total_distance AS REAL)) AS \"Fastest Half\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 21097.5;",
+          "queryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 21097.5 / CAST(total_distance AS REAL)) AS \"Fastest Half\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 21097.5;",
           "queryType": "",
-          "rawQueryText": "SELECT MIN(CAST(total_elapsed_time AS REAL) * 21097.5 / CAST(total_distance AS REAL)) AS \"Fastest Half\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 21097.5;",
+          "rawQueryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 21097.5 / CAST(total_distance AS REAL)) AS \"Fastest Half\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 21097.5;",
           "refId": "A"
         }
       ],

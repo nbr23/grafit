@@ -986,7 +986,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 131
+        "y": 143
       },
       "id": 306,
       "options": {
@@ -2193,9 +2193,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT sleep_end as time,\n  CASE WHEN ((sleep_start % 86400) / 3600.0) >= 12\n       THEN ((sleep_start % 86400) / 3600.0) - 24\n       ELSE ((sleep_start % 86400) / 3600.0) END as \"Bedtime\",\n  CASE WHEN ((sleep_end % 86400) / 3600.0) >= 12\n       THEN ((sleep_end % 86400) / 3600.0) - 24\n       ELSE ((sleep_end % 86400) / 3600.0) END as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "queryText": "SELECT sleep_end as time,\n  CASE WHEN (((sleep_start + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) >= 12\n       THEN (((sleep_start + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) - 24\n       ELSE (((sleep_start + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) END as \"Bedtime\",\n  CASE WHEN (((sleep_end + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) >= 12\n       THEN (((sleep_end + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) - 24\n       ELSE (((sleep_end + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) END as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT sleep_end as time,\n  CASE WHEN ((sleep_start % 86400) / 3600.0) >= 12\n       THEN ((sleep_start % 86400) / 3600.0) - 24\n       ELSE ((sleep_start % 86400) / 3600.0) END as \"Bedtime\",\n  CASE WHEN ((sleep_end % 86400) / 3600.0) >= 12\n       THEN ((sleep_end % 86400) / 3600.0) - 24\n       ELSE ((sleep_end % 86400) / 3600.0) END as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "rawQueryText": "SELECT sleep_end as time,\n  CASE WHEN (((sleep_start + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) >= 12\n       THEN (((sleep_start + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) - 24\n       ELSE (((sleep_start + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) END as \"Bedtime\",\n  CASE WHEN (((sleep_end + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) >= 12\n       THEN (((sleep_end + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) - 24\n       ELSE (((sleep_end + COALESCE(tz_offset_seconds, 0)) % 86400) / 3600.0) END as \"Wake\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -2794,7 +2794,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 99
+        "y": 111
       },
       "id": 15,
       "options": {
@@ -2895,7 +2895,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 107
+        "y": 119
       },
       "id": 20,
       "options": {
@@ -2977,7 +2977,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 115
+        "y": 127
       },
       "id": 21,
       "options": {
@@ -3097,7 +3097,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 123
+        "y": 135
       },
       "id": 22,
       "options": {
@@ -3131,6 +3131,222 @@
       ],
       "title": "Activities per Week",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 99
+      },
+      "id": 307,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT SUM(total_steps) as \"Total Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT SUM(total_steps) as \"Total Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Steps",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 99
+      },
+      "id": 308,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT AVG(total_steps) as \"Avg Daily Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryType": "",
+          "rawQueryText": "SELECT AVG(total_steps) as \"Avg Daily Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Daily Steps",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Distance (km)",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 103
+      },
+      "id": 309,
+      "options": {
+        "barRadius": 0.1,
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "never",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelSpacing": 80
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  s.total_steps as \"Steps\"\nFROM dates d\nLEFT JOIN daily_steps_v s ON date(s.day_timestamp, 'unixepoch') = d.day\nORDER BY d.day;",
+          "queryType": "",
+          "rawQueryText": "WITH RECURSIVE dates(day) AS (\n  SELECT date($__from/1000, 'unixepoch')\n  UNION ALL\n  SELECT date(day, '+1 day') FROM dates\n  WHERE day < date($__to/1000, 'unixepoch')\n)\nSELECT CAST(strftime('%s', d.day) AS INTEGER) as time,\n  s.total_steps as \"Steps\"\nFROM dates d\nLEFT JOIN daily_steps_v s ON date(s.day_timestamp, 'unixepoch') = d.day\nORDER BY d.day;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Daily Steps",
+      "type": "barchart"
     }
   ],
   "refresh": "",
