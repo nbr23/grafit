@@ -81,12 +81,7 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
     try:
         fit = fitparse.FitFile(str(fit_path))
         messages = list(fit.get_messages())
-    except (
-        fitparse.FitParseError,
-        fitparse.FitEOFError,
-        fitparse.FitCRCError,
-        fitparse.FitHeaderError,
-    ) as e:
+    except fitparse.utils.FitParseError as e:
         result = ImportResult(
             file_path=str(fit_path),
             file_hash=fhash,
