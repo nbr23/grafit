@@ -7,7 +7,7 @@ from pathlib import Path
 
 import fitparse
 
-from grafit import weather
+from grafit import plane_spotting, weather
 from grafit.models import ImportResult, BatchImportResult
 
 logger = logging.getLogger(__name__)
@@ -78,8 +78,12 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
     if force:
         db.purge_file(fhash)
 
+    is_skywatch = plane_spotting.is_plane_spotting_file(fit_path)
+
     try:
         fit = fitparse.FitFile(str(fit_path))
+        if is_skywatch:
+            plane_spotting.register_dev_fields(fit)
         messages = list(fit.get_messages())
     except fitparse.utils.FitParseError as e:
         result = ImportResult(
@@ -151,6 +155,9 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
             if name is None:
                 continue
 
+            if is_skywatch and plane_spotting.is_skywatch_dev_field(field_data):
+                continue
+
             val = _convert_value(field_data.value)
             if val is None:
                 continue
@@ -169,6 +176,12 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
                         "field_type": field_data.field_type,
                     }
                 )
+
+        if is_skywatch and msg_name == "lap":
+            sighting = plane_spotting.extract_sighting(message, fhash, msg_timestamp)
+            if sighting is not None:
+                batches["plane_sighting"].append(sighting)
+                tables_affected.add("plane_sighting")
 
         batches[msg_name].append(row)
         tables_affected.add(msg_name)

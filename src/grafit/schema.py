@@ -163,7 +163,39 @@ def generate_extension_tables():
     UNIQUE(file_hash, hour_timestamp)
 );
 CREATE INDEX IF NOT EXISTS idx_weather_hourly_file_hash ON weather_hourly(file_hash);
-CREATE INDEX IF NOT EXISTS idx_weather_hourly_hour ON weather_hourly(hour_timestamp);"""
+CREATE INDEX IF NOT EXISTS idx_weather_hourly_hour ON weather_hourly(hour_timestamp);
+
+CREATE TABLE IF NOT EXISTS plane_sighting (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_hash TEXT NOT NULL,
+    timestamp INTEGER,
+    message_index INTEGER,
+    lap_trigger TEXT,
+    callsign TEXT,
+    icao24 TEXT,
+    registration TEXT,
+    aircraft_type TEXT,
+    user_lat REAL,
+    user_lon REAL,
+    aircraft_lat REAL,
+    aircraft_lon REAL,
+    distance_km REAL,
+    altitude_m REAL,
+    route TEXT,
+    dep TEXT,
+    arr TEXT,
+    operator TEXT,
+    description TEXT,
+    owner_country TEXT,
+    speed_ms REAL,
+    track_deg REAL,
+    vertical_rate_ms REAL,
+    squawk TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_plane_sighting_file_hash ON plane_sighting(file_hash);
+CREATE INDEX IF NOT EXISTS idx_plane_sighting_timestamp ON plane_sighting(timestamp);
+CREATE INDEX IF NOT EXISTS idx_plane_sighting_file_hash_timestamp ON plane_sighting(file_hash, timestamp);
+CREATE INDEX IF NOT EXISTS idx_plane_sighting_icao24 ON plane_sighting(icao24);"""
 
 
 def generate_views():
@@ -338,7 +370,24 @@ SELECT date(stress_level_time, 'unixepoch') AS day,
   COUNT(body_battery) AS readings
 FROM stress_level
 WHERE stress_level_time IS NOT NULL AND body_battery IS NOT NULL
-GROUP BY date(stress_level_time, 'unixepoch');"""
+GROUP BY date(stress_level_time, 'unixepoch');
+
+DROP VIEW IF EXISTS plane_sighting_v;
+CREATE VIEW plane_sighting_v AS
+SELECT ps.*, il.file_id,
+  (SELECT a.local_timestamp - a.timestamp FROM activity a
+   WHERE a.file_hash = ps.file_hash
+     AND a.local_timestamp IS NOT NULL
+     AND a.timestamp IS NOT NULL
+   LIMIT 1) AS tz_offset_seconds,
+  ps.timestamp + COALESCE(
+    (SELECT a.local_timestamp - a.timestamp FROM activity a
+     WHERE a.file_hash = ps.file_hash
+       AND a.local_timestamp IS NOT NULL
+       AND a.timestamp IS NOT NULL
+     LIMIT 1), 0) AS local_timestamp
+FROM plane_sighting ps
+JOIN _import_log il ON ps.file_hash = il.file_hash;"""
 
 
 def generate_full_schema():
