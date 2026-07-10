@@ -6,3 +6,5 @@ __pycache__
 
 *.db
 *.egg-info
+
+tests/fixtures/plane_spotting*.fit

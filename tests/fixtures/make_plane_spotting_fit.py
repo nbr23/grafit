@@ -1,6 +1,8 @@
 """Generate SkyWatch plane-spotting FIT fixtures.
 
-Writes two files next to this script:
+`build()` produces two variants, built in-memory by the conftest fixtures at test
+time — the binaries are never committed (they're gitignored; running this as a
+script writes them next to it for ad-hoc inspection only):
 
 - plane_spotting.fit      — self-describing (developer_data_id + a field_description
                             per developer field): the shape a SkyWatch file *would*
