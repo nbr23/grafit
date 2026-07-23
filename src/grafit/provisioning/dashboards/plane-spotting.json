@@ -757,6 +757,24 @@
                 ]
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reg"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Look up on FlightAware",
+                    "targetBlank": true,
+                    "url": "https://www.flightaware.com/resources/registration/${__data.fields.Reg}"
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
