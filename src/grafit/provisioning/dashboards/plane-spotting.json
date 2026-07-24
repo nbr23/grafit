@@ -771,6 +771,16 @@
                     "title": "Look up on FlightAware",
                     "targetBlank": true,
                     "url": "https://www.flightaware.com/resources/registration/${__data.fields.Reg}"
+                  },
+                  {
+                    "title": "Look up on FlightRadar24",
+                    "targetBlank": true,
+                    "url": "https://www.flightradar24.com/data/aircraft/${__data.fields.Reg}"
+                  },
+                  {
+                    "title": "Look up on Planespotters.net",
+                    "targetBlank": true,
+                    "url": "https://www.planespotters.net/photos/reg/${__data.fields.Reg}"
                   }
                 ]
               }
