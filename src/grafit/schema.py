@@ -1,5 +1,6 @@
 import hashlib
 import json
+import sqlite3
 
 from fitparse.profile import MESSAGE_TYPES
 
@@ -445,9 +446,34 @@ def message_table_column_specs():
     return specs
 
 
+def extension_table_column_specs():
+    """Column specs for hand-written tables in generate_extension_tables(),
+    derived from that DDL so it can't drift out of sync like message_table_column_specs()."""
+    conn = sqlite3.connect(":memory:")
+    try:
+        conn.executescript(generate_extension_tables())
+        specs = {}
+        tables = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+        for (table,) in tables:
+            specs[table] = [
+                (row[1], row[2]) for row in conn.execute(f'PRAGMA table_info("{table}")')
+            ]
+        return specs
+    finally:
+        conn.close()
+
+
+def all_table_column_specs():
+    specs = dict(message_table_column_specs())
+    specs.update(extension_table_column_specs())
+    return specs
+
+
 def schema_fingerprint():
     canonical = json.dumps(
-        {t: sorted(c) for t, c in message_table_column_specs().items()},
+        {t: sorted(c) for t, c in all_table_column_specs().items()},
         sort_keys=True,
     )
     return hashlib.sha256(canonical.encode()).hexdigest()

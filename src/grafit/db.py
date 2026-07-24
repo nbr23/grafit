@@ -3,8 +3,8 @@ import sqlite3
 from contextlib import contextmanager
 
 from grafit.schema import (
+    all_table_column_specs,
     generate_full_schema,
-    message_table_column_specs,
     schema_fingerprint,
 )
 
@@ -71,7 +71,7 @@ class Database:
     def reconcile_columns(self):
         self._column_cache.clear()
         added = []
-        for table, cols in message_table_column_specs().items():
+        for table, cols in all_table_column_specs().items():
             actual = self.table_columns(table)
             if not actual:
                 continue
