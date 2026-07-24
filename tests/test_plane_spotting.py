@@ -78,6 +78,7 @@ def test_import_creates_plane_sightings(db, plane_spotting_fit):
     assert first["icao24"] == "39d2b2"
     assert first["registration"] == "F-HUVS"
     assert first["aircraft_type"] == "A359"
+    assert first["category"] == "A5"
     assert (first["dep"], first["arr"]) == ("CDG", "EWR")
     assert first["operator"] == "Air France"
     assert first["owner_country"] == "France"
@@ -88,6 +89,14 @@ def test_import_creates_plane_sightings(db, plane_spotting_fit):
     assert abs(first["aircraft_lat"] - 40.7792) < 1e-3
     assert abs(first["aircraft_lon"] + 74.2609) < 1e-3
     assert first["lap_trigger"] == "manual"
+
+
+def test_view_translates_emitter_category(db, plane_spotting_fit):
+    import_file(db, plane_spotting_fit)
+    label = db.conn.execute(
+        "SELECT emitter_category FROM plane_sighting_v WHERE message_index = 0"
+    ).fetchone()[0]
+    assert label == "Heavy"
 
 
 def test_session_end_duplicate_kept(db, plane_spotting_fit):

@@ -57,6 +57,7 @@ DEV_FIELDS = [
     (12, "telemetry", STRING, 24, ""),
     (13, "aircraft_lat", FLOAT32, 4, "deg"),
     (14, "aircraft_lon", FLOAT32, 4, "deg"),
+    (16, "category", STRING, 4, ""),
 ]
 
 LAP_NATIVE = [(253, UINT32, 4), (2, UINT32, 4), (254, UINT16, 2), (24, ENUM, 1)]
@@ -144,6 +145,7 @@ SIGHTING_A = {
     "telemetry": "106.5/198/-6.2/0727",
     "aircraft_lat": 40.7792,
     "aircraft_lon": -74.2609,
+    "category": "A5",
 }
 SIGHTING_B = {
     "callsign": "BAW117",
@@ -161,6 +163,7 @@ SIGHTING_B = {
     "telemetry": "120.0/45/2.5/1234",
     "aircraft_lat": 40.7333,
     "aircraft_lon": -74.0970,
+    "category": "A5",
 }
 
 

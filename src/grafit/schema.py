@@ -175,6 +175,7 @@ CREATE TABLE IF NOT EXISTS plane_sighting (
     icao24 TEXT,
     registration TEXT,
     aircraft_type TEXT,
+    category TEXT,
     user_lat REAL,
     user_lon REAL,
     aircraft_lat REAL,
@@ -375,6 +376,26 @@ GROUP BY date(stress_level_time, 'unixepoch');
 DROP VIEW IF EXISTS plane_sighting_v;
 CREATE VIEW plane_sighting_v AS
 SELECT ps.*, il.file_id,
+  CASE ps.category
+    WHEN 'A1' THEN 'Light'
+    WHEN 'A2' THEN 'Small'
+    WHEN 'A3' THEN 'Large'
+    WHEN 'A4' THEN 'High-Vortex'
+    WHEN 'A5' THEN 'Heavy'
+    WHEN 'A6' THEN 'High Perf'
+    WHEN 'A7' THEN 'Rotorcraft'
+    WHEN 'B1' THEN 'Glider'
+    WHEN 'B2' THEN 'Lighter-than-air'
+    WHEN 'B3' THEN 'Parachutist'
+    WHEN 'B4' THEN 'Ultralight'
+    WHEN 'B6' THEN 'UAV'
+    WHEN 'B7' THEN 'Space'
+    WHEN 'C1' THEN 'Emergency Veh'
+    WHEN 'C2' THEN 'Service Veh'
+    WHEN 'C3' THEN 'Point Obstacle'
+    WHEN 'C4' THEN 'Cluster Obstacle'
+    WHEN 'C5' THEN 'Line Obstacle'
+  END AS emitter_category,
   (SELECT a.local_timestamp - a.timestamp FROM activity a
    WHERE a.file_hash = ps.file_hash
      AND a.local_timestamp IS NOT NULL

@@ -45,6 +45,7 @@ _DEV_PROFILE = {
     13: ("aircraft_lat", _FLOAT32),
     14: ("aircraft_lon", _FLOAT32),
     15: (HEARTBEAT_FIELD, _UINT8),
+    16: ("category", _STRING),
 }
 
 DEV_FIELDS = frozenset(name for name, _bt in _DEV_PROFILE.values() if name != HEARTBEAT_FIELD)
@@ -161,6 +162,7 @@ def extract_sighting(message, file_hash, timestamp):
         "icao24": _clean(dev.get("icao24")),
         "registration": _clean(dev.get("registration")),
         "aircraft_type": _clean(dev.get("type")),
+        "category": _clean(dev.get("category")),
         "user_lat": user_lat,
         "user_lon": user_lon,
         "aircraft_lat": aircraft_lat,

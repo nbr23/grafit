@@ -805,9 +805,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT datetime(local_timestamp,'unixepoch') AS \"Time\", callsign AS \"Callsign\", aircraft_type AS \"Type\", registration AS \"Reg\", route AS \"Route\", operator AS \"Operator\", ROUND(distance_km,1) AS \"Distance (km)\", ROUND(altitude_m) AS \"Alt (m)\", squawk AS \"Squawk\", 'Open' AS \"Map\", aircraft_lat, aircraft_lon FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000 ORDER BY timestamp DESC;",
+          "queryText": "SELECT datetime(local_timestamp,'unixepoch') AS \"Time\", callsign AS \"Callsign\", aircraft_type AS \"Type\", COALESCE(NULLIF(description,''), aircraft_type) AS \"Aircraft\", emitter_category AS \"Class\", registration AS \"Reg\", route AS \"Route\", operator AS \"Operator\", ROUND(distance_km,1) AS \"Distance (km)\", ROUND(altitude_m) AS \"Alt (m)\", squawk AS \"Squawk\", 'Open' AS \"Map\", aircraft_lat, aircraft_lon FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000 ORDER BY timestamp DESC;",
           "queryType": "table",
-          "rawQueryText": "SELECT datetime(local_timestamp,'unixepoch') AS \"Time\", callsign AS \"Callsign\", aircraft_type AS \"Type\", registration AS \"Reg\", route AS \"Route\", operator AS \"Operator\", ROUND(distance_km,1) AS \"Distance (km)\", ROUND(altitude_m) AS \"Alt (m)\", squawk AS \"Squawk\", 'Open' AS \"Map\", aircraft_lat, aircraft_lon FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000 ORDER BY timestamp DESC;",
+          "rawQueryText": "SELECT datetime(local_timestamp,'unixepoch') AS \"Time\", callsign AS \"Callsign\", aircraft_type AS \"Type\", COALESCE(NULLIF(description,''), aircraft_type) AS \"Aircraft\", emitter_category AS \"Class\", registration AS \"Reg\", route AS \"Route\", operator AS \"Operator\", ROUND(distance_km,1) AS \"Distance (km)\", ROUND(altitude_m) AS \"Alt (m)\", squawk AS \"Squawk\", 'Open' AS \"Map\", aircraft_lat, aircraft_lon FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000 ORDER BY timestamp DESC;",
           "refId": "A"
         }
       ],
@@ -939,9 +939,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT aircraft_type AS \"Type\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_type IS NOT NULL GROUP BY aircraft_type ORDER BY 2 DESC LIMIT 10;",
+          "queryText": "SELECT COALESCE(NULLIF(MAX(description),''), aircraft_type) AS \"Type\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_type IS NOT NULL GROUP BY aircraft_type ORDER BY 2 DESC LIMIT 10;",
           "queryType": "table",
-          "rawQueryText": "SELECT aircraft_type AS \"Type\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_type IS NOT NULL GROUP BY aircraft_type ORDER BY 2 DESC LIMIT 10;",
+          "rawQueryText": "SELECT COALESCE(NULLIF(MAX(description),''), aircraft_type) AS \"Type\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_type IS NOT NULL GROUP BY aircraft_type ORDER BY 2 DESC LIMIT 10;",
           "refId": "A"
         }
       ],
