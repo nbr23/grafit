@@ -602,51 +602,6 @@
             "name": "Aircraft",
             "tooltip": true,
             "type": "markers"
-          },
-          {
-            "config": {
-              "showLegend": false,
-              "style": {
-                "color": {
-                  "fixed": "blue"
-                },
-                "opacity": 0.7,
-                "rotation": {
-                  "fixed": 0,
-                  "max": 360,
-                  "min": -360,
-                  "mode": "mod"
-                },
-                "size": {
-                  "fixed": 7,
-                  "max": 15,
-                  "min": 4
-                },
-                "symbol": {
-                  "fixed": "img/icons/marker/circle.svg",
-                  "mode": "fixed"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 0,
-                  "offsetY": -8,
-                  "textAlign": "center",
-                  "textBaseline": "middle"
-                }
-              }
-            },
-            "filterData": {
-              "id": "byRefId",
-              "options": "B"
-            },
-            "location": {
-              "latitude": "user_lat",
-              "longitude": "user_lon",
-              "mode": "coords"
-            },
-            "name": "You",
-            "tooltip": true,
-            "type": "markers"
           }
         ],
         "tooltip": {
@@ -671,16 +626,6 @@
           "queryType": "table",
           "rawQueryText": "SELECT aircraft_lat, aircraft_lon, callsign, aircraft_type, route, operator, ROUND(distance_km,1) AS distance_km, ROUND(altitude_m) AS altitude_m, squawk FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_lat IS NOT NULL AND aircraft_lon IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "frser-sqlite-datasource",
-            "uid": "sqlite-datasource"
-          },
-          "queryText": "SELECT DISTINCT user_lat, user_lon FROM plane_sighting_v WHERE user_lat IS NOT NULL AND user_lon IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "queryType": "table",
-          "rawQueryText": "SELECT DISTINCT user_lat, user_lon FROM plane_sighting_v WHERE user_lat IS NOT NULL AND user_lon IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "B"
         }
       ],
       "title": "Sightings Map",
