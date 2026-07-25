@@ -1,12 +1,12 @@
-"""Generate SkyWatch plane-spotting FIT fixtures.
+"""Generate plane-spotting FIT fixtures.
 
 `build()` produces two variants, built in-memory by the conftest fixtures at test
 time — the binaries are never committed (they're gitignored; running this as a
 script writes them next to it for ad-hoc inspection only):
 
 - plane_spotting.fit      — self-describing (developer_data_id + a field_description
-                            per developer field): the shape a SkyWatch file *would*
-                            have if Connect IQ wrote the descriptors.
+                            per developer field): the shape these files *would* have
+                            if the recorder wrote the descriptors.
 - plane_spotting_raw.fit  — the real-world shape: NO developer_data_id and no lap
                             field_descriptions (only the orphan `active` RECORD-field
                             descriptor), so it only decodes via grafit's schema
@@ -34,13 +34,14 @@ ENUM, UINT8, UINT16, UINT32, STRING, FLOAT32, BYTE = (
 )
 
 FILE_ID, SESSION, LAP, RECORD, FIELD_DESCRIPTION, DEVELOPER_DATA_ID = 0, 18, 19, 20, 206, 207
-SKYWATCH_APP_ID = uuid.UUID("68a5362b-f6de-4989-be0f-d9598d71acfa")
+# Invented application id: the decoder ignores it, it just has to be present and stable.
+APP_ID = uuid.UUID("0f4d3c2b-1a69-4e57-b8d0-2c7e91a4f6bd")
 
-# RECORD heartbeat field SkyWatch writes so Connect IQ emits the lap descriptors.
+# RECORD heartbeat field the recorder writes to coax out the lap descriptors.
 HEARTBEAT = (15, "active", UINT8, 1, "")
 
-# (def_num, name, base_type, size, units) — mirrors skywatch SightingLog.mc + the
-# aircraft_lat/lon fields.
+# (def_num, name, base_type, size, units) — mirrors the recorder's field list plus
+# the aircraft_lat/lon fields.
 DEV_FIELDS = [
     (0, "callsign", STRING, 9, ""),
     (1, "icao24", STRING, 8, ""),
@@ -174,7 +175,7 @@ def build(self_describing=True):
     records += session_msg()
     if self_describing:
         records += definition(1, DEVELOPER_DATA_ID, [(1, BYTE, 16), (3, UINT8, 1)])
-        records += bytes([1]) + SKYWATCH_APP_ID.bytes + bytes([0])
+        records += bytes([1]) + APP_ID.bytes + bytes([0])
         records += field_descriptions(DEV_FIELDS + [HEARTBEAT])
     records += laps()
     if not self_describing:

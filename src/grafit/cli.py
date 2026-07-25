@@ -2,6 +2,7 @@ import argparse
 import logging
 import shutil
 import sys
+from datetime import date
 from importlib import resources
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -96,6 +97,27 @@ def cmd_backfill_weather(args):
         weather.backfill(db, force=args.force)
 
 
+def cmd_demo_data(args):
+    from grafit.demo.generate import generate
+
+    dest = Path(args.dest)
+    if dest.exists() and any(dest.iterdir()) and not args.force:
+        print(f"Destination is not empty: {dest} (use --force to write anyway)", file=sys.stderr)
+        sys.exit(1)
+
+    end_date = date.fromisoformat(args.end_date) if args.end_date else None
+    paths = generate(dest, days=args.days, end_date=end_date, seed=args.seed)
+    print(f"Wrote {len(paths)} synthetic FIT files to {dest}")
+
+
+def cmd_demo_weather(args):
+    from grafit.demo import weather as demo_weather
+
+    with Database(Path(args.db_path)) as db:
+        db.init_schema()
+        demo_weather.fill(db, force=args.force)
+
+
 def cmd_provisioning_install(args):
     dest = Path(args.dest)
     if dest.exists() and not args.force:
@@ -168,6 +190,26 @@ def main():
         help="Re-fetch weather even for sessions that already have it",
     )
     p_weather.set_defaults(func=cmd_backfill_weather)
+
+    p_demo = sub.add_parser(
+        "demo-data", help="Generate a synthetic Garmin FIT tree for demos and screenshots"
+    )
+    p_demo.add_argument("dest", help="Directory to write the FIT files to")
+    p_demo.add_argument("--days", type=int, default=365, help="Days of history (default 365)")
+    p_demo.add_argument("--end-date", help="Last day to generate, YYYY-MM-DD (default yesterday)")
+    p_demo.add_argument("--seed", type=int, default=20260101, help="Random seed")
+    p_demo.add_argument("--force", action="store_true", help="Write into a non-empty directory")
+    p_demo.set_defaults(func=cmd_demo_data)
+
+    p_demo_weather = sub.add_parser(
+        "demo-weather",
+        help="Fill weather_hourly with modelled Los Angeles weather (no network) for demo data",
+    )
+    p_demo_weather.add_argument("db_path", help="SQLite database path")
+    p_demo_weather.add_argument(
+        "--force", action="store_true", help="Replace weather for sessions that already have it"
+    )
+    p_demo_weather.set_defaults(func=cmd_demo_weather)
 
     p_prov = sub.add_parser(
         "install-provisioning", help="Install bundled Grafana provisioning files"

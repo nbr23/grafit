@@ -525,7 +525,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "continuous-YlOrRd"
+            "mode": "continuous-YlRd"
           }
         },
         "overrides": []
@@ -1042,8 +1042,7 @@
   "tags": [
     "garmin",
     "plane-spotting",
-    "adsb",
-    "skywatch"
+    "adsb"
   ],
   "templating": {
     "list": []

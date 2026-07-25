@@ -1,0 +1,47 @@
+# Grafana against the synthetic demo dataset (a fictional Los Angeles athlete) --
+# no real Garmin files needed. Uses its own volumes and database directory, so it
+# never touches the data of docker-compose.yml.
+#
+#   docker compose -f docker-compose.demo.yml up
+#
+# The FIT files are generated once into the grafit_demo_fit volume (about two
+# minutes for the default year of history); later runs reuse them, and the import
+# skips files it has already seen by hash. Set GRAFIT_DEMO_DAYS to shorten it.
+
+volumes:
+  grafit_demo_grafana_data:
+  grafit_demo_provisioning:
+  grafit_demo_fit:
+
+services:
+  grafit-demo-init:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm
+    volumes:
+      - .:/src:ro
+      - ./grafit_demo_db:/db
+      - grafit_demo_fit:/fit
+      - grafit_demo_provisioning:/provisioning
+    environment:
+      - GRAFIT_DEMO_DAYS=${GRAFIT_DEMO_DAYS:-365}
+    entrypoint: sh
+    command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx --from /src grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && { [ -n \"$$(ls -A /fit)\" ] || uvx --from /src grafit demo-data /fit --days $$GRAFIT_DEMO_DAYS; } && uvx --from /src grafit init /db/fit.db && uvx --from /src grafit import /fit /db/fit.db && uvx --from /src grafit demo-weather /db/fit.db"
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    depends_on:
+      grafit-demo-init:
+        condition: service_completed_successfully
+    ports:
+      - 3000:3000
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=secret
+      - GF_PLUGINS_PREINSTALL_SYNC=frser-sqlite-datasource,gapit-htmlgraphics-panel
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+      # the demo athlete lives in Los Angeles, so the dashboards read best in that timezone
+      - TZ=${TZ:-America/Los_Angeles}
+    volumes:
+      - grafit_demo_grafana_data:/var/lib/grafana
+      - ./grafit_demo_db:/home/grafana
+      - grafit_demo_provisioning:/etc/grafana/provisioning:ro

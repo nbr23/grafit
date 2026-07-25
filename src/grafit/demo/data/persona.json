@@ -1,0 +1,206 @@
+{
+  "_comment": "Fictional Los Angeles athlete the demo dataset is generated for. Everything here is invented: the person, the device and its serial, the aircraft registrations and every coordinate.",
+  "device": {
+    "manufacturer": "garmin",
+    "garmin_product": "fr945",
+    "serial_number": 3141592653,
+    "software_version": 1618
+  },
+  "physiology": {
+    "max_hr": 186,
+    "lactate_threshold_hr": 165,
+    "resting_hr_range": [46, 54],
+    "hr_zone_boundaries": [98, 121, 140, 158, 172, 186],
+    "functional_threshold_power": 265,
+    "resting_metabolic_rate": 1720,
+    "hrv_range": [46, 78],
+    "skin_temp_c": 32.4
+  },
+  "sports": {
+    "running": {
+      "speed_ms": [2.85, 3.65],
+      "cadence_rpm": [83, 90],
+      "power_w": [235, 315],
+      "hr_fraction": [0.72, 0.88],
+      "calories_per_km": 68
+    },
+    "cycling": {
+      "speed_ms": [5.4, 7.8],
+      "cadence_rpm": [76, 92],
+      "power_w": [145, 235],
+      "hr_fraction": [0.63, 0.8],
+      "calories_per_km": 24
+    },
+    "hiking": {
+      "speed_ms": [0.95, 1.35],
+      "cadence_rpm": [52, 62],
+      "power_w": [null, null],
+      "hr_fraction": [0.58, 0.75],
+      "calories_per_km": 62
+    },
+    "walking": {
+      "speed_ms": [1.2, 1.5],
+      "cadence_rpm": [54, 62],
+      "power_w": [null, null],
+      "hr_fraction": [0.45, 0.6],
+      "calories_per_km": 48
+    }
+  },
+  "daily": {
+    "background_steps": [5200, 9800],
+    "step_length_mm": 720,
+    "cycles_to_distance_m": [1.44, 2.26],
+    "cycles_to_calories_kcal": [0.037, 0.119],
+    "sedentary_stress": [18, 46],
+    "sleep_stress": [8, 22],
+    "bedtime_local": "22:45",
+    "bedtime_jitter_minutes": 55,
+    "sleep_hours": [6.1, 8.4],
+    "nap_probability": 0.15,
+    "spo2_percent": [92, 99],
+    "respiration_awake": [13.5, 17.5],
+    "respiration_asleep": [11.5, 14.5]
+  },
+  "schedule": {
+    "_comment": "Weekday (0 = Monday) -> candidate activities, evaluated in order; at most one activity per day. Start times stay before ~16:00 local so an activity never crosses UTC midnight, which is where the daily wellness counters reset.",
+    "0": [
+      {"route": "Echo Park Lake Loop", "start_local": "07:20", "jitter_minutes": 35, "distance_km": [3.0, 4.8], "probability": 0.7}
+    ],
+    "1": [
+      {"route": "Silver Lake Reservoir Loop", "start_local": "06:50", "jitter_minutes": 30, "distance_km": [7.0, 11.0], "probability": 0.85}
+    ],
+    "2": [
+      {"route": "Downtown Bunker Hill Walk", "start_local": "12:35", "jitter_minutes": 40, "distance_km": [2.4, 4.2], "probability": 0.65}
+    ],
+    "3": [
+      {"route": "LA River Path", "start_local": "06:40", "jitter_minutes": 45, "distance_km": [8.0, 13.0], "probability": 0.5},
+      {"route": "Rose Bowl Loop", "start_local": "06:35", "jitter_minutes": 40, "distance_km": [5.2, 10.4], "probability": 0.6}
+    ],
+    "4": [
+      {"route": "Kenneth Hahn Park Loop", "start_local": "12:15", "jitter_minutes": 50, "distance_km": [2.8, 4.6], "probability": 0.5}
+    ],
+    "5": [
+      {"route": "Griffith Observatory Climb", "start_local": "07:35", "jitter_minutes": 40, "distance_km": [9.0, 14.0], "probability": 0.45},
+      {"route": "Venice Beach Strand", "start_local": "07:45", "jitter_minutes": 45, "distance_km": [12.0, 23.0], "probability": 0.5},
+      {"route": "Runyon Canyon Loop", "start_local": "08:15", "jitter_minutes": 60, "distance_km": [4.5, 7.5], "probability": 0.6}
+    ],
+    "6": [
+      {"route": "Ballona Creek Bike Path", "start_local": "08:10", "jitter_minutes": 45, "distance_km": [26.0, 44.0], "probability": 0.7},
+      {"route": "Mount Hollywood Trail", "start_local": "09:00", "jitter_minutes": 60, "distance_km": [5.0, 8.0], "probability": 0.5}
+    ]
+  },
+  "saved_locations": [
+    {"name": "Griffith Observatory", "lat": 34.11840, "lon": -118.30040},
+    {"name": "Grand Central Market", "lat": 34.05050, "lon": -118.24890},
+    {"name": "Echo Park Lake", "lat": 34.07820, "lon": -118.26060},
+    {"name": "Santa Monica Pier", "lat": 34.00940, "lon": -118.49730},
+    {"name": "Runyon Canyon Trailhead", "lat": 34.10350, "lon": -118.34960},
+    {"name": "Rose Bowl", "lat": 34.16130, "lon": -118.16760},
+    {"name": "Ballona Creek Trailhead", "lat": 34.02170, "lon": -118.38460},
+    {"name": "LAX Spotting Spot", "lat": 33.94820, "lon": -118.39830}
+  ],
+  "plane_spotting": {
+    "_comment": "Not a dedicated spotter: someone wandering Los Angeles who looks up, checks what is overhead and saves it. Vantage points are wherever they happen to be that day; corridors are where LA traffic actually flies -- arrivals lined up east of LAX, departures climbing out over the ocean, and everything else crossing the basin. Approach altitude follows the glide slope down to the threshold instead of being drawn at random, so a sighting's altitude and distance agree.",
+    "vantage_points": [
+      {"name": "Silver Lake", "lat": 34.09000, "lon": -118.27000},
+      {"name": "Echo Park", "lat": 34.07820, "lon": -118.26060},
+      {"name": "Downtown", "lat": 34.05050, "lon": -118.24890},
+      {"name": "Griffith Park", "lat": 34.11840, "lon": -118.30040},
+      {"name": "Atwater Village", "lat": 34.11800, "lon": -118.26000},
+      {"name": "Venice Beach", "lat": 33.98500, "lon": -118.46950},
+      {"name": "Culver City", "lat": 34.02170, "lon": -118.38460},
+      {"name": "Kenneth Hahn Park", "lat": 34.00900, "lon": -118.36900},
+      {"name": "Sepulveda Blvd by LAX", "lat": 33.94820, "lon": -118.39830}
+    ],
+    "runway_threshold": {"lat": 33.94250, "lon": -118.40140},
+    "interval_days": [5, 14],
+    "start_local_window": ["09:10", "20:20"],
+    "sightings": [1, 3],
+    "corridors": [
+      {
+        "name": "approach",
+        "weight": 4,
+        "lat": [33.93300, 33.95600],
+        "lon": [-118.21500, -118.39000],
+        "glide_slope_m_per_km": 52,
+        "speed_ms": [70, 108],
+        "vertical_rate_ms": [-7.5, -1.5],
+        "track_deg": [244, 258]
+      },
+      {
+        "name": "departure",
+        "weight": 2,
+        "lat": [33.91500, 33.96500],
+        "lon": [-118.42500, -118.57000],
+        "altitude_m": [350, 2800],
+        "speed_ms": [95, 155],
+        "vertical_rate_ms": [2.5, 12.0],
+        "track_deg": [228, 302]
+      },
+      {
+        "name": "transit",
+        "weight": 4,
+        "lat": [33.87000, 34.19000],
+        "lon": [-118.15000, -118.53000],
+        "altitude_m": [450, 4200],
+        "speed_ms": [85, 145],
+        "vertical_rate_ms": [-4.0, 4.0],
+        "track_deg": [0, 359]
+      }
+    ],
+    "always_sighted": {
+      "_comment": "Retired in 2003, so every dataset gets exactly one impossible sighting, on final into LAX. Kept out of the catalog below so it can never be drawn at random.",
+      "callsign": "AFR0001",
+      "icao24": "39c0de",
+      "registration": "F-BVFB",
+      "type": "CONC",
+      "description": "AEROSPATIALE-BAC CONCORDE",
+      "operator": "Air France",
+      "owner_country": "France",
+      "category": "A5",
+      "route": "CDG-LAX",
+      "corridor": "approach",
+      "unique": true
+    },
+    "aircraft": [
+      {"callsign": "UAL1583", "icao24": "a1b2c1", "registration": "N78412", "type": "B739", "description": "BOEING 737-900", "operator": "United Airlines", "owner_country": "United States", "category": "A3", "route": "ORD-LAX"},
+      {"callsign": "AAL2107", "icao24": "a2c3d4", "registration": "N941AN", "type": "A321", "description": "AIRBUS A321-200", "operator": "American Airlines", "owner_country": "United States", "category": "A3", "route": "DFW-LAX"},
+      {"callsign": "DAL0455", "icao24": "a3d4e5", "registration": "N826DL", "type": "B763", "description": "BOEING 767-300", "operator": "Delta Air Lines", "owner_country": "United States", "category": "A5", "route": "ATL-LAX"},
+      {"callsign": "SWA2244", "icao24": "a4e5f6", "registration": "N7845W", "type": "B738", "description": "BOEING 737-800", "operator": "Southwest Airlines", "owner_country": "United States", "category": "A3", "route": "LAS-LAX"},
+      {"callsign": "ASA0631", "icao24": "a5f607", "registration": "N625AS", "type": "B739", "description": "BOEING 737-900ER", "operator": "Alaska Airlines", "owner_country": "United States", "category": "A3", "route": "SEA-LAX"},
+      {"callsign": "JBU1024", "icao24": "a60718", "registration": "N988JB", "type": "A321", "description": "AIRBUS A321-200", "operator": "JetBlue Airways", "owner_country": "United States", "category": "A3", "route": "JFK-LAX"},
+      {"callsign": "HAL0011", "icao24": "a71829", "registration": "N398HA", "type": "A332", "description": "AIRBUS A330-200", "operator": "Hawaiian Airlines", "owner_country": "United States", "category": "A5", "route": "HNL-LAX"},
+      {"callsign": "QFA0012", "icao24": "7c4a11", "registration": "VH-OQL", "type": "A388", "description": "AIRBUS A380-800", "operator": "Qantas", "owner_country": "Australia", "category": "A5", "route": "SYD-LAX"},
+      {"callsign": "BAW0269", "icao24": "40b1c2", "registration": "G-ZBLM", "type": "B78X", "description": "BOEING 787-10", "operator": "British Airways", "owner_country": "United Kingdom", "category": "A5", "route": "LHR-LAX"},
+      {"callsign": "AFR0064", "icao24": "39c2d3", "registration": "F-HRVK", "type": "B77W", "description": "BOEING 777-300ER", "operator": "Air France", "owner_country": "France", "category": "A5", "route": "CDG-LAX"},
+      {"callsign": "AFR0066", "icao24": "39d1b4", "registration": "F-HTYK", "type": "A359", "description": "AIRBUS A350-900", "operator": "Air France", "owner_country": "France", "category": "A5", "route": "CDG-LAX"},
+      {"callsign": "KLM0601", "icao24": "484d5e", "registration": "PH-BHL", "type": "B789", "description": "BOEING 787-9", "operator": "KLM", "owner_country": "Netherlands", "category": "A5", "route": "AMS-LAX"},
+      {"callsign": "SIA0011", "icao24": "76c1a2", "registration": "9V-SMQ", "type": "A359", "description": "AIRBUS A350-900", "operator": "Singapore Airlines", "owner_country": "Singapore", "category": "A5", "route": "SIN-LAX"},
+      {"callsign": "ANA0006", "icao24": "86d2b3", "registration": "JA793A", "type": "B77W", "description": "BOEING 777-300ER", "operator": "All Nippon Airways", "owner_country": "Japan", "category": "A5", "route": "HND-LAX"},
+      {"callsign": "CPA0882", "icao24": "780a1b", "registration": "B-KQV", "type": "B77W", "description": "BOEING 777-300ER", "operator": "Cathay Pacific", "owner_country": "Hong Kong", "category": "A5", "route": "HKG-LAX"},
+      {"callsign": "UAE0215", "icao24": "896f2c", "registration": "A6-EUL", "type": "A388", "description": "AIRBUS A380-800", "operator": "Emirates", "owner_country": "United Arab Emirates", "category": "A5", "route": "DXB-LAX"},
+      {"callsign": "AMX0648", "icao24": "0d0a3b", "registration": "XA-MRK", "type": "B738", "description": "BOEING 737-800", "operator": "Aeromexico", "owner_country": "Mexico", "category": "A3", "route": "MEX-LAX"},
+      {"callsign": "NKS0872", "icao24": "a82b4c", "registration": "N692NK", "type": "A320", "description": "AIRBUS A320-200", "operator": "Spirit Airlines", "owner_country": "United States", "category": "A3", "route": "FLL-LAX"},
+      {"callsign": "FDX1276", "icao24": "a93c5d", "registration": "N588FE", "type": "MD11", "description": "MCDONNELL DOUGLAS MD-11F", "operator": "FedEx Express", "owner_country": "United States", "category": "A5", "route": "MEM-LAX"},
+      {"callsign": "UPS2917", "icao24": "aa4d6e", "registration": "N334UP", "type": "B763", "description": "BOEING 767-300F", "operator": "UPS Airlines", "owner_country": "United States", "category": "A5", "route": "SDF-LAX"},
+      {"callsign": "N4521G", "icao24": "ab5e7f", "registration": "N4521G", "type": "C172", "description": "CESSNA 172 SKYHAWK", "operator": null, "owner_country": "United States", "category": "A1", "route": null},
+      {"callsign": "N928LA", "icao24": "ac6f80", "registration": "N928LA", "type": "AS50", "description": "EUROCOPTER AS350 ECUREUIL", "operator": null, "owner_country": "United States", "category": "A7", "route": null},
+      {"callsign": "DAL1712", "icao24": "ad7091", "registration": "N714DA", "type": "B752", "description": "BOEING 757-200", "operator": "Delta Air Lines", "owner_country": "United States", "category": "A4", "route": "SLC-LAX"},
+      {"callsign": "AFR0065", "icao24": "39e2c5", "registration": "F-HTYM", "type": "A35K", "description": "AIRBUS A350-1000", "operator": "Air France", "owner_country": "France", "category": "A5", "route": "CDG-LAX"},
+      {"callsign": "F-HDLF", "icao24": "39b4a8", "registration": "F-HDLF", "type": "F7X", "description": "DASSAULT FALCON 7X", "operator": null, "owner_country": "France", "category": "A2", "route": null},
+      {"callsign": "N745QS", "icao24": "a95d2e", "registration": "N745QS", "type": "F2TH", "description": "DASSAULT FALCON 2000EX", "operator": null, "owner_country": "United States", "category": "A2", "route": null},
+      {"callsign": "DAL2914", "icao24": "aa1f60", "registration": "N305DU", "type": "BCS3", "description": "AIRBUS A220-300", "operator": "Delta Air Lines", "owner_country": "United States", "category": "A3", "route": "SLC-LAX"},
+      {"callsign": "NKS1146", "icao24": "a9f1c3", "registration": "N931NK", "type": "A20N", "description": "AIRBUS A320neo", "operator": "Spirit Airlines", "owner_country": "United States", "category": "A3", "route": "DTW-LAX"},
+      {"callsign": "N412TV", "icao24": "ad9e31", "registration": "N412TV", "type": "H125", "description": "AIRBUS H125", "operator": null, "owner_country": "United States", "category": "A7", "route": null},
+      {"callsign": "ASA3384", "icao24": "a1c4e0", "registration": "N186SY", "type": "E75L", "description": "EMBRAER 175", "operator": "Alaska Airlines", "owner_country": "United States", "category": "A3", "route": "PDX-LAX"},
+      {"callsign": "N512EM", "icao24": "a6a7b1", "registration": "N512EM", "type": "E55P", "description": "EMBRAER PHENOM 300", "operator": null, "owner_country": "United States", "category": "A2", "route": null},
+      {"callsign": "N728PL", "icao24": "a9c810", "registration": "N728PL", "type": "PC12", "description": "PILATUS PC-12", "operator": null, "owner_country": "United States", "category": "A1", "route": null},
+      {"callsign": "N139LA", "icao24": "ad3f22", "registration": "N139LA", "type": "A139", "description": "LEONARDO AW139", "operator": null, "owner_country": "United States", "category": "A7", "route": null},
+      {"callsign": "N242DT", "icao24": "a2e5d0", "registration": "N242DT", "type": "DA42", "description": "DIAMOND DA42 TWIN STAR", "operator": null, "owner_country": "United States", "category": "A1", "route": null},
+      {"callsign": "N473NA", "icao24": "a5b9e4", "registration": "N473NA", "type": "RJ85", "description": "BAE SYSTEMS AVRO RJ85", "operator": null, "owner_country": "United States", "category": "A3", "route": null},
+      {"callsign": "N145RE", "icao24": "a4a1b0", "registration": "N145RE", "type": "EC45", "description": "AIRBUS H145", "operator": null, "owner_country": "United States", "category": "A7", "route": null},
+      {"callsign": "N109SB", "icao24": "a4b2c1", "registration": "N109SB", "type": "A109", "description": "LEONARDO AW109", "operator": null, "owner_country": "United States", "category": "A7", "route": null},
+      {"callsign": "N44HW", "icao24": "a4c3d2", "registration": "N44HW", "type": "R44", "description": "ROBINSON R44 RAVEN II", "operator": null, "owner_country": "United States", "category": "A7", "route": null}
+    ]
+  }
+}

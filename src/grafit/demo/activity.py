@@ -1,0 +1,228 @@
+"""Activity FIT file writer for the demo dataset.
+
+The `session` / `lap` / `time_in_zone` summaries are all derived from the generated
+`record` stream, so every aggregate the dashboards show agrees with the points below it.
+"""
+
+from bisect import bisect_right
+from datetime import timedelta
+
+from grafit.demo import track
+from grafit.demo import weather as demo_weather
+from grafit.demo.fitwrite import FitWriter
+
+RECORD_INTERVAL_S = 2
+LAP_DISTANCE_M = {"cycling": 5000.0}
+DEFAULT_LAP_DISTANCE_M = 1000.0
+
+
+def _mean(values):
+    return sum(values) / len(values) if values else None
+
+
+def _zone_index(boundaries, heart_rate):
+    return bisect_right(boundaries, heart_rate - 1)
+
+
+def _summarize(samples, interval_s):
+    heart_rates = [s["heart_rate"] for s in samples]
+    speeds = [s["speed"] for s in samples]
+    cadences = [s["cadence"] for s in samples]
+    powers = [s["power"] for s in samples if "power" in s]
+    elevations = [s["elevation"] for s in samples]
+    ascent = descent = 0.0
+    for previous, current in zip(elevations, elevations[1:]):
+        delta = current - previous
+        if delta > 0:
+            ascent += delta
+        else:
+            descent -= delta
+
+    return {
+        "avg_heart_rate": int(round(_mean(heart_rates))),
+        "max_heart_rate": max(heart_rates),
+        "min_heart_rate": min(heart_rates),
+        "enhanced_avg_speed": round(_mean(speeds), 3),
+        "enhanced_max_speed": round(max(speeds), 3),
+        "avg_cadence": int(round(_mean(cadences))),
+        "max_cadence": int(round(max(cadences))),
+        "avg_power": int(round(_mean(powers))) if powers else None,
+        "max_power": max(powers) if powers else None,
+        "total_ascent": int(round(ascent)),
+        "total_descent": int(round(descent)),
+        "enhanced_avg_altitude": round(_mean(elevations), 2),
+        "enhanced_max_altitude": round(max(elevations), 2),
+        "enhanced_min_altitude": round(min(elevations), 2),
+        "avg_temperature": int(round(_mean([s["temperature"] for s in samples]))),
+        "max_temperature": max(s["temperature"] for s in samples),
+        "total_elapsed_time": len(samples) * interval_s,
+    }
+
+
+def _lap_rows(samples, start, interval_s, split_m):
+    laps = []
+    current = []
+    split_end = split_m
+    for sample in samples:
+        current.append(sample)
+        if sample["distance"] >= split_end:
+            laps.append(current)
+            current = [sample]
+            split_end += split_m
+    if len(current) > 1:
+        laps.append(current)
+
+    rows = []
+    for index, group in enumerate(laps):
+        first, last = group[0], group[-1]
+        summary = _summarize(group, interval_s)
+        rows.append(
+            {
+                "message_index": index,
+                "start_time": start + timedelta(seconds=first["elapsed"]),
+                "timestamp": start + timedelta(seconds=last["elapsed"] + interval_s),
+                "total_distance": round(last["distance"] - first["distance"], 2),
+                "total_elapsed_time": last["elapsed"] - first["elapsed"] + interval_s,
+                "total_timer_time": last["elapsed"] - first["elapsed"] + interval_s,
+                "start_position_lat": track.semicircles(first["lat"]),
+                "start_position_long": track.semicircles(first["lon"]),
+                "end_position_lat": track.semicircles(last["lat"]),
+                "end_position_long": track.semicircles(last["lon"]),
+                "lap_trigger": "distance" if index < len(laps) - 1 else "session_end",
+                "avg_heart_rate": summary["avg_heart_rate"],
+                "max_heart_rate": summary["max_heart_rate"],
+                "avg_cadence": summary["avg_cadence"],
+                "enhanced_avg_speed": summary["enhanced_avg_speed"],
+                "enhanced_max_speed": summary["enhanced_max_speed"],
+                "total_ascent": summary["total_ascent"],
+                "total_descent": summary["total_descent"],
+                "avg_power": summary["avg_power"],
+                "max_power": summary["max_power"],
+            }
+        )
+    return rows
+
+
+def write(generator, plan, dest):
+    activity = plan.activity
+    route = activity["route"]
+    persona = generator.persona
+    profile = persona["sports"][route.sport]
+    physiology = persona["physiology"]
+    interval_s = RECORD_INTERVAL_S
+    start = activity["start"]
+
+    samples = track.synthesize(
+        route,
+        activity["distance_m"],
+        profile,
+        activity["rng"],
+        interval_s=interval_s,
+        max_hr=physiology["max_hr"],
+        air_temp_c=demo_weather.temperature_c(start, plan.tz_offset),
+    )
+    summary = _summarize(samples, interval_s)
+    end = start + timedelta(seconds=summary["total_elapsed_time"])
+    total_distance = samples[-1]["distance"]
+    distance_km = total_distance / 1000.0
+
+    writer = FitWriter()
+    generator.add_file_id(writer, "activity", start)
+    writer.add("event", timestamp=start, event="timer", event_type="start")
+
+    for sample in samples:
+        cadence = int(sample["cadence"])
+        writer.add(
+            "record",
+            timestamp=start + timedelta(seconds=sample["elapsed"]),
+            position_lat=track.semicircles(sample["lat"]),
+            position_long=track.semicircles(sample["lon"]),
+            altitude=round(sample["altitude"], 2),
+            distance=round(sample["distance"], 2),
+            enhanced_speed=round(sample["speed"], 3),
+            heart_rate=sample["heart_rate"],
+            cadence=cadence,
+            fractional_cadence=round((sample["cadence"] - cadence) * 2) / 2,
+            power=sample.get("power"),
+            step_length=round(sample["step_length"], 1) if "step_length" in sample else None,
+            grade=round(sample["grade"], 2),
+            temperature=sample["temperature"],
+        )
+
+    laps = _lap_rows(
+        samples, start, interval_s, LAP_DISTANCE_M.get(route.sport, DEFAULT_LAP_DISTANCE_M)
+    )
+    for lap in laps:
+        writer.add("lap", **lap)
+
+    writer.add("event", timestamp=end, event="timer", event_type="stop_all")
+
+    hr_fraction = summary["avg_heart_rate"] / physiology["max_hr"]
+    duration_h = summary["total_elapsed_time"] / 3600.0
+    writer.add(
+        "session",
+        timestamp=end,
+        start_time=start,
+        sport=route.sport,
+        sub_sport=route.sub_sport,
+        sport_profile_name=route.name,
+        trigger="activity_end",
+        first_lap_index=0,
+        num_laps=len(laps),
+        start_position_lat=track.semicircles(samples[0]["lat"]),
+        start_position_long=track.semicircles(samples[0]["lon"]),
+        end_position_lat=track.semicircles(samples[-1]["lat"]),
+        end_position_long=track.semicircles(samples[-1]["lon"]),
+        nec_lat=track.semicircles(max(s["lat"] for s in samples)),
+        nec_long=track.semicircles(max(s["lon"] for s in samples)),
+        swc_lat=track.semicircles(min(s["lat"] for s in samples)),
+        swc_long=track.semicircles(min(s["lon"] for s in samples)),
+        total_distance=round(total_distance, 2),
+        total_timer_time=summary["total_elapsed_time"],
+        total_calories=int(round(distance_km * profile["calories_per_km"])),
+        total_training_effect=round(min(5.0, 0.6 + duration_h * hr_fraction * 3.0), 1),
+        total_anaerobic_training_effect=round(
+            min(5.0, max(0.0, (hr_fraction - 0.75) * 9.0 * duration_h)), 1
+        ),
+        avg_step_length=(
+            round(_mean([s["step_length"] for s in samples]), 1)
+            if "step_length" in samples[0]
+            else None
+        ),
+        avg_grade=round(_mean([s["grade"] for s in samples]), 2),
+        **summary,
+    )
+
+    boundaries = physiology["hr_zone_boundaries"]
+    zones = [0.0] * (len(boundaries) + 1)
+    for sample in samples:
+        zones[_zone_index(boundaries, sample["heart_rate"])] += interval_s
+    writer.add(
+        "time_in_zone",
+        timestamp=end,
+        reference_mesg="session",
+        reference_index=0,
+        time_in_hr_zone=zones,
+        hr_zone_high_boundary=boundaries,
+        hr_calc_type="percent_max_hr",
+        max_heart_rate=physiology["max_hr"],
+        resting_heart_rate=plan.resting_hr,
+        threshold_heart_rate=physiology["lactate_threshold_hr"],
+    )
+
+    writer.add(
+        "activity",
+        timestamp=end,
+        local_timestamp=end + timedelta(seconds=plan.tz_offset),
+        total_timer_time=summary["total_elapsed_time"],
+        num_sessions=1,
+        type="manual",
+        event="activity",
+        event_type="stop",
+    )
+
+    start_local = start + timedelta(seconds=plan.tz_offset)
+    path = dest / "Activity" / f"{start_local:%Y-%m-%d-%H-%M-%S}.fit"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(writer.build())
+    return path

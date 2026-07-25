@@ -1,17 +1,17 @@
-"""SkyWatch plane-spotting sightings.
+"""Plane-spotting sightings.
 
-SkyWatch (a Connect IQ watch-app) logs each aircraft sighting as a lap in a
-"Plane Spotting" FIT activity, with the aircraft data in lap developer fields.
+A watch app records each aircraft sighting as a lap in a "Plane Spotting" FIT
+activity, with the aircraft data in lap developer fields.
 
-A Connect IQ bug means those files never carry the developer_data_id /
+A recorder bug means those files never carry the developer_data_id /
 field_description records that name and type developer fields, so the lap fields
-can't be decoded normally (see CLAUDE.md). `register_dev_fields` injects the
-known schema into a FitFile so they decode; `is_plane_spotting_file` gates that
-(and the extraction) to genuine SkyWatch activities so no other activity is ever
-injected or misparsed. `extract_sighting` then maps the dev fields into a flat
-plane_sighting row (splitting the packed telemetry/route strings, nulling the
-watch's 0.0 unknown-value sentinels, and carrying message_index/lap_trigger so
-the trailing session_end duplicate lap stays filterable downstream).
+can't be decoded normally. `register_dev_fields` injects the known schema into a
+FitFile so they decode; `is_plane_spotting_file` gates that (and the extraction)
+to genuine plane-spotting activities so no other activity is ever injected or
+misparsed. `extract_sighting` then maps the dev fields into a flat plane_sighting
+row (splitting the packed telemetry/route strings, nulling the 0.0 unknown-value
+sentinels, and carrying message_index/lap_trigger so the trailing session_end
+duplicate lap stays filterable downstream).
 """
 
 from fitparse import FitFile
@@ -24,11 +24,10 @@ HEARTBEAT_FIELD = "active"
 SPORT_PROFILE_NAME = "Plane Spotting"
 _DEV_DATA_INDEX = 0
 
-# field id -> (name, FIT base type), mirroring skywatch SightingLog.mc. Field 15 is
-# the RECORD heartbeat (`active`); the rest are the lap sighting fields. Injected
-# into fitparse for files that don't self-describe (reaching into fitparse
-# internals — grafit and the fork are co-maintained).
-_DEV_PROFILE = {
+# field id -> (name, FIT base type), mirroring the recorder's field list. Field 15
+# is the RECORD heartbeat (`active`); the rest are the lap sighting fields. Injected
+# into fitparse for files that don't self-describe (reaching into fitparse internals).
+DEV_PROFILE = {
     0: ("callsign", _STRING),
     1: ("icao24", _STRING),
     2: ("registration", _STRING),
@@ -48,16 +47,16 @@ _DEV_PROFILE = {
     16: ("category", _STRING),
 }
 
-DEV_FIELDS = frozenset(name for name, _bt in _DEV_PROFILE.values() if name != HEARTBEAT_FIELD)
+DEV_FIELDS = frozenset(name for name, _bt in DEV_PROFILE.values() if name != HEARTBEAT_FIELD)
 
 _SIGNATURE = ("icao24", "callsign")
 
 
 def is_plane_spotting_file(fit_path):
-    """True only for a genuine SkyWatch activity, so no other activity is injected
-    with — or misparsed against — the SkyWatch schema. SkyWatch writes its session
-    (named "Plane Spotting") before any record/lap; normal activities write the
-    session last, so reaching a record/lap first means it isn't SkyWatch."""
+    """True only for a genuine plane-spotting activity, so no other activity is
+    injected with — or misparsed against — this schema. The recorder writes its session
+    (named "Plane Spotting") before any record/lap; normal activities write the session
+    last, so reaching a record/lap first means it isn't one."""
     try:
         fit = FitFile(str(fit_path), check_developer_data=False)
         for msg in fit.get_messages():
@@ -74,12 +73,12 @@ def is_plane_spotting_file(fit_path):
 
 
 def register_dev_fields(fit):
-    """Seed the SkyWatch developer-field schema so a file lacking the
+    """Seed the sighting developer-field schema so a file lacking the
     developer_data_id/field_description records still decodes. A file that does
     carry them overrides this — its developer_data_id resets the index."""
     fit._append_dev_data_id(_DEV_DATA_INDEX)
     fields = fit.dev_types[_DEV_DATA_INDEX]["fields"]
-    for def_num, (name, base_type_id) in _DEV_PROFILE.items():
+    for def_num, (name, base_type_id) in DEV_PROFILE.items():
         fields[def_num] = DevField(
             dev_data_index=_DEV_DATA_INDEX,
             def_num=def_num,
@@ -108,8 +107,8 @@ def _split_telemetry(value):
     return _to_float(parts[0]), _to_float(parts[1]), _to_float(parts[2]), _clean(parts[3])
 
 
-# Dev fields must carry a value on every lap, so the watch writes 0.0 for unknown
-# coordinates, distance and altitude (see SightingLog.mc). Null them here so a
+# Dev fields must carry a value on every lap, so the recorder writes 0.0 for unknown
+# coordinates, distance and altitude. Null them here so a
 # GPS-less sighting doesn't put markers on Null Island or a 0 km "closest" row in
 # the stats. An exact 0.0 on a single axis is kept — only the full pair is the
 # sentinel.
@@ -131,15 +130,15 @@ def _split_route(value):
     return value, _clean(dep), _clean(arr)
 
 
-def is_skywatch_dev_field(field_data):
-    """SkyWatch developer fields (sighting + heartbeat) — intercepted before overflow."""
+def is_sighting_dev_field(field_data):
+    """Sighting developer fields (sighting + heartbeat) — intercepted before overflow."""
     return field_data.field_type == "devfield" and (
         field_data.name in DEV_FIELDS or field_data.name == HEARTBEAT_FIELD
     )
 
 
 def extract_sighting(message, file_hash, timestamp):
-    """Return a plane_sighting row for a SkyWatch lap, or None for an ordinary lap."""
+    """Return a plane_sighting row for a sighting lap, or None for an ordinary lap."""
     dev = {
         fd.name: fd.value
         for fd in message.fields

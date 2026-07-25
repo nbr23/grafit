@@ -78,11 +78,11 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
     if force:
         db.purge_file(fhash)
 
-    is_skywatch = plane_spotting.is_plane_spotting_file(fit_path)
+    is_plane_spotting = plane_spotting.is_plane_spotting_file(fit_path)
 
     try:
         fit = fitparse.FitFile(str(fit_path))
-        if is_skywatch:
+        if is_plane_spotting:
             plane_spotting.register_dev_fields(fit)
         messages = list(fit.get_messages())
     except fitparse.utils.FitParseError as e:
@@ -155,7 +155,7 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
             if name is None:
                 continue
 
-            if is_skywatch and plane_spotting.is_skywatch_dev_field(field_data):
+            if is_plane_spotting and plane_spotting.is_sighting_dev_field(field_data):
                 continue
 
             val = _convert_value(field_data.value)
@@ -177,7 +177,7 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
                     }
                 )
 
-        if is_skywatch and msg_name == "lap":
+        if is_plane_spotting and msg_name == "lap":
             sighting = plane_spotting.extract_sighting(message, fhash, msg_timestamp)
             if sighting is not None:
                 batches["plane_sighting"].append(sighting)

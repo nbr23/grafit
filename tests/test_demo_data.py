@@ -1,0 +1,282 @@
+"""The demo dataset has to keep every bundled dashboard populated, so these tests
+generate a short span, import it, and assert each table and view the dashboards read
+comes back with plausible values."""
+
+from datetime import date, datetime, timezone
+
+import pytest
+
+from grafit import plane_spotting
+from grafit.db import Database
+from grafit.demo import weather as demo_weather
+from grafit.demo.generate import generate
+from grafit.importer import import_directory
+
+DEMO_DAYS = 30
+DEMO_END = date(2026, 7, 20)
+DEMO_SEED = 20260101
+
+# Los Angeles, generously bounded: every generated coordinate must land inside.
+LA_BOUNDS = (33.7, 34.4, -118.7, -118.0)
+SEMICIRCLES_PER_DEGREE = 2**31 / 180
+
+TABLES = [
+    "record",
+    "session",
+    "lap",
+    "activity",
+    "event",
+    "time_in_zone",
+    "monitoring",
+    "monitoring_info",
+    "monitoring_hr_data",
+    "stress_level",
+    "respiration_rate",
+    "spo2_data",
+    "sleep_level",
+    "sleep_assessment",
+    "hrv_status_summary",
+    "hrv_value",
+    "skin_temp_overnight",
+    "location",
+    "plane_sighting",
+]
+
+VIEWS = [
+    "record_v",
+    "session_v",
+    "lap_v",
+    "daily_steps_v",
+    "daily_stress_v",
+    "daily_resting_hr_v",
+    "daily_body_battery_v",
+    "body_battery_v",
+    "sleep_assessment_v",
+    "sleep_stage_totals_v",
+    "plane_sighting_v",
+]
+
+
+@pytest.fixture(scope="module")
+def demo_tree(tmp_path_factory):
+    dest = tmp_path_factory.mktemp("demo-garmin")
+    generate(dest, days=DEMO_DAYS, end_date=DEMO_END, seed=DEMO_SEED)
+    return dest
+
+
+@pytest.fixture(scope="module")
+def demo_db(tmp_path_factory, demo_tree):
+    db_path = tmp_path_factory.mktemp("demo-db") / "demo.db"
+    with Database(db_path) as database:
+        database.init_schema()
+        result = import_directory(database, demo_tree)
+        assert result.files_failed == 0, [r.error_message for r in result.results if r.failed]
+        assert result.files_imported == result.files_processed
+        yield database
+
+
+def count(db, table):
+    return db.conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
+
+
+@pytest.mark.parametrize("table", TABLES)
+def test_table_is_populated(demo_db, table):
+    assert count(demo_db, table) > 0
+
+
+@pytest.mark.parametrize("view", VIEWS)
+def test_view_is_populated(demo_db, view):
+    assert count(demo_db, view) > 0
+
+
+def test_file_tree_mirrors_a_garmin_dump(demo_tree):
+    directories = {path.name for path in demo_tree.iterdir()}
+    assert directories == {"Activity", "Monitor", "Sleep", "HRVStatus", "SkinTemp", "Location"}
+    assert len(list((demo_tree / "Monitor").glob("*.fit"))) == DEMO_DAYS
+    assert (demo_tree / "Location" / "Lctns.fit").exists()
+
+
+def test_generation_is_deterministic(tmp_path):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    for dest in (first, second):
+        generate(dest, days=3, end_date=DEMO_END, seed=DEMO_SEED)
+
+    written = sorted(path.relative_to(first) for path in first.rglob("*.fit"))
+    assert written == sorted(path.relative_to(second) for path in second.rglob("*.fit"))
+    for relative in written:
+        assert (first / relative).read_bytes() == (second / relative).read_bytes()
+
+
+def test_sessions_have_plausible_summaries(demo_db):
+    rows = demo_db.conn.execute("""
+        SELECT sport, total_distance, total_elapsed_time, avg_heart_rate, max_heart_rate,
+               total_calories, enhanced_avg_speed, start_position_lat, start_position_long,
+               local_start_time, tz_offset_seconds
+        FROM session_v WHERE sport != 'generic'
+        """).fetchall()
+    assert len(rows) >= DEMO_DAYS // 2
+
+    min_lat, max_lat, min_lon, max_lon = LA_BOUNDS
+    for row in rows:
+        assert row["sport"] in ("running", "walking", "cycling", "hiking")
+        assert 1000 < row["total_distance"] < 60000
+        assert 600 < row["total_elapsed_time"] < 4 * 3600
+        assert 60 < row["avg_heart_rate"] < row["max_heart_rate"] < 200
+        assert row["total_calories"] > 50
+        assert 0.5 < row["enhanced_avg_speed"] < 15
+        assert min_lat < row["start_position_lat"] / SEMICIRCLES_PER_DEGREE < max_lat
+        assert min_lon < row["start_position_long"] / SEMICIRCLES_PER_DEGREE < max_lon
+        assert row["tz_offset_seconds"] in (-8 * 3600, -7 * 3600)
+
+
+def test_records_stay_in_los_angeles(demo_db):
+    min_lat, max_lat, min_lon, max_lon = LA_BOUNDS
+    row = demo_db.conn.execute(
+        """
+        SELECT MIN(position_lat) / ? AS min_lat, MAX(position_lat) / ? AS max_lat,
+               MIN(position_long) / ? AS min_lon, MAX(position_long) / ? AS max_lon,
+               MIN(heart_rate) AS min_hr, MAX(heart_rate) AS max_hr,
+               MAX(enhanced_speed) AS max_speed, MAX(distance) AS max_distance
+        FROM record
+        """,
+        (SEMICIRCLES_PER_DEGREE,) * 4,
+    ).fetchone()
+    assert min_lat < row["min_lat"] and row["max_lat"] < max_lat
+    assert min_lon < row["min_lon"] and row["max_lon"] < max_lon
+    assert 50 < row["min_hr"] and row["max_hr"] < 200
+    assert row["max_speed"] < 16
+    assert row["max_distance"] > 3000
+
+
+def test_daily_wellness_is_plausible(demo_db):
+    steps = demo_db.conn.execute("SELECT total_steps FROM daily_steps_v").fetchall()
+    assert len(steps) >= DEMO_DAYS - 1
+    assert all(2000 < row["total_steps"] < 40000 for row in steps)
+
+    battery = demo_db.conn.execute("SELECT * FROM daily_body_battery_v").fetchall()
+    assert all(0 < row["min_body_battery"] < row["max_body_battery"] <= 100 for row in battery)
+
+    sleep = demo_db.conn.execute(
+        "SELECT sleep_hours, overall_sleep_score, awakenings_count FROM sleep_assessment_v"
+    ).fetchall()
+    assert len(sleep) == DEMO_DAYS
+    assert all(5 < row["sleep_hours"] < 10 for row in sleep)
+    assert all(20 <= row["overall_sleep_score"] <= 99 for row in sleep)
+
+    stages = demo_db.conn.execute("SELECT * FROM sleep_stage_totals_v").fetchall()
+    # deep and REM should be a minority of the night, as in real sleep staging
+    assert all(20 < row["deep_minutes"] < 150 for row in stages)
+    assert all(row["light_minutes"] > row["deep_minutes"] for row in stages)
+    assert all(30 < row["rem_minutes"] < 180 for row in stages)
+
+
+def test_time_in_zone_matches_the_dashboard_shape(demo_db):
+    rows = demo_db.conn.execute(
+        "SELECT reference_mesg, time_in_hr_zone, hr_zone_high_boundary FROM time_in_zone"
+    ).fetchall()
+    assert rows
+    for row in rows:
+        assert row["reference_mesg"] == "session"
+        zones = [float(value) for value in row["time_in_hr_zone"].split(",")]
+        assert len(zones) == 7
+        assert sum(zones) > 0
+        assert row["hr_zone_high_boundary"].count(",") == 5
+
+
+def test_plane_sightings_decode_through_the_dev_field_path(demo_db):
+    rows = demo_db.conn.execute(
+        "SELECT * FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end'"
+    ).fetchall()
+    assert len(rows) >= 2
+    assert all(row["lap_trigger"] == "manual" for row in rows)
+
+    outings = demo_db.conn.execute(
+        "SELECT COUNT(DISTINCT file_hash) FROM plane_sighting"
+    ).fetchone()[0]
+    auto_close = demo_db.conn.execute(
+        "SELECT COUNT(*) FROM plane_sighting_v WHERE lap_trigger = 'session_end'"
+    ).fetchone()[0]
+    assert auto_close == outings
+
+    for row in rows:
+        assert row["callsign"] and row["icao24"] and row["registration"]
+        assert row["emitter_category"] is not None
+        assert row["altitude_m"] > 0
+        assert row["speed_ms"] > 0
+        assert row["squawk"].isdigit()
+        if row["route"]:
+            assert row["arr"] == "LAX" or row["dep"] == "LAX"
+        # the 0.0 "unknown" sentinels must never reach the map as Null Island
+        assert row["aircraft_lat"] != 0.0 and row["user_lat"] != 0.0
+        assert row["distance_km"] is None or row["distance_km"] > 0
+
+
+def test_every_dataset_gets_exactly_one_concorde(demo_db):
+    rows = demo_db.conn.execute("""
+        SELECT * FROM plane_sighting_v
+        WHERE aircraft_type = 'CONC' AND lap_trigger IS NOT 'session_end'
+        """).fetchall()
+    assert len(rows) == 1
+    assert rows[0]["operator"] == "Air France"
+    assert rows[0]["registration"] == "F-BVFB"
+    assert rows[0]["altitude_m"] > 0
+
+
+def test_the_concorde_shows_up_even_with_no_spotting_session(db, tmp_path):
+    """A window too short to schedule a session still gets the one-off sighting."""
+    dest = tmp_path / "tiny"
+    generate(dest, days=2, end_date=DEMO_END, seed=DEMO_SEED)
+    import_directory(db, dest)
+    assert (
+        db.conn.execute(
+            "SELECT COUNT(*) FROM plane_sighting WHERE lap_trigger IS NOT 'session_end'"
+        ).fetchone()[0]
+        >= 1
+    )
+    assert (
+        db.conn.execute(
+            "SELECT COUNT(DISTINCT registration) FROM plane_sighting WHERE registration = 'F-BVFB'"
+        ).fetchone()[0]
+        == 1
+    )
+
+
+def test_only_the_spotting_activity_is_detected_as_plane_spotting(demo_tree):
+    activities = sorted((demo_tree / "Activity").glob("*.fit"))
+    detected = [path for path in activities if plane_spotting.is_plane_spotting_file(path)]
+    assert detected, "no plane-spotting activity was generated in the test window"
+    assert len(detected) < len(activities)
+
+
+def test_saved_locations_carry_the_date_overflow_field(demo_db):
+    rows = demo_db.conn.execute("""
+        SELECT field_value FROM _field_overflow
+        WHERE message_type = 'location' AND field_name = 'unknown_0'
+        """).fetchall()
+    assert len(rows) == count(demo_db, "location")
+    assert all(":" in row["field_value"] for row in rows)
+
+
+def test_synthetic_weather_fills_every_session(demo_db):
+    assert demo_weather.fill(demo_db) > 0
+    assert demo_weather.fill(demo_db) == 0  # nothing left to fill
+
+    rows = demo_db.conn.execute(
+        "SELECT weather_temperature_c, weather_relativehumidity_pct FROM session_v"
+    ).fetchall()
+    assert rows
+    assert all(0 < row["weather_temperature_c"] < 45 for row in rows)
+    assert all(10 < row["weather_relativehumidity_pct"] < 100 for row in rows)
+
+
+def test_weather_model_follows_the_seasons():
+    winter = demo_weather.temperature_c(datetime(2026, 1, 15, 22, tzinfo=timezone.utc), -8 * 3600)
+    summer = demo_weather.temperature_c(datetime(2026, 7, 15, 23, tzinfo=timezone.utc), -7 * 3600)
+    night = demo_weather.temperature_c(datetime(2026, 7, 15, 12, tzinfo=timezone.utc), -7 * 3600)
+    assert winter < summer
+    assert night < summer
+
+    rows = demo_weather.hourly_rows(date(2026, 7, 15), -7 * 3600)
+    assert len(rows) == 24
+    assert rows[0]["hour_timestamp"] + 23 * 3600 == rows[-1]["hour_timestamp"]

@@ -94,28 +94,27 @@ def fetch_for_session(db, file_hash, start_lat_semi, start_lon_semi, start_unix_
     return len(rows)
 
 
-def backfill(db, *, force=False):
-    if force:
-        sql = """
-        SELECT s.file_hash, s.start_position_lat, s.start_position_long,
-               COALESCE(s.start_time, s.timestamp) AS ts
-        FROM session s
-        WHERE s.start_position_lat IS NOT NULL
-          AND s.start_position_long IS NOT NULL
-          AND COALESCE(s.start_time, s.timestamp) IS NOT NULL
-        """
-    else:
-        sql = """
-        SELECT s.file_hash, s.start_position_lat, s.start_position_long,
-               COALESCE(s.start_time, s.timestamp) AS ts
-        FROM session s
-        WHERE s.start_position_lat IS NOT NULL
-          AND s.start_position_long IS NOT NULL
-          AND COALESCE(s.start_time, s.timestamp) IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM weather_hourly wh WHERE wh.file_hash = s.file_hash)
-        """
+def sessions_missing_weather(db, *, force=False):
+    """Sessions with coordinates and a start time that have no weather yet
+    (all of them when `force`)."""
+    sql = """
+    SELECT s.file_hash, s.start_position_lat, s.start_position_long,
+           COALESCE(s.start_time, s.timestamp) AS ts
+    FROM session s
+    WHERE s.start_position_lat IS NOT NULL
+      AND s.start_position_long IS NOT NULL
+      AND COALESCE(s.start_time, s.timestamp) IS NOT NULL
+    """
+    if not force:
+        sql += (
+            "  AND NOT EXISTS "
+            "(SELECT 1 FROM weather_hourly wh WHERE wh.file_hash = s.file_hash)\n"
+        )
+    return db.conn.execute(sql).fetchall()
 
-    sessions = db.conn.execute(sql).fetchall()
+
+def backfill(db, *, force=False):
+    sessions = sessions_missing_weather(db, force=force)
     total = len(sessions)
     if total == 0:
         print("No sessions need weather data.")

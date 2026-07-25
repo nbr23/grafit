@@ -38,6 +38,9 @@ uv run grafit <command> [options]
 - `generate-schema <output>` — write the full DDL SQL to a file.
 - `install-provisioning <dest>` — copy the bundled Grafana provisioning (datasource + dashboards) to a directory.
   - `--force` overwrite the destination if it exists.
+- `demo-data <dest>` — generate a synthetic Garmin FIT tree (see [Demo data](#demo-data)).
+  - `--days` days of history (default 365), `--end-date YYYY-MM-DD` last day (default yesterday), `--seed` random seed, `--force` write into a non-empty directory.
+- `demo-weather <db_path>` — fill `weather_hourly` with modelled Los Angeles weather for demo data, without calling Open-Meteo.
 
 Global flag: `-v` / `--verbose` for debug logging.
 
@@ -60,3 +63,23 @@ docker compose up
 A `grafit-init` container installs the bundled provisioning, runs `grafit init`, and runs `grafit import ./GARMIN` against shared volumes; Grafana waits for it to finish before starting. Re-running `docker compose up` reuses the database — already-imported files are skipped by hash.
 
 Grafana is then available at http://localhost:3000.
+
+## Demo data
+
+Don't have a Garmin dump handy (or want to see the dashboards without publishing your own data)? GraFIT can generate a synthetic one for a fictional Los Angeles athlete — a year of activities on real LA routes, sleep, stress, body battery, HRV, SpO2, saved locations and the odd plane spotted overhead:
+
+```
+docker compose -f docker-compose.demo.yml up
+```
+
+That generates the FIT files into their own volume, imports them into a separate database and starts Grafana on http://localhost:3000 with everything populated. It uses its own volumes, so it never touches the data from `docker-compose.yml`. Set `GRAFIT_DEMO_DAYS=90` to generate less history — a year takes a couple of minutes and about 300 MB of database, 90 days about 77 MB.
+
+Or generate the files yourself and import them like any other FIT directory:
+
+```
+uvx grafit demo-data ./demo-garmin --days 90
+uvx grafit import ./demo-garmin demo.db
+uvx grafit demo-weather demo.db
+```
+
+The data is deterministic: the same `--seed`, `--end-date` and `--days` always produce byte-identical files. `--end-date` defaults to yesterday, so pin it if you want a dataset that doesn't move when you regenerate it on another day. Weather is modelled offline from Los Angeles climate normals (`demo-weather`) rather than fetched, so no network is needed and it works for any date range.
