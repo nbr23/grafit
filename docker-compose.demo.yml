@@ -19,7 +19,7 @@ services:
     image: ghcr.io/astral-sh/uv:python3.12-bookworm
     volumes:
       - .:/src:ro
-      - ./grafit_demo_db:/db
+      - grafit_demo_db:/db
       - grafit_demo_fit:/fit
       - grafit_demo_provisioning:/provisioning
     environment:
