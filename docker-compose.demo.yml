@@ -12,6 +12,7 @@ volumes:
   grafit_demo_grafana_data:
   grafit_demo_provisioning:
   grafit_demo_fit:
+  grafit_demo_db:
 
 services:
   grafit-demo-init:
@@ -43,5 +44,5 @@ services:
       - TZ=${TZ:-America/Los_Angeles}
     volumes:
       - grafit_demo_grafana_data:/var/lib/grafana
-      - ./grafit_demo_db:/home/grafana
+      - grafit_demo_db:/home/grafana
       - grafit_demo_provisioning:/etc/grafana/provisioning:ro
