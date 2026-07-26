@@ -1,15 +1,7 @@
-"""Deterministic synthetic Garmin dataset for demos, screenshots and dashboard checks.
+"""Deterministic synthetic Garmin dataset built from data/persona.json + data/routes.json.
 
-Everything comes from data/persona.json + data/routes.json for a fictional Los Angeles
-athlete -- no real person, device or location history is involved. The same
-(seed, end date, day count) always produces byte-identical files, so a demo database can
-be thrown away and rebuilt at will.
-
-The day loop runs on UTC days: the daily wellness counters (steps, distance, calories)
-reset at UTC midnight because that is what the `daily_*` views group by, while sleep and
-activity times are picked in Los Angeles local time. Files are laid out like a real
-Garmin dump (Activity / Monitor / Sleep / HRVStatus / SkinTemp / Location) so `file_id`
-and the views' timezone-offset lookups behave exactly as they do for real data.
+The day loop runs on UTC days because the daily wellness counters have to reset where the
+`daily_*` views group, while sleep and activity times are Los Angeles local.
 """
 
 import json
@@ -33,18 +25,17 @@ HRV_INTERVAL_S = 300
 RESPIRATION_ASLEEP_INTERVAL_S = 120
 RESPIRATION_AWAKE_INTERVAL_S = 600
 
-# FIT `file` enum values Garmin uses for these file kinds (49/68/69 are undocumented).
+# 49/68/69 are undocumented Garmin file types.
 FILE_TYPE_MONITOR = "monitoring_b"
 FILE_TYPE_SLEEP = 49
 FILE_TYPE_HRV = 68
 FILE_TYPE_SKIN_TEMP = 69
 FILE_TYPE_LOCATIONS = 8
 
-# Byte width of each string sighting field, as the logger writes them; names and base
-# types come from grafit.plane_spotting so the demo can't drift from the decoder.
+# Byte width of each string sighting field; names and types come from plane_spotting.
 _SIGHTING_STRING_SIZES = {0: 9, 1: 8, 2: 12, 3: 8, 8: 12, 9: 32, 10: 32, 11: 32, 12: 24, 16: 4}
 
-# Fraction of the day's background steps taken in each local hour, midnight first.
+# Share of the day's background steps per local hour, midnight first.
 # fmt: off
 _STEP_PROFILE = (
     0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.07,
@@ -53,10 +44,10 @@ _STEP_PROFILE = (
 )
 # fmt: on
 
-# One sleep cycle: deep sleep dominates early cycles, REM the later ones (see _sleep_stages).
+# Deep sleep dominates early cycles, REM the later ones (see _sleep_stages).
 _SLEEP_CYCLE = (("light", 34.0), ("deep", 19.0), ("light", 21.0), ("rem", 20.0))
 
-# The FIT activity_type enum has no hiking, so hikes report as walking, like on a watch.
+# The FIT activity_type enum has no hiking.
 _MONITORING_ACTIVITY_TYPE = {
     "running": "running",
     "cycling": "cycling",
@@ -83,14 +74,11 @@ def _clamp(value, low, high):
 
 
 def _progress(activity, when):
-    """How far through the activity `when` is, 0 before it and 1 once it's over."""
     elapsed = (when - activity["start"]).total_seconds()
     return _clamp(elapsed / activity["expected_duration_s"], 0.0, 1.0)
 
 
 class DayPlan:
-    """One UTC day of the athlete's life: sleep, wellness curves and maybe an activity."""
-
     def __init__(self, generator, day):
         self.day = day
         self.persona = generator.persona
@@ -216,7 +204,6 @@ class DayPlan:
         return {"start": start, "end": start + timedelta(minutes=minutes), "feedback": feedback}
 
     def _plan_battery(self, generator):
-        """Anchored at UTC midnight so consecutive days' curves join up."""
         self.battery_start = generator.battery_anchor(self.day)
         self.battery_end = generator.battery_anchor(self.day + timedelta(days=1))
         quality = self.sleep_scores["overall_sleep_score"] / 100.0
@@ -236,7 +223,7 @@ class DayPlan:
         fraction = (when - self.sleep_end) / max(self.end - self.sleep_end, timedelta(seconds=1))
         level = _lerp(self.battery_at_wake, self.battery_end, _clamp(fraction, 0, 1))
         if self.activity and when > self.activity["start"]:
-            # the dip fades by end of day so the curve still lands on the next day's anchor
+            # fades by end of day so the curve still lands on the next day's anchor
             span = max(self.end - self.activity["start"], timedelta(seconds=1))
             remaining = _clamp((self.end - when) / span, 0.0, 1.0)
             level -= min(14.0, self.activity["distance_m"] / 1400.0) * remaining
@@ -287,12 +274,11 @@ class DemoDataGenerator:
         self.start_date = self.end_date - timedelta(days=days - 1)
 
     def fitness_at(self, day):
-        """0 at the start of the window, 1 at the end -- a slow year of progression."""
         span = max((self.end_date - self.start_date).days, 1)
         return _clamp((day - self.start_date).days / span, 0.0, 1.0)
 
     def battery_anchor(self, day):
-        """Body battery at UTC midnight, shared by the days on both sides of it."""
+        """Shared by the days on both sides of that midnight, so their curves join."""
         rng = random.Random(f"{self.seed}:battery:{day.isoformat()}")
         return rng.uniform(28, 52)
 
@@ -318,8 +304,7 @@ class DemoDataGenerator:
         return None
 
     def one_off_sighting_day(self, sessions):
-        """Which session gets the guaranteed one-off aircraft. Every dataset gets one,
-        even a window too short to have produced a session on its own."""
+        """Every dataset gets the one-off sighting, even a window too short for a session."""
         rng = random.Random(f"{self.seed}:one-off-sighting")
         return rng.choice(sessions) if sessions else self.end_date
 
@@ -406,8 +391,7 @@ class DemoDataGenerator:
         return path
 
     def _monitoring_rows(self, plan):
-        """Cumulative per-activity-type counters, the way a watch reports them: the
-        `daily_steps_v` view takes MAX() per type then sums, so these must be monotonic."""
+        """Must stay monotonic per activity_type: `daily_steps_v` takes MAX() then sums."""
         rows = self._background_rows(plan)
         if plan.activity:
             sport_type = _MONITORING_ACTIVITY_TYPE[plan.activity["route"].sport]
@@ -457,7 +441,6 @@ class DemoDataGenerator:
         return rows
 
     def _merge_walk(self, plan, rows):
-        """A walk or hike feeds the same walking counter as everyday steps."""
         activity = plan.activity
         step_length_m = self.persona["daily"]["step_length_mm"] / 1000.0
         for row in rows:
@@ -518,7 +501,7 @@ class DemoDataGenerator:
     def write_sleep(self, plan, dest):
         writer = FitWriter()
         self.add_file_id(writer, FILE_TYPE_SLEEP, plan.sleep_end)
-        # event 74 is the undocumented sleep-window marker Garmin writes in these files
+        # 74 is Garmin's undocumented sleep-window event
         writer.add("event", timestamp=plan.sleep_start, event=74, event_type="start")
         for when, level in plan.stages:
             writer.add("sleep_level", timestamp=when, sleep_level=level)
@@ -603,9 +586,8 @@ class DemoDataGenerator:
         return path
 
     def write_locations(self, dest):
-        """Saved waypoints. Garmin stores no readable label — just coordinates, the clock
-        time and a `day month HH:MM` string in undefined field 0 — so the persona's
-        location names stay in the fixture and never reach the file."""
+        """Garmin stores no readable label, just coordinates, clock time and a
+        `day month HH:MM` string in undefined field 0."""
         writer = FitWriter()
         created = to_utc(datetime.combine(self.end_date, time(9, 12)))
         self.add_file_id(writer, FILE_TYPE_LOCATIONS, created)
@@ -631,8 +613,6 @@ class DemoDataGenerator:
         return path
 
     def write_plane_spotting(self, day, dest, one_off=None):
-        """Someone out in the city looking up: a vantage point for the day, a plane or
-        three checked over a few minutes, then the app is closed again."""
         spotting = self.persona["plane_spotting"]
         rng = random.Random(f"{self.seed}:spotting:{day.isoformat()}")
         opens_at, closes_at = (_parse_local_time(t) for t in spotting["start_local_window"])
@@ -673,7 +653,7 @@ class DemoDataGenerator:
 
         for index, sighting in enumerate(sightings):
             self._write_sighting_lap(writer, sighting, index, "manual")
-        # the logger always closes the activity with an auto lap duplicating the last sighting
+        # the logger closes with an auto lap duplicating the last sighting
         self._write_sighting_lap(writer, sightings[-1], len(sightings), "session_end", end)
 
         writer.add(
@@ -693,7 +673,6 @@ class DemoDataGenerator:
 
     def _sighting(self, rng, template, when, spotting, vantage):
         aircraft = _airframe(rng, template)
-        # they drift around the block between sightings
         observer_lat = vantage["lat"] + rng.gauss(0, 0.0012)
         observer_lon = vantage["lon"] + rng.gauss(0, 0.0012)
         corridor = _corridor(rng, spotting, aircraft)
@@ -707,8 +686,7 @@ class DemoDataGenerator:
             altitude = rng.uniform(
                 *(_AIRCRAFT_ALTITUDE_M.get(aircraft["category"]) or corridor["altitude_m"])
             )
-        # 0.0 is the "unknown" sentinel: no GPS fix means no user position and no
-        # distance, and some ADS-B reports carry no position at all.
+        # 0.0 is the recorder's "unknown" sentinel
         no_fix = rng.random() < 0.1
         no_adsb_position = rng.random() < 0.08
         speed = _AIRCRAFT_SPEED_MS.get(aircraft["category"]) or corridor["speed_ms"]
@@ -785,7 +763,7 @@ class DemoDataGenerator:
         return written
 
 
-# Light aircraft and helicopters wander the basin rather than fly the airline approach.
+# Light aircraft and helicopters don't fly the airline approach.
 _TRANSIT_ONLY_CATEGORIES = frozenset({"A1", "A7", "B1", "B4"})
 _AIRCRAFT_SPEED_MS = {"A1": (35, 62), "A7": (25, 58)}
 _AIRCRAFT_ALTITUDE_M = {"A1": (300, 2200), "A7": (120, 900)}
@@ -818,8 +796,8 @@ def _bump_tail(registration, step):
 
 
 def _airframe(rng, template):
-    """One aircraft of the template's fleet: airlines run many tails on many flight
-    numbers, so a year of spotting shows far more airframes than catalog entries."""
+    """One aircraft of the template's fleet, so a year of spotting shows far more
+    airframes than the catalog has entries."""
     if template.get("unique"):
         return dict(template)
     step = rng.randint(0, 7)
@@ -836,7 +814,6 @@ def _airframe(rng, template):
 
 
 def _dev_fields(values):
-    """Lap developer fields for one sighting, typed from grafit.plane_spotting."""
     fields = []
     for def_num, (name, base_type_id) in sorted(plane_spotting.DEV_PROFILE.items()):
         if name == plane_spotting.HEARTBEAT_FIELD:
@@ -858,5 +835,5 @@ def _write(path, writer):
 
 
 def generate(dest, *, days=365, end_date=None, seed=20260101):
-    """Write a synthetic Garmin file tree to `dest` and return the paths written."""
+    """Write the FIT tree to `dest` and return the paths written."""
     return DemoDataGenerator(seed=seed, end_date=end_date, days=days).generate(dest)

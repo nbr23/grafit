@@ -1,9 +1,4 @@
-"""Route geometry and sensor-stream synthesis for the demo activities.
-
-`synthesize()` walks a route one sample at a time and derives the sensor stream:
-speed reacts to grade, heart rate lags behind effort and drifts up with fatigue,
-cadence / step length / power follow speed.
-"""
+"""Route geometry and sensor-stream synthesis for the demo activities."""
 
 import math
 from bisect import bisect_right
@@ -24,8 +19,30 @@ def distance_m(lat1, lon1, lat2, lon2):
     return 2 * _EARTH_RADIUS_M * math.asin(math.sqrt(a))
 
 
+_METRES_PER_DEGREE = 111320.0
+_SAMPLE_STEP_M = 5.0
+
+_RETURN_LEG_OFFSET_M = 3.5
+_LAP_OFFSET_M = 2.0
+
+
 def _clamp(value, low, high):
     return low if value < low else high if value > high else value
+
+
+def _spline(p0, p1, p2, p3, t, tension=0.25):
+    """Cardinal spline p1 -> p2. Tighter than Catmull-Rom's 0.5, which bows the curve up
+    to 33 m off the intended line; at 0.25 it stays within ~20 m."""
+    m1 = tension * (p2 - p0)
+    m2 = tension * (p3 - p1)
+    t2 = t * t
+    t3 = t2 * t
+    return (
+        (2 * t3 - 3 * t2 + 1) * p1
+        + (t3 - 2 * t2 + t) * m1
+        + (-2 * t3 + 3 * t2) * p2
+        + (t3 - t2) * m2
+    )
 
 
 class Route:
@@ -38,35 +55,73 @@ class Route:
         if self.loop:
             self.points.append(self.points[0])
 
-        self.cumulative = [0.0]
+        polyline = [0.0]
         for (lat1, lon1, _), (lat2, lon2, _) in zip(self.points, self.points[1:]):
-            self.cumulative.append(self.cumulative[-1] + distance_m(lat1, lon1, lat2, lon2))
-        self.length = self.cumulative[-1]
+            polyline.append(polyline[-1] + distance_m(lat1, lon1, lat2, lon2))
+        self._trace, self._arc = self._sample_spline(polyline)
+        self.length = self._arc[-1]
+
+    def _sample_spline(self, polyline):
+        """Keeps the spline's own arc length: indexing by straight-line distance makes
+        position lag behind recorded distance."""
+        trace = []
+        for i in range(len(self.points) - 1):
+            steps = max(4, int((polyline[i + 1] - polyline[i]) / _SAMPLE_STEP_M))
+            p0, p1, p2, p3 = self._control_points(i)
+            for step in range(steps):
+                t = step / steps
+                trace.append(tuple(_spline(p0[a], p1[a], p2[a], p3[a], t) for a in range(3)))
+        trace.append(self.points[-1])
+
+        arc = [0.0]
+        for (lat1, lon1, _), (lat2, lon2, _) in zip(trace, trace[1:]):
+            arc.append(arc[-1] + distance_m(lat1, lon1, lat2, lon2))
+        return trace, arc
 
     def at(self, distance):
-        """Interpolated (lat, lon, elevation) `distance` metres in, repeating a loop or
-        folding back on a point-to-point route, so a 4 km loop can carry an 11 km run."""
+        """(lat, lon, elevation) `distance` metres in, repeating a loop or folding back on
+        a point-to-point route, each pass offset sideways so they don't share one line."""
         span = self.length if self.loop else 2 * self.length
+        lap = int(distance // span)
         d = distance % span
-        if d > self.length:
+        returning = d > self.length
+        if returning:
             d = span - d
 
-        i = min(bisect_right(self.cumulative, d) - 1, len(self.points) - 2)
-        segment = self.cumulative[i + 1] - self.cumulative[i]
-        frac = (d - self.cumulative[i]) / segment if segment else 0.0
-        (lat1, lon1, ele1), (lat2, lon2, ele2) = self.points[i], self.points[i + 1]
-        return (
-            lat1 + (lat2 - lat1) * frac,
-            lon1 + (lon2 - lon1) * frac,
-            ele1 + (ele2 - ele1) * frac,
-        )
+        lat, lon, elevation = self._point(d)
+        offset = (_RETURN_LEG_OFFSET_M if returning else 0.0) + _LAP_OFFSET_M * (lap % 3 - 1)
+        if offset:
+            lat, lon = self._shift(lat, lon, d, offset)
+        return lat, lon, elevation
+
+    def _control_points(self, i):
+        last = len(self.points) - 1
+        if self.loop:
+            return [self.points[(i + k) % last] for k in (-1, 0, 1, 2)]
+        return [self.points[_clamp(i + k, 0, last)] for k in (-1, 0, 1, 2)]
+
+    def _point(self, d):
+        i = min(bisect_right(self._arc, d) - 1, len(self._trace) - 2)
+        segment = self._arc[i + 1] - self._arc[i]
+        frac = (d - self._arc[i]) / segment if segment else 0.0
+        start, end = self._trace[i], self._trace[i + 1]
+        return tuple(start[axis] + (end[axis] - start[axis]) * frac for axis in range(3))
+
+    def _shift(self, lat, lon, d, metres):
+        ahead_lat, ahead_lon, _ = self._point(min(d + 4.0, self.length))
+        north = ahead_lat - lat
+        east = (ahead_lon - lon) * math.cos(math.radians(lat))
+        norm = math.hypot(north, east)
+        if not norm:
+            return lat, lon
+        lat += metres * (east / norm) / _METRES_PER_DEGREE
+        lon += metres * (-north / norm) / (_METRES_PER_DEGREE * math.cos(math.radians(lat)))
+        return lat, lon
 
 
-def _jitter(rng, metres, latitude):
-    """GPS wobble, in degrees, for a given north/east offset in metres."""
-    dlat = rng.gauss(0, metres) / 111320.0
-    dlon = rng.gauss(0, metres) / (111320.0 * math.cos(math.radians(latitude)))
-    return dlat, dlon
+def _drift(previous, rng, pull=0.94, sigma=0.9):
+    """GPS error as a mean-reverting random walk: it wanders instead of buzzing."""
+    return previous * pull + rng.gauss(0.0, sigma)
 
 
 def synthesize(route, target_distance_m, profile, rng, *, interval_s, max_hr, air_temp_c):
@@ -80,6 +135,7 @@ def synthesize(route, target_distance_m, profile, rng, *, interval_s, max_hr, ai
     speed = base_speed * 0.75
     heart_rate = max_hr * hr_low * 0.8
     surge = 0.0
+    drift_north = drift_east = drift_altitude = 0.0
     dist = 0.0
     elapsed = 0
     previous_elevation = route.at(0.0)[2]
@@ -92,7 +148,6 @@ def synthesize(route, target_distance_m, profile, rng, *, interval_s, max_hr, ai
         previous_elevation = elevation
 
         fatigue = elapsed / expected_duration if expected_duration else 0.0
-        # the surges and easy stretches of a real outing
         surge = _clamp(surge + rng.gauss(0.0, 0.05) - surge * 0.08, -0.28, 0.32)
         target_speed = base_speed * (1.0 + surge) * (1.0 - 2.0 * _clamp(grade, -0.22, 0.22))
         target_speed *= 1.0 + rng.gauss(0.0, 0.03) - 0.05 * fatigue
@@ -107,14 +162,16 @@ def synthesize(route, target_distance_m, profile, rng, *, interval_s, max_hr, ai
         cadence = cadence_low + (cadence_high - cadence_low) * _clamp(
             speed / base_speed - 0.25, 0.0, 1.0
         )
-        dlat, dlon = _jitter(rng, 1.6, lat)
+        drift_north = _drift(drift_north, rng)
+        drift_east = _drift(drift_east, rng)
+        drift_altitude = _drift(drift_altitude, rng, pull=0.97, sigma=0.25)
 
         sample = {
             "elapsed": elapsed,
-            "lat": lat + dlat,
-            "lon": lon + dlon,
+            "lat": lat + drift_north / _METRES_PER_DEGREE,
+            "lon": lon + drift_east / (_METRES_PER_DEGREE * math.cos(math.radians(lat))),
             "elevation": elevation,
-            "altitude": elevation + rng.gauss(0.0, 0.6),
+            "altitude": elevation + drift_altitude,
             "distance": dist,
             "speed": speed,
             "heart_rate": int(round(heart_rate)),

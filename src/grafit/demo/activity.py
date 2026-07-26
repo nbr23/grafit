@@ -1,8 +1,5 @@
-"""Activity FIT file writer for the demo dataset.
-
-The `session` / `lap` / `time_in_zone` summaries are all derived from the generated
-`record` stream, so every aggregate the dashboards show agrees with the points below it.
-"""
+"""Activity FIT file writer: every `session` / `lap` / `time_in_zone` aggregate is
+derived from the generated `record` stream, so they agree with the points."""
 
 from bisect import bisect_right
 from datetime import timedelta

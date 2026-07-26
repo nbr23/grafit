@@ -1,6 +1,5 @@
-"""The demo dataset has to keep every bundled dashboard populated, so these tests
-generate a short span, import it, and assert each table and view the dashboards read
-comes back with plausible values."""
+"""Generates a short span, imports it, and asserts every table and view the dashboards
+read comes back populated and plausible."""
 
 from datetime import date, datetime, timezone
 
@@ -16,7 +15,7 @@ DEMO_DAYS = 30
 DEMO_END = date(2026, 7, 20)
 DEMO_SEED = 20260101
 
-# Los Angeles, generously bounded: every generated coordinate must land inside.
+# Los Angeles, generously bounded.
 LA_BOUNDS = (33.7, 34.4, -118.7, -118.0)
 SEMICIRCLES_PER_DEGREE = 2**31 / 180
 
@@ -165,7 +164,6 @@ def test_daily_wellness_is_plausible(demo_db):
     assert all(20 <= row["overall_sleep_score"] <= 99 for row in sleep)
 
     stages = demo_db.conn.execute("SELECT * FROM sleep_stage_totals_v").fetchall()
-    # deep and REM should be a minority of the night, as in real sleep staging
     assert all(20 < row["deep_minutes"] < 150 for row in stages)
     assert all(row["light_minutes"] > row["deep_minutes"] for row in stages)
     assert all(30 < row["rem_minutes"] < 180 for row in stages)
@@ -207,7 +205,6 @@ def test_plane_sightings_decode_through_the_dev_field_path(demo_db):
         assert row["squawk"].isdigit()
         if row["route"]:
             assert row["arr"] == "LAX" or row["dep"] == "LAX"
-        # the 0.0 "unknown" sentinels must never reach the map as Null Island
         assert row["aircraft_lat"] != 0.0 and row["user_lat"] != 0.0
         assert row["distance_km"] is None or row["distance_km"] > 0
 
@@ -224,7 +221,6 @@ def test_every_dataset_gets_exactly_one_concorde(demo_db):
 
 
 def test_the_concorde_shows_up_even_with_no_spotting_session(db, tmp_path):
-    """A window too short to schedule a session still gets the one-off sighting."""
     dest = tmp_path / "tiny"
     generate(dest, days=2, end_date=DEMO_END, seed=DEMO_SEED)
     import_directory(db, dest)

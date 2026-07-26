@@ -1,10 +1,6 @@
-"""Offline weather for the demo dataset.
-
-`weather_hourly` is normally filled at import time from the Open-Meteo archive, which the
-demo can't rely on: it needs network, it rate limits, and the demo's dates move with
-`--end-date`. This models Los Angeles climate normals instead, with per-day seeded noise
-so a given day always gets the same weather.
-"""
+"""Offline weather: the demo can't call the Open-Meteo archive `weather_hourly` normally
+comes from (network, rate limits, moving `--end-date`), so this models Los Angeles
+climate normals with per-day seeded noise."""
 
 import math
 import random
@@ -35,7 +31,6 @@ def _day_offsets(day):
 
 
 def temperature_c(when, tz_offset_seconds):
-    """Modelled temperature at a UTC datetime, for the given local UTC offset."""
     local = when + timedelta(seconds=tz_offset_seconds)
     temp_offset, _ = _day_offsets(local.date())
     mean = _MONTHLY_MEAN_C[local.month - 1]
@@ -44,7 +39,7 @@ def temperature_c(when, tz_offset_seconds):
 
 
 def hourly_rows(date, tz_offset_seconds):
-    """24 hourly readings for a UTC date, shaped like weather.fetch_hourly()."""
+    """24 readings for a UTC date, shaped like weather.fetch_hourly()."""
     midnight = datetime(date.year, date.month, date.day, tzinfo=timezone.utc)
     _, humidity_offset = _day_offsets(date)
     rows = []

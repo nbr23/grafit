@@ -1,5 +1,5 @@
 {
-  "_comment": "Fictional Los Angeles athlete the demo dataset is generated for. Everything here is invented: the person, the device and its serial, the aircraft registrations and every coordinate.",
+  "_comment": "Invented Los Angeles athlete: the person, the device and its serial, the aircraft registrations and every coordinate here are all made up.",
   "device": {
     "manufacturer": "garmin",
     "garmin_product": "fr945",
@@ -62,7 +62,7 @@
     "respiration_asleep": [11.5, 14.5]
   },
   "schedule": {
-    "_comment": "Weekday (0 = Monday) -> candidate activities, evaluated in order; at most one activity per day. Start times stay before ~16:00 local so an activity never crosses UTC midnight, which is where the daily wellness counters reset.",
+    "_comment": "Weekday (0 = Monday) -> candidates, in order; at most one activity a day. Start times stay before ~16:00 local so none crosses UTC midnight, where the daily counters reset.",
     "0": [
       {"route": "Echo Park Lake Loop", "start_local": "07:20", "jitter_minutes": 35, "distance_km": [3.0, 4.8], "probability": 0.7}
     ],
@@ -100,7 +100,7 @@
     {"name": "LAX Spotting Spot", "lat": 33.94820, "lon": -118.39830}
   ],
   "plane_spotting": {
-    "_comment": "Not a dedicated spotter: someone wandering Los Angeles who looks up, checks what is overhead and saves it. Vantage points are wherever they happen to be that day; corridors are where LA traffic actually flies -- arrivals lined up east of LAX, departures climbing out over the ocean, and everything else crossing the basin. Approach altitude follows the glide slope down to the threshold instead of being drawn at random, so a sighting's altitude and distance agree.",
+    "_comment": "Someone wandering Los Angeles who looks up, not a dedicated spotter. Corridors are where LA traffic flies; approach altitude follows the glide slope to the threshold so altitude and distance agree.",
     "vantage_points": [
       {"name": "Silver Lake", "lat": 34.09000, "lon": -118.27000},
       {"name": "Echo Park", "lat": 34.07820, "lon": -118.26060},
@@ -149,7 +149,7 @@
       }
     ],
     "always_sighted": {
-      "_comment": "Retired in 2003, so every dataset gets exactly one impossible sighting, on final into LAX. Kept out of the catalog below so it can never be drawn at random.",
+      "_comment": "Retired in 2003: one impossible sighting per dataset, kept out of the catalog so it can never be drawn at random.",
       "callsign": "AFR0001",
       "icao24": "39c0de",
       "registration": "F-BVFB",

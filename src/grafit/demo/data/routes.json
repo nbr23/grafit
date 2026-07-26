@@ -1,5 +1,5 @@
 {
-  "_comment": "Synthetic demo routes around Los Angeles, CA. Coarse waypoints [lat, lon, elevation_m] following well-known paths; the generator interpolates them to a 1 Hz track. 'loop' routes are repeated to reach the target distance, point-to-point routes are run out and back.",
+  "_comment": "Coarse waypoints [lat, lon, elevation_m] along Los Angeles paths; the generator splines them. 'loop' routes repeat to reach the target distance, point-to-point routes fold back.",
   "routes": [
     {
       "name": "Silver Lake Reservoir Loop",
@@ -111,15 +111,17 @@
       "sub_sport": "generic",
       "loop": true,
       "waypoints": [
-        [34.10350, -118.34960, 150],
-        [34.10600, -118.35050, 205],
-        [34.10800, -118.35200, 272],
-        [34.11050, -118.35400, 330],
-        [34.11300, -118.35300, 400],
-        [34.11150, -118.35050, 355],
-        [34.10900, -118.34800, 300],
-        [34.10600, -118.34800, 205],
-        [34.10420, -118.34900, 162]
+        [34.10330, -118.35060, 148],
+        [34.10480, -118.35130, 175],
+        [34.10650, -118.35240, 215],
+        [34.10820, -118.35380, 262],
+        [34.11020, -118.35420, 320],
+        [34.11220, -118.35300, 385],
+        [34.11300, -118.35120, 400],
+        [34.11120, -118.34960, 340],
+        [34.10880, -118.34880, 275],
+        [34.10620, -118.34920, 205],
+        [34.10420, -118.35000, 165]
       ]
     },
     {

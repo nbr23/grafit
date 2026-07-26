@@ -1,9 +1,5 @@
-"""Minimal FIT encoder driven by the fitparse profile.
-
-`FitWriter.add("record", timestamp=..., heart_rate=...)` looks each field up in
-`fitparse.profile.MESSAGE_TYPES` and inverts fitparse's own decode, so no field
-table is maintained here: whatever the profile can read, this can write.
-"""
+"""Minimal FIT encoder: def nums, scales, offsets and enums come from the fitparse
+profile, so whatever fitparse can read, this can write."""
 
 import struct
 from datetime import datetime
@@ -12,7 +8,7 @@ from fitparse.base import BASE_TYPES
 from fitparse.profile import MESSAGE_TYPES
 from fitparse.records import Crc
 
-FIT_EPOCH = 631065600  # 1989-12-31T00:00:00Z, the FIT date_time origin
+FIT_EPOCH = 631065600
 
 _PROTOCOL_VERSION = 0x20
 _PROFILE_VERSION = 2192
@@ -65,7 +61,7 @@ def _encode_string(value, size=None):
 
 
 def _encode(base_type, value, *, scale=None, offset=None, enum_values=None, size=None):
-    """Encode one field value to (bytes, byte_size). Lists become FIT arrays."""
+    """-> (bytes, byte size). Lists become FIT arrays."""
     if isinstance(value, (list, tuple)):
         parts = [
             _encode(base_type, v, scale=scale, offset=offset, enum_values=enum_values)
@@ -102,12 +98,9 @@ class FitWriter:
         self._signatures = {}
 
     def add(self, message_name, _raw=None, _dev=None, **values):
-        """Append one data message; `None` values are omitted.
-
-        `_raw`: {def_num: (base_type_name, value)} for fields the profile doesn't define.
-        `_dev`: [(def_num, base_type_name, size, value)] developer fields, in order, with
-        no field_description records — the shape a watch app produces.
-        """
+        """`None` values are omitted. `_raw`: {def_num: (base_type_name, value)} for
+        fields the profile doesn't define. `_dev`: [(def_num, base_type_name, size,
+        value)] developer fields written without field_description records."""
         fields = []
         for name, value in values.items():
             if value is None:
@@ -142,8 +135,8 @@ class FitWriter:
             self._records += payload
 
     def _definition(self, message_name, fields, dev_fields):
-        """Emit a definition when this message's field set changes — that re-emission is
-        what lets a message carry variable-length strings without declaring sizes up front."""
+        """Re-emitted whenever the field set changes, which is what allows
+        variable-length strings."""
         local = self._local_types.get(message_name)
         if local is None:
             local = len(self._local_types)
