@@ -17,6 +17,27 @@ def _mean(values):
     return sum(values) / len(values) if values else None
 
 
+def _climb(elevations, window=9, threshold=3.0):
+    """Smoothed and thresholded, the way a barometric altimeter reports it: summing every
+    rise in a sampled elevation profile turns terrain noise into hundreds of false metres."""
+    smoothed = [
+        sum(elevations[max(i - window, 0) : i + window + 1])
+        / len(elevations[max(i - window, 0) : i + window + 1])
+        for i in range(len(elevations))
+    ]
+    ascent = descent = 0.0
+    reference = smoothed[0]
+    for elevation in smoothed[1:]:
+        delta = elevation - reference
+        if delta > threshold:
+            ascent += delta
+            reference = elevation
+        elif delta < -threshold:
+            descent -= delta
+            reference = elevation
+    return ascent, descent
+
+
 def _zone_index(boundaries, heart_rate):
     return bisect_right(boundaries, heart_rate - 1)
 
@@ -27,13 +48,7 @@ def _summarize(samples, interval_s):
     cadences = [s["cadence"] for s in samples]
     powers = [s["power"] for s in samples if "power" in s]
     elevations = [s["elevation"] for s in samples]
-    ascent = descent = 0.0
-    for previous, current in zip(elevations, elevations[1:]):
-        delta = current - previous
-        if delta > 0:
-            ascent += delta
-        else:
-            descent -= delta
+    ascent, descent = _climb(elevations)
 
     return {
         "avg_heart_rate": int(round(_mean(heart_rates))),
