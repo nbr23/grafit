@@ -10,6 +10,9 @@ datasources:
     editable: false
     jsonData:
       path: /home/grafana/fit.db
-      pathOptions: mode=ro&nolock=1
+      pathPrefix: "file:"
+      # The plugin opens a fresh connection per panel query; on a WAL db concurrent opens/closes
+      # contend for locks, so without busy_timeout panels fail with SQLITE_BUSY. nolock=1 makes
+      # SQLite refuse to open a WAL db at all.
+      pathOptions: _pragma=busy_timeout(5000)
     secureJsonData: {}
-    version: 1

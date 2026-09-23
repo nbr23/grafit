@@ -27,6 +27,9 @@ dev = [
 [project.scripts]
 grafit = "grafit.cli:main"
 
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*" }]
+
 [tool.uv.build-backend]
 module-name = "grafit"
 module-root = "src"
