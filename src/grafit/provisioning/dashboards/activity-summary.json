@@ -717,9 +717,11 @@
       "id": 5,
       "options": {
         "basemap": {
-          "config": {},
+          "config": {
+            "url": "https://tiles.openfreemap.org/styles/dark"
+          },
           "name": "Layer 0",
-          "type": "default"
+          "type": "maplibre"
         },
         "controls": {
           "mouseWheelZoom": true,
