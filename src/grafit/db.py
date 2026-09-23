@@ -51,8 +51,9 @@ class Database:
         return self._conn
 
     def init_schema(self):
-        self.conn.executescript(generate_full_schema())
         added = self.reconcile_columns()
+        self.conn.executescript(generate_full_schema())
+        self._column_cache.clear()
         previous = self._get_meta("schema_fingerprint")
         current = schema_fingerprint()
         if previous is not None and previous != current:

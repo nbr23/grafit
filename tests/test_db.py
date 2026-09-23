@@ -1,5 +1,7 @@
 import logging
+import sqlite3
 
+from grafit.db import Database
 from grafit.schema import schema_fingerprint
 
 
@@ -137,6 +139,22 @@ def test_reconcile_adds_missing_column(db):
     assert ("stress_level", "body_battery") in added
     assert "body_battery" in db.table_columns("stress_level")
     db.conn.execute("SELECT level FROM body_battery_v").fetchall()
+
+
+def test_init_schema_adds_column_before_creating_index(tmp_path):
+    path = tmp_path / "fit.db"
+    with sqlite3.connect(path) as conn:
+        conn.execute(
+            "CREATE TABLE split (id INTEGER PRIMARY KEY AUTOINCREMENT, file_hash TEXT NOT NULL)"
+        )
+
+    with Database(path) as db:
+        added = db.init_schema()
+        assert ("split", "timestamp") in added
+        assert "timestamp" in db.table_columns("split")
+        assert db.conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_split_timestamp'"
+        ).fetchone()
 
 
 def test_reconcile_noop_on_current_schema(db):
