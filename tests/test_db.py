@@ -248,6 +248,36 @@ def test_reconcile_noop_on_current_schema(db):
     assert db.reconcile_columns() == []
 
 
+def test_init_schema_removes_redundant_file_hash_indexes(db):
+    tables = ("record", "monitoring", "plane_sighting", "weather_hourly")
+    preserved = ("idx_location_file_hash", "idx__field_overflow_file_hash")
+    before = {}
+    for table in tables:
+        db.conn.execute(f'CREATE INDEX "idx_{table}_file_hash" ON "{table}"(file_hash)')
+        time_column = "hour_timestamp" if table == "weather_hourly" else "timestamp"
+        db.insert_rows(table, [{"file_hash": "abc", time_column: 3600}])
+        before[table] = db.conn.execute(f'SELECT * FROM "{table}"').fetchall()
+    db.conn.commit()
+
+    for _ in range(2):
+        assert db.init_schema() == []
+        names = {
+            row["name"]
+            for row in db.conn.execute("SELECT name FROM sqlite_master WHERE type='index'")
+        }
+        assert set(preserved) <= names
+        for table in tables:
+            assert f"idx_{table}_file_hash" not in names
+            assert db.conn.execute(f'SELECT * FROM "{table}"').fetchall() == before[table]
+            indexes = db.conn.execute(f'PRAGMA index_list("{table}")').fetchall()
+            columns = [
+                [col["name"] for col in db.conn.execute(f'PRAGMA index_info("{idx["name"]}")')]
+                for idx in indexes
+            ]
+            time_column = "hour_timestamp" if table == "weather_hourly" else "timestamp"
+            assert ["file_hash", time_column] in columns
+
+
 def test_init_schema_warns_on_drift(db, caplog):
     db._set_meta("schema_fingerprint", "stale-fingerprint")
     db.conn.commit()

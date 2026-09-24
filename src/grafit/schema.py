@@ -99,13 +99,15 @@ def generate_table_ddl(message_name, message_type):
 
     stmts = ["\n".join(lines)]
 
-    stmts.append(f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_file_hash ON {table}(file_hash);")
     if has_ts:
         stmts.append(f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_timestamp ON {table}(timestamp);")
         stmts.append(
             f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_file_hash_timestamp "
             f"ON {table}(file_hash, timestamp);"
         )
+        stmts.append(f"DROP INDEX IF EXISTS idx_{raw_name}_file_hash;")
+    else:
+        stmts.append(f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_file_hash ON {table}(file_hash);")
 
     if raw_name == "session":
         stmts.append(f"CREATE INDEX IF NOT EXISTS idx_session_sport ON {table}(sport);")
@@ -229,7 +231,7 @@ def generate_extension_tables():
     fetched_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S','now')),
     UNIQUE(file_hash, hour_timestamp)
 );
-CREATE INDEX IF NOT EXISTS idx_weather_hourly_file_hash ON weather_hourly(file_hash);
+DROP INDEX IF EXISTS idx_weather_hourly_file_hash;
 CREATE INDEX IF NOT EXISTS idx_weather_hourly_hour ON weather_hourly(hour_timestamp);
 
 CREATE TABLE IF NOT EXISTS plane_sighting (
@@ -260,9 +262,9 @@ CREATE TABLE IF NOT EXISTS plane_sighting (
     vertical_rate_ms REAL,
     squawk TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_plane_sighting_file_hash ON plane_sighting(file_hash);
 CREATE INDEX IF NOT EXISTS idx_plane_sighting_timestamp ON plane_sighting(timestamp);
 CREATE INDEX IF NOT EXISTS idx_plane_sighting_file_hash_timestamp ON plane_sighting(file_hash, timestamp);
+DROP INDEX IF EXISTS idx_plane_sighting_file_hash;
 CREATE INDEX IF NOT EXISTS idx_plane_sighting_icao24 ON plane_sighting(icao24);"""
 
 

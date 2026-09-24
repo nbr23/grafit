@@ -82,6 +82,46 @@ def test_session_table_has_sport_index():
     assert "idx_session_sport" in ddl
 
 
+def test_file_hash_indexes(db):
+    names = {
+        row["name"] for row in db.conn.execute("SELECT name FROM sqlite_master WHERE type='index'")
+    }
+    for mt in MESSAGE_TYPES.values():
+        has_timestamp = any(f.name.lower() == "timestamp" for f in mt.fields.values())
+        assert (f"idx_{mt.name}_file_hash" in names) == (not has_timestamp)
+        if has_timestamp:
+            assert f"idx_{mt.name}_timestamp" in names
+            assert f"idx_{mt.name}_file_hash_timestamp" in names
+
+    assert "idx__field_overflow_file_hash" in names
+    assert "idx_plane_sighting_file_hash" not in names
+    assert "idx_plane_sighting_timestamp" in names
+    assert "idx_plane_sighting_file_hash_timestamp" in names
+    assert "idx_weather_hourly_file_hash" not in names
+    assert "idx_weather_hourly_hour" in names
+
+
+@pytest.mark.parametrize(
+    "table, index",
+    [
+        ("record", "idx_record_file_hash_timestamp"),
+        ("plane_sighting", "idx_plane_sighting_file_hash_timestamp"),
+        ("weather_hourly", "sqlite_autoindex_weather_hourly_1"),
+    ],
+)
+def test_file_hash_lookup_uses_composite_index(db, table, index):
+    plan = db.conn.execute(
+        f'EXPLAIN QUERY PLAN SELECT * FROM "{table}" WHERE file_hash = ?', ("abc",)
+    ).fetchall()
+    assert any(f"USING INDEX {index} (file_hash=?)" in row["detail"] for row in plan)
+
+
+def test_weather_hourly_unique_constraint(db):
+    db.insert_rows("weather_hourly", [{"file_hash": "abc", "hour_timestamp": 3600}])
+    with pytest.raises(sqlite3.IntegrityError):
+        db.insert_rows("weather_hourly", [{"file_hash": "abc", "hour_timestamp": 3600}])
+
+
 def test_no_duplicate_id_column():
     schema = generate_full_schema()
     for line in schema.split("\n"):
