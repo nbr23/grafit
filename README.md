@@ -50,6 +50,18 @@ The schema is generated from the FIT profile, so upgrading GraFIT (or its `pytho
 
 Monitor files imported by older versions have no timestamps on the 24/7 heart rate and intraday step samples; `import` reports how many such rows remain. Re-import them with `grafit import <GARMIN>/Monitor <db_path> --force`.
 
+### Files that change in place
+
+Garmin devices keep appending to Monitor and Device files after they're first synced, and rewrite state files such as `Location/Lctns.fit` or `Coach/schedule.fit` on almost every sync. A file is identified by its path exactly as it was imported, so when the content at that path changes, the next `import` replaces the previous import instead of adding a second copy:
+
+- Rows from the previous version dated before anything in the new version (history that rotated off the front of the file) stay in the live tables under the new import.
+- Every other row from the previous version is moved to a `_superseded_<table>` table in the same database, along with its `_import_log` entry. Nothing is deleted, and the dashboards never read these tables.
+- If the new version fails to import, the previous one stays live.
+
+Databases built by older versions can hold several imports of the same path. `import` folds them the same way before it starts and reports it (`Superseded: N older import(s) replaced; ...`).
+
+Always import a tree through the same path: `./GARMIN` and `/garmin` count as different files.
+
 ## Grafana
 
 A `docker-compose.yml` is provided to run Grafana with the SQLite datasource plugin against `./fit_data.db` and the bundled dashboards mounted from `./grafana-provisioning`.

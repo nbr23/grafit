@@ -41,9 +41,12 @@ def test_insert_rows(db):
 
 def test_monitoring_rows_missing_timestamp(db):
     rows = [
+        {"file_hash": "abc", "timestamp": None, "timestamp_16": 34240, "heart_rate": 62},
+        {"file_hash": "abc", "timestamp": 1000, "timestamp_16": None, "heart_rate": None},
         {"file_hash": "abc", "timestamp": None, "timestamp_16": 34300, "heart_rate": 61},
-        {"file_hash": "abc", "timestamp": 1000, "timestamp_16": 34360, "heart_rate": 59},
+        {"file_hash": "abc", "timestamp": 1060, "timestamp_16": 34360, "heart_rate": 59},
         {"file_hash": "abc", "timestamp": None, "timestamp_16": None, "heart_rate": None},
+        {"file_hash": "def", "timestamp": None, "timestamp_16": 34420, "heart_rate": 60},
     ]
     db.insert_rows("monitoring", rows)
     db.conn.commit()
@@ -79,6 +82,79 @@ def test_purge_file_keeps_weather(db):
     assert cursor.fetchone()["cnt"] == 1
     cursor = db.conn.execute("SELECT COUNT(*) as cnt FROM record")
     assert cursor.fetchone()["cnt"] == 0
+
+
+def _hashes(db, table):
+    rows = db.conn.execute(
+        f'SELECT file_hash, timestamp FROM "{table}" ORDER BY file_hash, timestamp'
+    )
+    return [tuple(row) for row in rows]
+
+
+def test_supersede_stale_imports_folds_uncovered_rows_and_archives_the_rest(db):
+    path = "/garmin/Monitor/M1.FIT"
+    db.insert_rows(
+        "monitoring",
+        [
+            {"file_hash": "A", "timestamp": 100, "heart_rate": 60},
+            {"file_hash": "A", "timestamp": 200, "heart_rate": 61},
+            {"file_hash": "A", "timestamp": 250, "heart_rate": 64},
+            {"file_hash": "A", "timestamp": None, "heart_rate": 62},
+            {"file_hash": "B", "timestamp": 200, "heart_rate": 61},
+            {"file_hash": "B", "timestamp": 300, "heart_rate": 63},
+        ],
+    )
+    db.insert_rows(
+        "_field_overflow",
+        [
+            {"file_hash": "A", "message_type": "monitoring", "timestamp": 100, "field_name": "x"},
+            {"file_hash": "A", "message_type": "monitoring", "timestamp": 200, "field_name": "x"},
+        ],
+    )
+    db.insert_rows("weather_hourly", [{"file_hash": "A", "hour_timestamp": 3600}])
+    db.insert_rows("location", [{"file_hash": "L", "clock_time": 540}])
+    db.log_import("A", path, "Monitor_M1", "Monitor", 100, 3)
+    db.log_import("B", path, "Monitor_M1", "Monitor", 200, 2)
+    db.log_import("C", path, "Monitor_M1", "Monitor", 300, 0, "error", "boom")
+    db.log_import("L", "/garmin/Location/Lctns.fit", "Location_Lctns", "Location", 50, 1)
+    db.conn.commit()
+
+    assert db.supersede_stale_imports() == (1, 2, 5)
+
+    logged = db.conn.execute("SELECT file_hash FROM _import_log ORDER BY id").fetchall()
+    assert [row["file_hash"] for row in logged] == ["B", "C", "L"]
+    assert _hashes(db, "monitoring") == [("B", 100), ("B", 200), ("B", 300)]
+    assert _hashes(db, "_superseded_monitoring") == [("A", None), ("A", 200), ("A", 250)]
+    assert _hashes(db, "_field_overflow") == [("B", 100)]
+    assert _hashes(db, "_superseded_field_overflow") == [("A", 200)]
+    assert (
+        db.conn.execute("SELECT file_hash FROM _superseded_weather_hourly").fetchall()[0][0] == "A"
+    )
+    assert db.conn.execute("SELECT file_hash FROM _superseded_import_log").fetchall()[0][0] == "A"
+    assert db.conn.execute("SELECT file_hash FROM location").fetchall()[0][0] == "L"
+
+    assert db.supersede_stale_imports() == (0, 0, 0)
+
+
+def test_supersede_keeps_a_success_older_than_a_failing_version(db):
+    db.insert_rows("monitoring", [{"file_hash": "A", "timestamp": 100, "heart_rate": 60}])
+    db.log_import("A", "/m.fit", "Monitor_m", "Monitor", 100, 1)
+    db.log_import("B", "/m.fit", "Monitor_m", "Monitor", 200, 0, "error", "boom")
+    db.conn.commit()
+
+    assert db.supersede_stale_imports() == (0, 0, 0)
+    assert _hashes(db, "monitoring") == [("A", 100)]
+
+
+def test_archive_gains_columns_it_lacks(db):
+    db.conn.execute('CREATE TABLE "_superseded_record" (id INTEGER, file_hash TEXT)')
+    db.insert_rows("record", [{"file_hash": "old", "heart_rate": 120}])
+    db.log_import("old", "/a.fit", "fid", "Activity", 100, 1)
+
+    assert db.supersede("old", "new") == (0, 1)
+
+    row = db.conn.execute("SELECT file_hash, heart_rate FROM _superseded_record").fetchone()
+    assert tuple(row) == ("old", 120)
 
 
 def test_get_stats(db):

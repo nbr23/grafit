@@ -1,3 +1,5 @@
+from grafit.demo.fitwrite import FitWriter, timestamp_16
+from grafit.demo.generate import FILE_TYPE_LOCATIONS
 from grafit.importer import (
     import_file,
     import_directory,
@@ -5,8 +7,53 @@ from grafit.importer import (
     _convert_value,
     _generate_file_id,
 )
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+T0 = datetime(2026, 3, 17, 4, 0, tzinfo=timezone.utc)
+
+
+def _write(path, writer):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(writer.build())
+    return path
+
+
+def _write_monitor(path, start, samples, every=timedelta(minutes=1)):
+    writer = FitWriter()
+    writer.add("file_id", type="monitoring_b", manufacturer="garmin", time_created=start)
+    writer.add("monitoring_info", timestamp=start, local_timestamp=start - timedelta(hours=4))
+    for sample in range(1, samples + 1):
+        when = start + sample * every
+        writer.add("monitoring", timestamp_16=timestamp_16(when), heart_rate=60 + sample % 5)
+    return _write(path, writer)
+
+
+def _write_locations(path, clock_times):
+    writer = FitWriter()
+    writer.add("file_id", type=FILE_TYPE_LOCATIONS, manufacturer="garmin", time_created=T0)
+    for clock_time in clock_times:
+        writer.add("location", clock_time=clock_time)
+    return _write(path, writer)
+
+
+def _count(db, table):
+    rows = db.conn.execute(f'SELECT file_hash, COUNT(*) FROM "{table}" GROUP BY file_hash')
+    return {row[0]: row[1] for row in rows}
+
+
+def _logged(db, path):
+    rows = db.conn.execute(
+        "SELECT file_hash, status FROM _import_log WHERE file_path = ? ORDER BY id", (str(path),)
+    )
+    return [tuple(row) for row in rows]
+
+
+def _archive_tables(db):
+    rows = db.conn.execute(
+        "SELECT name FROM sqlite_master WHERE name LIKE '\\_superseded\\_%' ESCAPE '\\'"
+    )
+    return {row["name"] for row in rows}
 
 
 def test_convert_value_naive_datetime_is_utc():
@@ -98,3 +145,131 @@ def test_views_after_import(db, sample_fit):
     cursor = db.conn.execute("SELECT file_id FROM record_v LIMIT 1")
     row = cursor.fetchone()
     assert row is not None
+
+
+def test_append_grown_file_replaces_its_previous_import(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    second = import_file(db, _write_monitor(path, T0, 10))
+
+    assert _logged(db, path) == [(second.file_hash, "success")]
+    assert _count(db, "monitoring") == {second.file_hash: 10}
+    assert _count(db, "_superseded_monitoring") == {first.file_hash: 5}
+
+
+def test_rows_the_new_version_no_longer_holds_stay_live(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    second = import_file(db, _write_monitor(path, T0 + timedelta(days=1), 5))
+
+    assert _logged(db, path) == [(second.file_hash, "success")]
+    assert _count(db, "monitoring") == {second.file_hash: 10}
+    assert _count(db, "monitoring_info") == {second.file_hash: 2}
+    assert _count(db, "_superseded_file_id") == {first.file_hash: 1}
+
+
+def test_rows_that_changed_within_the_new_versions_span_are_archived(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    second = import_file(db, _write_monitor(path, T0, 5, every=timedelta(minutes=2)))
+
+    assert _count(db, "monitoring") == {second.file_hash: 5}
+    assert _count(db, "_superseded_monitoring") == {first.file_hash: 5}
+
+
+def test_rewritten_state_file_archives_what_it_dropped(db, tmp_path):
+    path = tmp_path / "Location" / "Lctns.fit"
+    first = import_file(db, _write_locations(path, [540, 600]))
+    second = import_file(db, _write_locations(path, [540]))
+
+    assert _logged(db, path) == [(second.file_hash, "success")]
+    live = db.conn.execute("SELECT file_hash, clock_time FROM location")
+    assert [tuple(row) for row in live] == [(second.file_hash, 540)]
+    archived = db.conn.execute(
+        "SELECT file_hash, clock_time FROM _superseded_location ORDER BY clock_time"
+    )
+    assert [tuple(row) for row in archived] == [(first.file_hash, 540), (first.file_hash, 600)]
+    assert _count(db, "_superseded_import_log") == {first.file_hash: 1}
+
+
+def test_force_resolves_a_stale_import_at_the_same_path(db, tmp_path):
+    path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
+    current = import_file(db, path)
+    earlier = int((T0 - timedelta(hours=1)).timestamp())
+    db.insert_rows(
+        "monitoring",
+        [
+            {"file_hash": "stale", "timestamp": None, "timestamp_16": 1234, "heart_rate": 70},
+            {"file_hash": "stale", "timestamp": earlier, "timestamp_16": None, "heart_rate": 71},
+        ],
+    )
+    db.log_import("stale", str(path), "Monitor_M1", "Monitor", 10, 2)
+    db.conn.commit()
+
+    result = import_directory(db, path.parent, force=True)
+
+    assert result.files_imported == 1
+    assert _logged(db, path) == [(current.file_hash, "success")]
+    assert _count(db, "monitoring") == {current.file_hash: 6}
+    assert _count(db, "_superseded_monitoring") == {"stale": 1}
+    assert db.monitoring_rows_missing_timestamp() == 0
+
+
+def test_force_keeps_rows_folded_from_an_earlier_version(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    second = import_file(db, _write_monitor(path, T0 + timedelta(days=1), 5))
+
+    assert import_file(db, path, force=True).status == "success"
+
+    assert _count(db, "monitoring") == {second.file_hash: 10}
+    assert _count(db, "monitoring_info") == {second.file_hash: 2}
+    assert _archive_tables(db) == {"_superseded_file_id", "_superseded_import_log"}
+    assert _count(db, "_superseded_file_id") == {first.file_hash: 1}
+
+
+def test_force_replaces_rows_and_keeps_weather(db, sample_fit):
+    first = import_file(db, sample_fit)
+    records = _count(db, "record")
+    db.insert_rows("weather_hourly", [{"file_hash": first.file_hash, "hour_timestamp": 3600}])
+    db.conn.commit()
+
+    assert import_file(db, sample_fit, force=True).status == "success"
+
+    assert _count(db, "record") == records
+    assert _count(db, "weather_hourly") == {first.file_hash: 1}
+    assert _archive_tables(db) == set()
+
+
+def test_failed_reimport_keeps_the_previous_version(db, tmp_path, monkeypatch):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    _write_monitor(path, T0, 10)
+
+    def fail():
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(db, "refresh_tz_offsets", fail)
+    second = import_file(db, path)
+    monkeypatch.undo()
+
+    assert second.status == "error"
+    assert _logged(db, path) == [(first.file_hash, "success"), (second.file_hash, "error")]
+    assert _count(db, "monitoring") == {first.file_hash: 5}
+    assert _archive_tables(db) == set()
+
+    assert import_file(db, path).status == "success"
+    assert _logged(db, path) == [(second.file_hash, "success")]
+    assert _count(db, "monitoring") == {second.file_hash: 10}
+
+
+def test_unparseable_new_version_keeps_the_previous_one(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    path.write_bytes(b"not a FIT file")
+
+    second = import_file(db, path)
+
+    assert second.status == "error"
+    assert _logged(db, path) == [(first.file_hash, "success"), (second.file_hash, "error")]
+    assert _count(db, "monitoring") == {first.file_hash: 5}

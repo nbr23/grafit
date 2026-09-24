@@ -19,6 +19,9 @@ PRAGMAS = [
     "PRAGMA temp_store = MEMORY",
 ]
 
+ARCHIVE_PREFIX = "_superseded_"
+SET_ASIDE_SUFFIX = ":previous"
+
 
 class Database:
     def __init__(self, path):
@@ -139,6 +142,150 @@ class Database:
         )
         return cursor.fetchone() is not None
 
+    def is_logged(self, file_hash):
+        cursor = self.conn.execute("SELECT 1 FROM _import_log WHERE file_hash = ?", (file_hash,))
+        return cursor.fetchone() is not None
+
+    def previous_imports(self, file_path, file_hash):
+        cursor = self.conn.execute(
+            "SELECT file_hash FROM _import_log WHERE file_path = ? AND file_hash != ?"
+            " ORDER BY id DESC",
+            (file_path, file_hash),
+        )
+        return [row["file_hash"] for row in cursor.fetchall()]
+
+    def set_aside(self, file_hash):
+        staged = file_hash + SET_ASIDE_SUFFIX
+        for table in [*self._tables_holding(file_hash), "_field_overflow"]:
+            if table != "weather_hourly":
+                self.conn.execute(
+                    f'UPDATE "{table}" SET file_hash = ? WHERE file_hash = ?', (staged, file_hash)
+                )
+        return staged
+
+    def supersede(self, old_hash, new_hash, archive=True):
+        # Only rows older than everything in the new version stay live: history rotated
+        # off the front of the file. A row that merely changed inside the new version's
+        # span (a session whose end time moved) would otherwise live on as a duplicate.
+        start = self._earliest_timestamp(new_hash)
+        # Must precede the message-table fold: once those rows move to new_hash, their
+        # overflow rows would look covered and be archived instead of kept.
+        folded = self._fold_overflow(old_hash, new_hash, start)
+        retired = 0
+        for table in self._tables_holding(old_hash):
+            if "timestamp" in self.table_columns(table):
+                folded += self._fold(table, old_hash, new_hash, start)
+            retired += self._retire(table, old_hash, archive)
+        retired += self._retire("_field_overflow", old_hash, archive)
+        self._retire("_import_log", old_hash, archive)
+        return folded, retired
+
+    def supersede_stale_imports(self):
+        stale = self.conn.execute(
+            "SELECT old.file_hash AS old_hash, latest.file_hash AS new_hash"
+            " FROM _import_log old JOIN _import_log latest"
+            " ON latest.file_path = old.file_path AND latest.id > old.id"
+            " WHERE latest.id = (SELECT MAX(id) FROM _import_log"
+            " WHERE file_path = old.file_path AND status = 'success')"
+            " ORDER BY old.file_path, old.id DESC"
+        ).fetchall()
+        folded = retired = 0
+        with self.transaction():
+            for row in stale:
+                row_folded, row_retired = self.supersede(row["old_hash"], row["new_hash"])
+                folded += row_folded
+                retired += row_retired
+            if stale:
+                self.refresh_tz_offsets()
+        return len(stale), folded, retired
+
+    def _holds(self, table, file_hash):
+        cursor = self.conn.execute(
+            f'SELECT 1 FROM "{table}" WHERE file_hash = ? LIMIT 1', (file_hash,)
+        )
+        return cursor.fetchone() is not None
+
+    def _tables_holding(self, file_hash):
+        return [
+            table
+            for table in self._get_all_data_tables()
+            if "file_hash" in self.table_columns(table) and self._holds(table, file_hash)
+        ]
+
+    def _earliest_timestamp(self, file_hash):
+        starts = [
+            self.conn.execute(
+                f'SELECT MIN(timestamp) FROM "{table}" WHERE file_hash = ?', (file_hash,)
+            ).fetchone()[0]
+            for table in self._tables_holding(file_hash)
+            if "timestamp" in self.table_columns(table)
+        ]
+        return min((ts for ts in starts if ts is not None), default=None)
+
+    # `id IN (...)` evaluates the whole set before any row is re-keyed, so a folded row
+    # can't hide another old row that shares its timestamp.
+    def _fold(self, table, old_hash, new_hash, start):
+        cursor = self.conn.execute(
+            f'UPDATE "{table}" SET file_hash = :new WHERE id IN ('
+            f'SELECT o.id FROM "{table}" o'
+            " WHERE o.file_hash = :old AND o.timestamp IS NOT NULL"
+            " AND (:start IS NULL OR o.timestamp < :start)"
+            f' AND NOT EXISTS (SELECT 1 FROM "{table}" n'
+            " WHERE n.file_hash = :new AND n.timestamp = o.timestamp))",
+            {"old": old_hash, "new": new_hash, "start": start},
+        )
+        return cursor.rowcount
+
+    def _fold_overflow(self, old_hash, new_hash, start):
+        message_types = self.conn.execute(
+            "SELECT DISTINCT message_type FROM _field_overflow"
+            " WHERE file_hash = ? AND timestamp IS NOT NULL",
+            (old_hash,),
+        ).fetchall()
+        folded = 0
+        for (message_type,) in message_types:
+            if "timestamp" not in self.table_columns(message_type):
+                continue
+            cursor = self.conn.execute(
+                "UPDATE _field_overflow SET file_hash = :new WHERE id IN ("
+                "SELECT o.id FROM _field_overflow o"
+                " WHERE o.file_hash = :old AND o.message_type = :type"
+                " AND o.timestamp IS NOT NULL"
+                " AND (:start IS NULL OR o.timestamp < :start)"
+                f' AND NOT EXISTS (SELECT 1 FROM "{message_type}" n'
+                " WHERE n.file_hash = :new AND n.timestamp = o.timestamp))",
+                {"old": old_hash, "new": new_hash, "type": message_type, "start": start},
+            )
+            folded += cursor.rowcount
+        return folded
+
+    def _retire(self, table, file_hash, archive):
+        if archive and self._holds(table, file_hash):
+            self._archive(table, file_hash)
+        cursor = self.conn.execute(f'DELETE FROM "{table}" WHERE file_hash = ?', (file_hash,))
+        return cursor.rowcount
+
+    def _archive(self, table, file_hash):
+        archive = ARCHIVE_PREFIX + table.lstrip("_")
+        columns = {
+            row["name"]: row["type"]
+            for row in self.conn.execute(f'PRAGMA table_info("{table}")').fetchall()
+        }
+        self.conn.execute(
+            f'CREATE TABLE IF NOT EXISTS "{archive}" AS SELECT * FROM "{table}" WHERE 0'
+        )
+        self._column_cache.pop(archive, None)
+        archived = self.table_columns(archive)
+        for name, sqltype in columns.items():
+            if name not in archived:
+                self.conn.execute(f'ALTER TABLE "{archive}" ADD COLUMN "{name}" {sqltype}')
+        self._column_cache.pop(archive, None)
+        names = ", ".join(f'"{name}"' for name in columns)
+        self.conn.execute(
+            f'INSERT INTO "{archive}" ({names}) SELECT {names} FROM "{table}" WHERE file_hash = ?',
+            (file_hash,),
+        )
+
     def log_import(
         self,
         file_hash,
@@ -184,9 +331,14 @@ class Database:
             self.refresh_tz_offsets()
         return count
 
+    # A sample before its file's first full timestamp has no anchor, so no grafit can
+    # resolve it; only samples after one are left over from an older decode.
     def monitoring_rows_missing_timestamp(self):
         cursor = self.conn.execute(
-            "SELECT COUNT(*) FROM monitoring WHERE timestamp IS NULL AND timestamp_16 IS NOT NULL"
+            "SELECT COUNT(*) FROM monitoring m"
+            " WHERE m.timestamp IS NULL AND m.timestamp_16 IS NOT NULL"
+            " AND EXISTS (SELECT 1 FROM monitoring a WHERE a.file_hash = m.file_hash"
+            " AND a.timestamp IS NOT NULL AND a.id < m.id)"
         )
         return cursor.fetchone()[0]
 

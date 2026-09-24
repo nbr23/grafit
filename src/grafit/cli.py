@@ -45,6 +45,12 @@ def cmd_import(args):
                 f"Schema:    added {len(added)} new column(s) "
                 "(re-import with --force or rebuild to backfill history)"
             )
+        versions, kept, archived = db.supersede_stale_imports()
+        if versions:
+            print(
+                f"Superseded: {versions} older import(s) replaced; {kept} row(s) kept, "
+                f"{archived} row(s) archived to _superseded_* tables"
+            )
         result = import_directory(
             db,
             source,

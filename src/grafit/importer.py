@@ -76,9 +76,6 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
             status="skipped",
         )
 
-    if force:
-        db.purge_file(fhash)
-
     is_plane_spotting = plane_spotting.is_plane_spotting_file(fit_path)
 
     try:
@@ -191,8 +188,13 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
         batches[msg_name].append(row)
         tables_affected.add(msg_name)
 
+    previous = db.previous_imports(str(fit_path), fhash)
+    reimport = db.is_logged(fhash)
+
     try:
         with db.transaction():
+            staged = db.set_aside(fhash) if reimport else None
+
             for table_name, rows in batches.items():
                 _normalize_batch(rows)
                 db.insert_rows(table_name, rows)
@@ -200,7 +202,15 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
             if overflow_rows:
                 db.insert_rows("_field_overflow", overflow_rows)
 
-            if batches.keys() & TZ_OFFSET_SOURCES:
+            kept = _supersede_previous(db, fhash, staged, previous)
+            if kept:
+                logger.info(
+                    "Kept %d row(s) from earlier versions of %s that it no longer contains",
+                    kept,
+                    fit_path.name,
+                )
+
+            if staged or previous or batches.keys() & TZ_OFFSET_SOURCES:
                 db.refresh_tz_offsets()
 
             db.log_import(
@@ -255,6 +265,17 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
         tables_affected=sorted(tables_affected),
         weather_rows=weather_rows,
     )
+
+
+# The staged rows came from this same file, which is still on disk, so what the new rows
+# cover can be dropped rather than archived.
+def _supersede_previous(db, fhash, staged, previous):
+    kept = 0
+    if staged:
+        kept += db.supersede(staged, fhash, archive=False)[0]
+    for old_hash in previous:
+        kept += db.supersede(old_hash, fhash)[0]
+    return kept
 
 
 def _normalize_batch(rows):

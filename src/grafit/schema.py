@@ -131,6 +131,7 @@ def generate_tracking_tables():
     status TEXT NOT NULL DEFAULT 'success',
     error_message TEXT
 );
+CREATE INDEX IF NOT EXISTS idx__import_log_file_path ON _import_log(file_path);
 
 CREATE TABLE IF NOT EXISTS _schema_meta (
     key TEXT PRIMARY KEY,
