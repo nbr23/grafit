@@ -2,20 +2,17 @@
 read comes back populated and plausible."""
 
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from fitparse import FitFile
 
 from grafit import plane_spotting
-from grafit.db import Database
 from grafit.demo import weather as demo_weather
 from grafit.demo.generate import generate
 from grafit.demo.localtime import utc_offset
 from grafit.importer import import_directory
-
-DEMO_DAYS = 30
-DEMO_END = date(2026, 7, 20)
-DEMO_SEED = 20260101
+from tests.conftest import DEMO_DAYS, DEMO_END, DEMO_SEED
 
 # Los Angeles, generously bounded.
 LA_BOUNDS = (33.7, 34.4, -118.7, -118.0)
@@ -54,26 +51,10 @@ VIEWS = [
     "body_battery_v",
     "sleep_assessment_v",
     "sleep_stage_totals_v",
+    "nap_event_v",
+    "local_day_v",
     "plane_sighting_v",
 ]
-
-
-@pytest.fixture(scope="module")
-def demo_tree(tmp_path_factory):
-    dest = tmp_path_factory.mktemp("demo-garmin")
-    generate(dest, days=DEMO_DAYS, end_date=DEMO_END, seed=DEMO_SEED)
-    return dest
-
-
-@pytest.fixture(scope="module")
-def demo_db(tmp_path_factory, demo_tree):
-    db_path = tmp_path_factory.mktemp("demo-db") / "demo.db"
-    with Database(db_path) as database:
-        database.init_schema()
-        result = import_directory(database, demo_tree)
-        assert result.files_failed == 0, [r.error_message for r in result.results if r.failed]
-        assert result.files_imported == result.files_processed
-        yield database
 
 
 def count(db, table):
@@ -235,6 +216,43 @@ def test_step_counters_reset_at_local_midnight(demo_db):
         before, total, after = rows[index - 1], rows[index], rows[index + 1]
         assert _local_time(total["timestamp"]) == time(0)
         assert before["steps"] == total["steps"] > after["steps"]
+
+
+def _local_date(timestamp):
+    when = datetime.fromtimestamp(timestamp, timezone.utc)
+    return (when + timedelta(seconds=utc_offset(when))).date().isoformat()
+
+
+def test_daily_steps_follow_the_local_day(demo_db):
+    totals = demo_db.conn.execute("""
+        SELECT timestamp, SUM(steps) AS steps FROM monitoring
+        WHERE current_activity_type_intensity IS NULL AND steps IS NOT NULL
+        GROUP BY timestamp
+        """).fetchall()
+    daily = {
+        row["day"]: row["total_steps"]
+        for row in demo_db.conn.execute("SELECT day, total_steps FROM daily_steps_v")
+    }
+    assert len(totals) == DEMO_DAYS
+    for total in totals:
+        assert daily[_local_date(total["timestamp"] - 1)] == total["steps"]
+
+
+def test_sleep_and_sessions_fall_on_the_local_day(demo_db):
+    nights = [
+        row["local_day"]
+        for row in demo_db.conn.execute("SELECT local_day FROM sleep_assessment_v ORDER BY 1")
+    ]
+    first = DEMO_END - timedelta(days=DEMO_DAYS - 1)
+    assert nights == [(first + timedelta(days=n)).isoformat() for n in range(DEMO_DAYS)]
+
+    sessions = demo_db.conn.execute("""
+        SELECT s.local_day, il.file_path FROM session_v s
+        JOIN _import_log il ON il.file_hash = s.file_hash
+        """).fetchall()
+    assert sessions
+    for session in sessions:
+        assert Path(session["file_path"]).stem[:10] == session["local_day"]
 
 
 def test_time_in_zone_matches_the_dashboard_shape(demo_db):

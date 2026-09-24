@@ -149,7 +149,59 @@ CREATE TABLE IF NOT EXISTS _field_overflow (
     field_type TEXT
 );
 CREATE INDEX IF NOT EXISTS idx__field_overflow_file_hash ON _field_overflow(file_hash);
-CREATE INDEX IF NOT EXISTS idx__field_overflow_message_type ON _field_overflow(message_type);"""
+CREATE INDEX IF NOT EXISTS idx__field_overflow_message_type ON _field_overflow(message_type);
+
+CREATE TABLE IF NOT EXISTS _tz_offset (
+    start_ts INTEGER PRIMARY KEY,
+    offset_seconds INTEGER NOT NULL
+);"""
+
+
+# timestamp_correlation also pairs timestamp/local_timestamp, but Garmin's daily Device/
+# files keep the pre-DST offset for days after each change.
+TZ_OFFSET_SOURCES = ("monitoring_info", "activity", "skin_temp_overnight")
+_BEFORE_ALL_TIME = -9223372036854775808
+_MAX_UTC_OFFSET_S = 14 * 3600
+
+
+def _observed_offsets():
+    return "\n  UNION ALL\n  ".join(
+        f"SELECT timestamp AS ts, "
+        f"CAST(ROUND((local_timestamp - timestamp) / 900.0) * 900 AS INTEGER) AS offset_seconds "
+        f"FROM {table} WHERE timestamp IS NOT NULL AND local_timestamp IS NOT NULL"
+        for table in TZ_OFFSET_SOURCES
+    )
+
+
+TZ_OFFSET_REFRESH_SQL = f"""INSERT OR REPLACE INTO _tz_offset (start_ts, offset_seconds)
+WITH observed AS (
+  {_observed_offsets()}
+),
+changes AS (
+  SELECT ts, offset_seconds,
+    LAG(offset_seconds) OVER (ORDER BY ts, offset_seconds) AS previous
+  FROM observed
+  WHERE ABS(offset_seconds) <= {_MAX_UTC_OFFSET_S}
+)
+SELECT CASE WHEN previous IS NULL THEN {_BEFORE_ALL_TIME} ELSE ts END, offset_seconds
+FROM changes
+WHERE previous IS NULL OR previous != offset_seconds"""
+
+
+def _utc_offset(ts):
+    return (
+        "COALESCE((SELECT o.offset_seconds FROM _tz_offset o "
+        f"WHERE o.start_ts <= {ts} ORDER BY o.start_ts DESC LIMIT 1), 0)"
+    )
+
+
+def _local_date(ts, shift=""):
+    return f"date({ts} + {_utc_offset(ts)}{shift}, 'unixepoch')"
+
+
+def _local_noon(day):
+    noon = f"CAST(strftime('%s', {day}) AS INTEGER) + 43200"
+    return f"{noon} - {_utc_offset(noon)}"
 
 
 def generate_extension_tables():
@@ -201,7 +253,24 @@ CREATE INDEX IF NOT EXISTS idx_plane_sighting_icao24 ON plane_sighting(icao24);"
 
 
 def generate_views():
-    return """DROP VIEW IF EXISTS record_v;
+    session_start = "COALESCE(s.start_time, s.timestamp)"
+    session_offset = f"""COALESCE(
+    (SELECT a.local_timestamp - a.timestamp FROM activity a
+     WHERE a.file_hash = s.file_hash
+       AND a.local_timestamp IS NOT NULL
+       AND a.timestamp IS NOT NULL
+     LIMIT 1),
+    {_utc_offset(session_start)})"""
+    sighting_offset = f"""COALESCE(
+    (SELECT a.local_timestamp - a.timestamp FROM activity a
+     WHERE a.file_hash = ps.file_hash
+       AND a.local_timestamp IS NOT NULL
+       AND a.timestamp IS NOT NULL
+     LIMIT 1),
+    {_utc_offset("ps.timestamp")})"""
+    nap_start_offset = f"COALESCE(ne.start_timezone_offset * 60, {_utc_offset('ne.start_time')})"
+    nap_end_offset = f"COALESCE(ne.end_timezone_offset * 60, {_utc_offset('ne.end_time')})"
+    return f"""DROP VIEW IF EXISTS record_v;
 CREATE VIEW record_v AS
 SELECT r.*, il.file_id FROM record r
 JOIN _import_log il ON r.file_hash = il.file_hash;
@@ -209,17 +278,9 @@ JOIN _import_log il ON r.file_hash = il.file_hash;
 DROP VIEW IF EXISTS session_v;
 CREATE VIEW session_v AS
 SELECT s.*, il.file_id,
-  (SELECT a.local_timestamp - a.timestamp FROM activity a
-   WHERE a.file_hash = s.file_hash
-     AND a.local_timestamp IS NOT NULL
-     AND a.timestamp IS NOT NULL
-   LIMIT 1) AS tz_offset_seconds,
-  COALESCE(s.start_time, s.timestamp) + COALESCE(
-    (SELECT a.local_timestamp - a.timestamp FROM activity a
-     WHERE a.file_hash = s.file_hash
-       AND a.local_timestamp IS NOT NULL
-       AND a.timestamp IS NOT NULL
-     LIMIT 1), 0) AS local_start_time,
+  {session_offset} AS tz_offset_seconds,
+  {session_start} + {session_offset} AS local_start_time,
+  date({session_start} + {session_offset}, 'unixepoch') AS local_day,
   (SELECT SUM(wh.temperature_c * (
        MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
        - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
@@ -277,28 +338,56 @@ WITH base AS (
   GROUP BY sa.id
 )
 SELECT b.*,
-  (SELECT mi.local_timestamp - mi.timestamp FROM monitoring_info mi
-   WHERE mi.local_timestamp IS NOT NULL AND mi.timestamp IS NOT NULL
-     AND ABS(mi.timestamp - b.sleep_end) = (
-       SELECT MIN(ABS(mi2.timestamp - b.sleep_end)) FROM monitoring_info mi2
-       WHERE mi2.local_timestamp IS NOT NULL AND mi2.timestamp IS NOT NULL)
-   LIMIT 1) AS tz_offset_seconds
+  {_utc_offset("b.sleep_end")} AS tz_offset_seconds,
+  {_local_date("b.sleep_end")} AS local_day
 FROM base b;
+
+DROP VIEW IF EXISTS local_day_v;
+CREATE VIEW local_day_v AS
+WITH RECURSIVE span AS (
+  SELECT MIN(lo) AS lo, MAX(hi) AS hi FROM (
+    SELECT (SELECT MIN(stress_level_time) FROM stress_level) AS lo,
+           (SELECT MAX(stress_level_time) FROM stress_level) AS hi
+    UNION ALL
+    SELECT (SELECT MIN(timestamp) FROM monitoring), (SELECT MAX(timestamp) FROM monitoring)
+    UNION ALL
+    SELECT (SELECT MIN(timestamp) FROM session), (SELECT MAX(timestamp) FROM session)
+    UNION ALL
+    SELECT (SELECT MIN(timestamp) FROM sleep_level), (SELECT MAX(timestamp) FROM sleep_level)
+  )
+),
+days(day) AS (
+  SELECT {_local_date("lo")} FROM span WHERE lo IS NOT NULL
+  UNION ALL
+  SELECT date(day, '+1 day') FROM days, span WHERE day < {_local_date("hi")}
+),
+bounds AS (
+  SELECT day,
+    CAST(strftime('%s', day) AS INTEGER) AS midnight,
+    CAST(strftime('%s', day, '+1 day') AS INTEGER) AS next_midnight
+  FROM days
+)
+SELECT day,
+  midnight - {_utc_offset("midnight")} AS start_ts,
+  next_midnight - {_utc_offset("next_midnight")} AS end_ts
+FROM bounds;
 
 DROP VIEW IF EXISTS daily_steps_v;
 CREATE VIEW daily_steps_v AS
-WITH per_type AS (
-  SELECT date(timestamp, 'unixepoch') AS day,
-    activity_type,
-    MAX(timestamp) AS ts,
-    MAX(distance) AS dist,
-    MAX(steps) AS steps
+WITH samples AS (
+  -- the watch writes each day's final counters at the next local midnight
+  SELECT {_local_date("timestamp", " - 1")} AS day,
+    activity_type, distance, steps
   FROM monitoring
   WHERE timestamp IS NOT NULL AND (distance IS NOT NULL OR steps IS NOT NULL)
-  GROUP BY date(timestamp, 'unixepoch'), activity_type
+),
+per_type AS (
+  SELECT day, activity_type, MAX(distance) AS dist, MAX(steps) AS steps
+  FROM samples
+  GROUP BY day, activity_type
 )
 SELECT day,
-  MAX(ts) AS day_timestamp,
+  {_local_noon("day")} AS day_timestamp,
   SUM(dist) / 1000.0 AS total_distance_km,
   SUM(dist) AS total_distance_m,
   SUM(steps) AS total_steps
@@ -307,29 +396,41 @@ GROUP BY day;
 
 DROP VIEW IF EXISTS daily_stress_v;
 CREATE VIEW daily_stress_v AS
-SELECT date(stress_level_time, 'unixepoch') AS day,
-  MAX(stress_level_time) AS day_timestamp,
-  AVG(CASE WHEN stress_level_value > 0 THEN stress_level_value END) AS avg_stress,
-  MAX(CASE WHEN stress_level_value > 0 THEN stress_level_value END) AS max_stress,
-  COUNT(CASE WHEN stress_level_value > 0 THEN 1 END) AS readings
-FROM stress_level
-WHERE stress_level_time IS NOT NULL
-GROUP BY date(stress_level_time, 'unixepoch');
+WITH samples AS (
+  SELECT {_local_date("stress_level_time")} AS day, stress_level_value AS value
+  FROM stress_level
+  WHERE stress_level_time IS NOT NULL
+)
+SELECT day,
+  {_local_noon("day")} AS day_timestamp,
+  AVG(CASE WHEN value > 0 THEN value END) AS avg_stress,
+  MAX(CASE WHEN value > 0 THEN value END) AS max_stress,
+  COUNT(CASE WHEN value > 0 THEN 1 END) AS readings
+FROM samples
+GROUP BY day;
 
 DROP VIEW IF EXISTS daily_resting_hr_v;
 CREATE VIEW daily_resting_hr_v AS
-SELECT date(timestamp, 'unixepoch') AS day,
-  MAX(timestamp) AS day_timestamp,
+WITH samples AS (
+  SELECT {_local_date("timestamp")} AS day,
+    resting_heart_rate, current_day_resting_heart_rate
+  FROM monitoring_hr_data
+  WHERE timestamp IS NOT NULL AND resting_heart_rate IS NOT NULL
+)
+SELECT day,
+  {_local_noon("day")} AS day_timestamp,
   MIN(resting_heart_rate) AS resting_hr,
   MIN(current_day_resting_heart_rate) AS current_day_resting_hr
-FROM monitoring_hr_data
-WHERE timestamp IS NOT NULL AND resting_heart_rate IS NOT NULL
-GROUP BY date(timestamp, 'unixepoch');
+FROM samples
+GROUP BY day;
 
 DROP VIEW IF EXISTS nap_event_v;
 CREATE VIEW nap_event_v AS
 SELECT ne.*, il.file_id,
-  (ne.end_time - ne.start_time) / 60.0 AS nap_duration_minutes
+  (ne.end_time - ne.start_time) / 60.0 AS nap_duration_minutes,
+  ne.start_time + {nap_start_offset} AS local_start_time,
+  ne.end_time + {nap_end_offset} AS local_end_time,
+  date(ne.start_time + {nap_start_offset}, 'unixepoch') AS local_day
 FROM nap_event ne
 JOIN _import_log il ON ne.file_hash = il.file_hash
 WHERE ne.start_time IS NOT NULL AND ne.end_time IS NOT NULL;
@@ -340,18 +441,25 @@ WITH transitions AS (
   SELECT sl.file_hash, sl.timestamp, sl.sleep_level,
     LEAD(sl.timestamp) OVER (PARTITION BY sl.file_hash ORDER BY sl.timestamp) AS next_ts
   FROM sleep_level sl
+),
+totals AS (
+  SELECT t.file_hash, il.file_id,
+    MIN(t.timestamp) AS sleep_start,
+    MAX(t.timestamp) AS sleep_end,
+    SUM(CASE WHEN t.sleep_level='deep'  THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS deep_minutes,
+    SUM(CASE WHEN t.sleep_level='light' THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS light_minutes,
+    SUM(CASE WHEN t.sleep_level='rem'   THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS rem_minutes,
+    SUM(CASE WHEN t.sleep_level='awake' THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS awake_minutes
+  FROM transitions t
+  JOIN _import_log il ON t.file_hash = il.file_hash
+  WHERE t.next_ts IS NOT NULL
+  GROUP BY t.file_hash, il.file_id
 )
-SELECT t.file_hash, il.file_id,
-  MIN(t.timestamp) AS sleep_start,
-  MAX(t.timestamp) AS sleep_end,
-  SUM(CASE WHEN t.sleep_level='deep'  THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS deep_minutes,
-  SUM(CASE WHEN t.sleep_level='light' THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS light_minutes,
-  SUM(CASE WHEN t.sleep_level='rem'   THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS rem_minutes,
-  SUM(CASE WHEN t.sleep_level='awake' THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS awake_minutes
-FROM transitions t
-JOIN _import_log il ON t.file_hash = il.file_hash
-WHERE t.next_ts IS NOT NULL
-GROUP BY t.file_hash, il.file_id;
+SELECT totals.*, {_local_date("woke.at")} AS local_day
+FROM totals
+JOIN (
+  SELECT file_hash, MAX(timestamp) AS at FROM sleep_level GROUP BY file_hash
+) woke ON woke.file_hash = totals.file_hash;
 
 DROP VIEW IF EXISTS body_battery_v;
 CREATE VIEW body_battery_v AS
@@ -364,15 +472,19 @@ WHERE sl.stress_level_time IS NOT NULL AND sl.body_battery IS NOT NULL;
 
 DROP VIEW IF EXISTS daily_body_battery_v;
 CREATE VIEW daily_body_battery_v AS
-SELECT date(stress_level_time, 'unixepoch') AS day,
-  MAX(stress_level_time) AS day_timestamp,
+WITH samples AS (
+  SELECT {_local_date("stress_level_time")} AS day, body_battery
+  FROM stress_level
+  WHERE stress_level_time IS NOT NULL AND body_battery IS NOT NULL
+)
+SELECT day,
+  {_local_noon("day")} AS day_timestamp,
   MIN(body_battery) AS min_body_battery,
   MAX(body_battery) AS max_body_battery,
   AVG(body_battery) AS avg_body_battery,
   COUNT(body_battery) AS readings
-FROM stress_level
-WHERE stress_level_time IS NOT NULL AND body_battery IS NOT NULL
-GROUP BY date(stress_level_time, 'unixepoch');
+FROM samples
+GROUP BY day;
 
 DROP VIEW IF EXISTS plane_sighting_v;
 CREATE VIEW plane_sighting_v AS
@@ -397,17 +509,8 @@ SELECT ps.*, il.file_id,
     WHEN 'C4' THEN 'Cluster Obstacle'
     WHEN 'C5' THEN 'Line Obstacle'
   END AS emitter_category,
-  (SELECT a.local_timestamp - a.timestamp FROM activity a
-   WHERE a.file_hash = ps.file_hash
-     AND a.local_timestamp IS NOT NULL
-     AND a.timestamp IS NOT NULL
-   LIMIT 1) AS tz_offset_seconds,
-  ps.timestamp + COALESCE(
-    (SELECT a.local_timestamp - a.timestamp FROM activity a
-     WHERE a.file_hash = ps.file_hash
-       AND a.local_timestamp IS NOT NULL
-       AND a.timestamp IS NOT NULL
-     LIMIT 1), 0) AS local_timestamp
+  {sighting_offset} AS tz_offset_seconds,
+  ps.timestamp + {sighting_offset} AS local_timestamp
 FROM plane_sighting ps
 JOIN _import_log il ON ps.file_hash = il.file_hash;"""
 

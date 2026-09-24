@@ -9,6 +9,7 @@ import fitparse
 
 from grafit import monitoring, plane_spotting, weather
 from grafit.models import ImportResult, BatchImportResult
+from grafit.schema import TZ_OFFSET_SOURCES
 
 logger = logging.getLogger(__name__)
 
@@ -198,6 +199,9 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
 
             if overflow_rows:
                 db.insert_rows("_field_overflow", overflow_rows)
+
+            if batches.keys() & TZ_OFFSET_SOURCES:
+                db.refresh_tz_offsets()
 
             db.log_import(
                 fhash,

@@ -189,6 +189,7 @@ def test_sleep_assessment_v_tz_offset(db):
         [{"file_hash": "s1", "timestamp": 120000, "local_timestamp": 120000 - 14400}],
     )
     db.log_import("s1", "/Sleep/x.fit", "Sleep_x", "Sleep", 10, 1)
+    db.refresh_tz_offsets()
     db.conn.commit()
     row = db.conn.execute(
         "SELECT tz_offset_seconds, sleep_start, sleep_end FROM sleep_assessment_v"

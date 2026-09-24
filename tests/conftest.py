@@ -1,12 +1,19 @@
 import importlib.util
+from datetime import date
 
 import pytest
 from pathlib import Path
 
 from grafit.db import Database
+from grafit.demo.generate import generate
+from grafit.importer import import_directory
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 SAMPLE_FIT = FIXTURES_DIR / "sample.fit"
+
+DEMO_DAYS = 30
+DEMO_END = date(2026, 7, 20)
+DEMO_SEED = 20260101
 
 
 def _load_fixture_generator():
@@ -32,6 +39,24 @@ def plane_spotting_bytes(_plane_spotting_generator):
 @pytest.fixture(scope="session")
 def plane_spotting_raw_bytes(_plane_spotting_generator):
     return _plane_spotting_generator.build(self_describing=False)
+
+
+@pytest.fixture(scope="session")
+def demo_tree(tmp_path_factory):
+    dest = tmp_path_factory.mktemp("demo-garmin")
+    generate(dest, days=DEMO_DAYS, end_date=DEMO_END, seed=DEMO_SEED)
+    return dest
+
+
+@pytest.fixture(scope="session")
+def demo_db(tmp_path_factory, demo_tree):
+    db_path = tmp_path_factory.mktemp("demo-db") / "demo.db"
+    with Database(db_path) as database:
+        database.init_schema()
+        result = import_directory(database, demo_tree)
+        assert result.files_failed == 0, [r.error_message for r in result.results if r.failed]
+        assert result.files_imported == result.files_processed
+        yield database
 
 
 @pytest.fixture

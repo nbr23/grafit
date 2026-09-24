@@ -3,6 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 
 from grafit.schema import (
+    TZ_OFFSET_REFRESH_SQL,
     all_table_column_specs,
     generate_full_schema,
     schema_fingerprint,
@@ -54,6 +55,7 @@ class Database:
         added = self.reconcile_columns()
         self.conn.executescript(generate_full_schema())
         self._column_cache.clear()
+        self.refresh_tz_offsets()
         previous = self._get_meta("schema_fingerprint")
         current = schema_fingerprint()
         if previous is not None and previous != current:
@@ -83,6 +85,10 @@ class Database:
         if added:
             self._column_cache.clear()
         return added
+
+    def refresh_tz_offsets(self):
+        self.conn.execute("DELETE FROM _tz_offset")
+        self.conn.execute(TZ_OFFSET_REFRESH_SQL)
 
     def _get_meta(self, key):
         cursor = self.conn.execute("SELECT value FROM _schema_meta WHERE key = ?", (key,))
@@ -175,6 +181,7 @@ class Database:
                     count += cursor.rowcount
             self.conn.execute("DELETE FROM _import_log WHERE file_hash = ?", (file_hash,))
             self.conn.execute("DELETE FROM _field_overflow WHERE file_hash = ?", (file_hash,))
+            self.refresh_tz_offsets()
         return count
 
     def monitoring_rows_missing_timestamp(self):

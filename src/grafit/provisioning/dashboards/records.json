@@ -1085,9 +1085,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(nap_count) AS \"Most Naps in a Day\"\nFROM (\n  SELECT date(start_time, 'unixepoch') AS day, COUNT(*) AS nap_count\n  FROM nap_event_v\n  GROUP BY date(start_time, 'unixepoch')\n);",
+          "queryText": "SELECT MAX(nap_count) AS \"Most Naps in a Day\"\nFROM (\n  SELECT local_day, COUNT(*) AS nap_count\n  FROM nap_event_v\n  GROUP BY local_day\n);",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(nap_count) AS \"Most Naps in a Day\"\nFROM (\n  SELECT date(start_time, 'unixepoch') AS day, COUNT(*) AS nap_count\n  FROM nap_event_v\n  GROUP BY date(start_time, 'unixepoch')\n);",
+          "rawQueryText": "SELECT MAX(nap_count) AS \"Most Naps in a Day\"\nFROM (\n  SELECT local_day, COUNT(*) AS nap_count\n  FROM nap_event_v\n  GROUP BY local_day\n);",
           "refId": "A"
         }
       ],
@@ -1131,9 +1131,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "WITH active_days AS (\n  SELECT DISTINCT date(timestamp, 'unixepoch') AS day FROM session\n),\ngrp AS (\n  SELECT day, julianday(day) - row_number() OVER (ORDER BY day) AS g FROM active_days\n)\nSELECT MAX(streak) AS \"Longest Streak\" FROM (\n  SELECT COUNT(*) AS streak FROM grp GROUP BY g\n);",
+          "queryText": "WITH active_days AS (\n  SELECT DISTINCT local_day AS day FROM session_v\n),\ngrp AS (\n  SELECT day, julianday(day) - row_number() OVER (ORDER BY day) AS g FROM active_days\n)\nSELECT MAX(streak) AS \"Longest Streak\" FROM (\n  SELECT COUNT(*) AS streak FROM grp GROUP BY g\n);",
           "queryType": "",
-          "rawQueryText": "WITH active_days AS (\n  SELECT DISTINCT date(timestamp, 'unixepoch') AS day FROM session\n),\ngrp AS (\n  SELECT day, julianday(day) - row_number() OVER (ORDER BY day) AS g FROM active_days\n)\nSELECT MAX(streak) AS \"Longest Streak\" FROM (\n  SELECT COUNT(*) AS streak FROM grp GROUP BY g\n);",
+          "rawQueryText": "WITH active_days AS (\n  SELECT DISTINCT local_day AS day FROM session_v\n),\ngrp AS (\n  SELECT day, julianday(day) - row_number() OVER (ORDER BY day) AS g FROM active_days\n)\nSELECT MAX(streak) AS \"Longest Streak\" FROM (\n  SELECT COUNT(*) AS streak FROM grp GROUP BY g\n);",
           "refId": "A"
         }
       ],
@@ -1168,9 +1168,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', timestamp, 'unixepoch') AS week, COUNT(*) AS activity_count\n  FROM session GROUP BY week\n);",
+          "queryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', local_start_time, 'unixepoch') AS week, COUNT(*) AS activity_count\n  FROM session_v GROUP BY week\n);",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', timestamp, 'unixepoch') AS week, COUNT(*) AS activity_count\n  FROM session GROUP BY week\n);",
+          "rawQueryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', local_start_time, 'unixepoch') AS week, COUNT(*) AS activity_count\n  FROM session_v GROUP BY week\n);",
           "refId": "A"
         }
       ],
@@ -1205,9 +1205,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(activity_count) AS \"Most in a Day\" FROM (\n  SELECT date(timestamp, 'unixepoch') AS day, COUNT(*) AS activity_count\n  FROM session GROUP BY day\n);",
+          "queryText": "SELECT MAX(activity_count) AS \"Most in a Day\" FROM (\n  SELECT local_day AS day, COUNT(*) AS activity_count\n  FROM session_v GROUP BY day\n);",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(activity_count) AS \"Most in a Day\" FROM (\n  SELECT date(timestamp, 'unixepoch') AS day, COUNT(*) AS activity_count\n  FROM session GROUP BY day\n);",
+          "rawQueryText": "SELECT MAX(activity_count) AS \"Most in a Day\" FROM (\n  SELECT local_day AS day, COUNT(*) AS activity_count\n  FROM session_v GROUP BY day\n);",
           "refId": "A"
         }
       ],
@@ -1243,9 +1243,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(month_km) AS \"Biggest Month (km)\" FROM (\n  SELECT strftime('%Y-%m', timestamp, 'unixepoch') AS month,\n         SUM(CAST(total_distance AS REAL)) / 1000.0 AS month_km\n  FROM session GROUP BY month\n);",
+          "queryText": "SELECT MAX(month_km) AS \"Biggest Month (km)\" FROM (\n  SELECT strftime('%Y-%m', local_start_time, 'unixepoch') AS month,\n         SUM(CAST(total_distance AS REAL)) / 1000.0 AS month_km\n  FROM session_v GROUP BY month\n);",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(month_km) AS \"Biggest Month (km)\" FROM (\n  SELECT strftime('%Y-%m', timestamp, 'unixepoch') AS month,\n         SUM(CAST(total_distance AS REAL)) / 1000.0 AS month_km\n  FROM session GROUP BY month\n);",
+          "rawQueryText": "SELECT MAX(month_km) AS \"Biggest Month (km)\" FROM (\n  SELECT strftime('%Y-%m', local_start_time, 'unixepoch') AS month,\n         SUM(CAST(total_distance AS REAL)) / 1000.0 AS month_km\n  FROM session_v GROUP BY month\n);",
           "refId": "A"
         }
       ],
@@ -1281,9 +1281,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(month_ascent) AS \"Biggest Month (climbing)\" FROM (\n  SELECT strftime('%Y-%m', timestamp, 'unixepoch') AS month,\n         SUM(CAST(total_ascent AS REAL)) AS month_ascent\n  FROM session GROUP BY month\n);",
+          "queryText": "SELECT MAX(month_ascent) AS \"Biggest Month (climbing)\" FROM (\n  SELECT strftime('%Y-%m', local_start_time, 'unixepoch') AS month,\n         SUM(CAST(total_ascent AS REAL)) AS month_ascent\n  FROM session_v GROUP BY month\n);",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(month_ascent) AS \"Biggest Month (climbing)\" FROM (\n  SELECT strftime('%Y-%m', timestamp, 'unixepoch') AS month,\n         SUM(CAST(total_ascent AS REAL)) AS month_ascent\n  FROM session GROUP BY month\n);",
+          "rawQueryText": "SELECT MAX(month_ascent) AS \"Biggest Month (climbing)\" FROM (\n  SELECT strftime('%Y-%m', local_start_time, 'unixepoch') AS month,\n         SUM(CAST(total_ascent AS REAL)) AS month_ascent\n  FROM session_v GROUP BY month\n);",
           "refId": "A"
         }
       ],
@@ -1357,9 +1357,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', day_timestamp, 'unixepoch') AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
+          "queryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', day) AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', day_timestamp, 'unixepoch') AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
+          "rawQueryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', day) AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
           "refId": "A"
         }
       ],
