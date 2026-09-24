@@ -596,9 +596,7 @@ def extension_table_column_specs():
     try:
         conn.executescript(generate_extension_tables())
         specs = {}
-        tables = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        ).fetchall()
+        tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         for (table,) in tables:
             specs[table] = [
                 (row[1], row[2]) for row in conn.execute(f'PRAGMA table_info("{table}")')

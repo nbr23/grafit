@@ -8,6 +8,7 @@ pipeline {
 
 	environment {
 		PYPI_TOKEN = credentials('pypi_token')
+		UV_IMAGE = 'ghcr.io/astral-sh/uv:python3.13-trixie-slim'
 	}
 
 	stages {
@@ -36,6 +37,19 @@ pipeline {
 				}
 			}
 		}
+		stage('Lint') {
+			steps {
+				sh '''
+				# If we are within docker, we need to hack around to get the volume mount path on the host system for our docker runs down below
+				if docker inspect `hostname` 2>/dev/null; then
+					REAL_PWD=$(echo $PWD | sed "s|$AGENT_WORKDIR|$JENKINS_HOME_VOL_SRC|")
+				else
+					REAL_PWD=$PWD
+				fi
+				docker run --rm -v $REAL_PWD:/app -w /app $UV_IMAGE bash -c "uv run --locked --extra dev ruff check src tests && uv run --locked --extra dev black --check src tests"
+				'''
+			}
+		}
 		stage('Test') {
 			steps {
 				sh '''
@@ -45,7 +59,7 @@ pipeline {
 				else
 					REAL_PWD=$PWD
 				fi
-				docker run --rm -v $REAL_PWD:/app -w /app python:3-slim-buster bash -c "pip install uv && uv run --extra dev pytest"
+				docker run --rm -v $REAL_PWD:/app -w /app $UV_IMAGE bash -c "uv run --locked --extra dev pytest"
 				'''
 			}
 		}
@@ -58,7 +72,7 @@ pipeline {
 				else
 					REAL_PWD=$PWD
 				fi
-				docker run --rm -v $REAL_PWD:/app -w /app python:3-slim-buster bash -c "pip install uv && uv build"
+				docker run --rm -v $REAL_PWD:/app -w /app $UV_IMAGE bash -c "uv build"
 				'''
 			}
 		}
@@ -79,7 +93,7 @@ pipeline {
 				else
 					REAL_PWD=$PWD
 				fi
-				docker run --rm -v $REAL_PWD:/app -w /app python:3-slim-buster bash -c "pip install uv && uv build && uv publish --token $PYPI_TOKEN"
+				docker run --rm -v $REAL_PWD:/app -w /app $UV_IMAGE bash -c "uv publish --check-url https://pypi.org/simple/ --token $PYPI_TOKEN"
 				'''
 			}
 		}
