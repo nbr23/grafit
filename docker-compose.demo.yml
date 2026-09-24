@@ -23,7 +23,7 @@ services:
       - grafit_demo_fit:/fit
       - grafit_demo_provisioning:/provisioning
     environment:
-      - GRAFIT_DEMO_DAYS=${GRAFIT_DEMO_DAYS:-365}
+      - GRAFIT_DEMO_DAYS=${GRAFIT_DEMO_DAYS:-90}
     entrypoint: sh
     command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx --from /src grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && { [ -n \"$$(ls -A /fit)\" ] || uvx --from /src grafit demo-data /fit --days $$GRAFIT_DEMO_DAYS; } && uvx --from /src grafit init /db/fit.db && uvx --from /src grafit import /fit /db/fit.db && uvx --from /src grafit demo-weather /db/fit.db"
 

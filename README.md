@@ -74,6 +74,6 @@ For demo/testing purposes, GraFIT can generate a synthetic dataset for a fiction
 docker compose -f docker-compose.demo.yml up
 ```
 
-That generates the FIT files into their own volume, imports them into a separate database and starts Grafana on http://localhost:3000 with everything populated. Set `GRAFIT_DEMO_DAYS=90` to generate less history — a year takes a couple of minutes and about 300 MB of database, 90 days about 77 MB.
+That generates the FIT files into their own volume, imports them into a separate database and starts Grafana on http://localhost:3000 with everything populated. Set `GRAFIT_DEMO_DAYS=90` to generate less history — a year takes a couple of minutes and about 460 MB of database, 90 days about 115 MB.
 
 Demo route geometry © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors ([ODbL](https://opendatacommons.org/licenses/odbl/)), elevations from [Open-Meteo](https://open-meteo.com) (Copernicus DEM GLO-90).

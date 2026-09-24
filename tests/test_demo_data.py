@@ -1,14 +1,16 @@
 """Generates a short span, imports it, and asserts every table and view the dashboards
 read comes back populated and plausible."""
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 import pytest
+from fitparse import FitFile
 
 from grafit import plane_spotting
 from grafit.db import Database
 from grafit.demo import weather as demo_weather
 from grafit.demo.generate import generate
+from grafit.demo.localtime import utc_offset
 from grafit.importer import import_directory
 
 DEMO_DAYS = 30
@@ -167,6 +169,72 @@ def test_daily_wellness_is_plausible(demo_db):
     assert all(20 < row["deep_minutes"] < 150 for row in stages)
     assert all(row["light_minutes"] > row["deep_minutes"] for row in stages)
     assert all(30 < row["rem_minutes"] < 180 for row in stages)
+
+
+def _has_raw_field(message, name):
+    return any(fd.name == name and fd.field_def is not None for fd in message.fields)
+
+
+def test_monitor_files_use_the_device_encodings(demo_tree):
+    path = sorted((demo_tree / "Monitor").glob("*.fit"))[DEMO_DAYS // 2]
+    monitoring = list(FitFile(str(path)).get_messages("monitoring"))
+    heart_rate = [m for m in monitoring if m.get_value("heart_rate") is not None]
+    counters = [m for m in monitoring if _has_raw_field(m, "cycles")]
+    assert heart_rate and counters
+    for message in heart_rate + counters:
+        assert message.get_value("timestamp") is None
+        assert message.get_value("timestamp_16") is not None
+    for message in counters:
+        assert _has_raw_field(message, "current_activity_type_intensity")
+        assert not _has_raw_field(message, "activity_type")
+
+
+def test_monitoring_is_fully_timestamped(demo_db):
+    row = demo_db.conn.execute(
+        "SELECT COUNT(*) AS n, COUNT(timestamp) AS timed, COUNT(timestamp_16) AS ts16 "
+        "FROM monitoring"
+    ).fetchone()
+    assert row["timed"] == row["n"]
+    assert row["ts16"] > 0
+
+    per_day = demo_db.conn.execute(
+        "SELECT COUNT(heart_rate) AS samples FROM monitoring GROUP BY date(timestamp, 'unixepoch')"
+    ).fetchall()
+    assert [row["samples"] for row in per_day] == [24 * 60] * DEMO_DAYS
+
+
+def test_every_night_has_overnight_heart_rate(demo_db):
+    nights = demo_db.conn.execute("""
+        SELECT COUNT(m.heart_rate) AS samples, MIN(m.heart_rate) AS low, MAX(m.heart_rate) AS high
+        FROM sleep_assessment_v sa
+        LEFT JOIN monitoring m
+          ON m.heart_rate IS NOT NULL AND m.timestamp BETWEEN sa.sleep_start AND sa.sleep_end
+        GROUP BY sa.id
+        """).fetchall()
+    assert len(nights) == DEMO_DAYS
+    for night in nights:
+        assert night["samples"] > 4 * 60
+        assert 35 < night["low"] and night["high"] < 90
+
+
+def _local_time(timestamp):
+    when = datetime.fromtimestamp(timestamp, timezone.utc)
+    return (when + timedelta(seconds=utc_offset(when))).time()
+
+
+def test_step_counters_reset_at_local_midnight(demo_db):
+    rows = demo_db.conn.execute("""
+        SELECT timestamp, steps, current_activity_type_intensity IS NULL AS is_total
+        FROM monitoring
+        WHERE activity_type = 'walking' AND steps IS NOT NULL
+        ORDER BY timestamp, id
+        """).fetchall()
+    totals = [index for index, row in enumerate(rows) if row["is_total"]]
+    assert len(totals) == DEMO_DAYS
+    for index in totals:
+        before, total, after = rows[index - 1], rows[index], rows[index + 1]
+        assert _local_time(total["timestamp"]) == time(0)
+        assert before["steps"] == total["steps"] > after["steps"]
 
 
 def test_time_in_zone_matches_the_dashboard_shape(demo_db):

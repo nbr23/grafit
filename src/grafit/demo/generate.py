@@ -1,7 +1,8 @@
 """Deterministic synthetic Garmin dataset built from data/persona.json + data/routes.json.
 
-The day loop runs on UTC days because the daily wellness counters have to reset where the
-`daily_*` views group, while sleep and activity times are Los Angeles local.
+Files are written per UTC day, while sleep, activity and the wellness counters follow Los
+Angeles local time: like the watch, the counters reset at local midnight, where the
+previous day's totals are written.
 """
 
 import json
@@ -14,11 +15,13 @@ from fitparse.base import BASE_TYPES
 
 from grafit import plane_spotting
 from grafit.demo import activity as activity_writer
-from grafit.demo.fitwrite import FitWriter
+from grafit.demo.fitwrite import FitWriter, timestamp_16
 from grafit.demo.localtime import to_utc, utc_offset
 from grafit.demo.track import Route, distance_m, semicircles
 
 MONITORING_INTERVAL_S = 900
+HEART_RATE_INTERVAL_S = 60
+MARKER_INTERVAL_S = 3600
 STRESS_INTERVAL_S = 180
 SPO2_INTERVAL_S = 180
 HRV_INTERVAL_S = 300
@@ -55,6 +58,19 @@ _MONITORING_ACTIVITY_TYPE = {
     "hiking": "walking",
 }
 
+_INTENSITY = {"sedentary": 0, "walking": 3, "running": 6, "cycling": 5}
+
+_WATCH_ORDER_WITHIN_A_SECOND = (
+    "totals",
+    "stress_level",
+    "respiration_rate",
+    "spo2_data",
+    "marker",
+    "heart_rate",
+    "counter",
+    "monitoring_hr_data",
+)
+
 
 def _load(name):
     return json.loads((resources.files("grafit.demo") / "data" / name).read_text())
@@ -85,6 +101,8 @@ class DayPlan:
         self.rng = random.Random(f"{generator.seed}:{day.isoformat()}")
         self.start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
         self.end = self.start + timedelta(days=1)
+        self.local_start = to_utc(datetime.combine(day, time()))
+        self.local_end = to_utc(datetime.combine(day + timedelta(days=1), time()))
         self.tz_offset = utc_offset(self.start + timedelta(hours=12))
         self.fitness = generator.fitness_at(day)
 
@@ -93,6 +111,9 @@ class DayPlan:
         self.activity = generator.activity_for(day, self)
         self._plan_battery(generator)
         self._plan_stress()
+        self.counters = self._plan_counters(
+            random.Random(f"{generator.seed}:steps:{day.isoformat()}")
+        )
 
     def _plan_sleep(self):
         daily = self.persona["daily"]
@@ -263,6 +284,89 @@ class DayPlan:
             self.stress.append((when, int(round(value))))
             when += timedelta(seconds=STRESS_INTERVAL_S)
 
+    def _plan_counters(self, rng):
+        rows = self._background_counters(rng)
+        if self.activity:
+            sport_type = _MONITORING_ACTIVITY_TYPE[self.activity["route"].sport]
+            if sport_type == "walking":
+                self._merge_walk(rows)
+            else:
+                rows.extend(self._activity_counters(sport_type))
+            rows.sort(key=lambda row: row["timestamp"])
+        return rows
+
+    def _background_counters(self, rng):
+        step_length_m = self.persona["daily"]["step_length_mm"] / 1000.0
+        rows = []
+        steps = 0.0
+        active_seconds = 0.0
+        calories = 0.0
+        when = self.local_start
+        while when < self.local_end:
+            local_hour = (when + timedelta(seconds=utc_offset(when))).hour
+            share = _STEP_PROFILE[local_hour] * MONITORING_INTERVAL_S / 3600.0
+            bucket_steps = self.background_steps * share * rng.uniform(0.6, 1.4)
+            steps += bucket_steps
+            active_seconds += bucket_steps * 0.75
+            calories += bucket_steps * 0.045
+            rows.append(
+                {
+                    "timestamp": when,
+                    "activity_type": "walking",
+                    "steps": int(steps),
+                    "distance": round(steps * step_length_m, 2),
+                    "active_time": round(active_seconds, 1),
+                    "active_calories": int(calories),
+                }
+            )
+            when += timedelta(seconds=MONITORING_INTERVAL_S)
+        return rows
+
+    def _merge_walk(self, rows):
+        activity = self.activity
+        step_length_m = self.persona["daily"]["step_length_mm"] / 1000.0
+        for row in rows:
+            progress = _progress(activity, row["timestamp"])
+            if progress <= 0:
+                continue
+            distance = activity["distance_m"] * progress
+            row["steps"] += int(distance / step_length_m)
+            row["distance"] = round(row["distance"] + distance, 2)
+            row["active_time"] = round(
+                row["active_time"] + activity["expected_duration_s"] * progress, 1
+            )
+
+    def _activity_counters(self, sport_type):
+        activity = self.activity
+        step_length_m = self.persona["daily"]["step_length_mm"] / 1000.0 * 1.35
+        duration = activity["expected_duration_s"]
+        rows = []
+        elapsed = MONITORING_INTERVAL_S
+        while elapsed <= duration + MONITORING_INTERVAL_S:
+            fraction = min(elapsed / duration, 1.0)
+            distance = activity["distance_m"] * fraction
+            row = {
+                "timestamp": activity["start"] + timedelta(seconds=min(elapsed, duration)),
+                "activity_type": sport_type,
+                "distance": round(distance, 2),
+                "active_time": round(duration * fraction, 1),
+                "active_calories": int(
+                    distance
+                    / 1000
+                    * self.persona["sports"][activity["route"].sport]["calories_per_km"]
+                ),
+            }
+            if sport_type == "running":
+                row["steps"] = int(distance / step_length_m)
+            else:
+                row["cycles"] = int(distance / 4.2)
+            rows.append(row)
+            elapsed += MONITORING_INTERVAL_S
+        return rows
+
+    def totals(self):
+        return {row["activity_type"]: row for row in self.counters}
+
 
 class DemoDataGenerator:
     def __init__(self, seed=20260101, end_date=None, days=365):
@@ -283,6 +387,8 @@ class DemoDataGenerator:
         return rng.uniform(28, 52)
 
     def activity_for(self, day, plan):
+        if day < self.start_date:
+            return None
         rng = random.Random(f"{self.seed}:activity:{day.isoformat()}")
         for slot in self.persona["schedule"].get(str(day.weekday()), []):
             if rng.random() >= slot["probability"]:
@@ -334,7 +440,7 @@ class DemoDataGenerator:
     def write_activity(self, plan, dest):
         return activity_writer.write(self, plan, dest)
 
-    def write_monitor(self, plan, dest):
+    def write_monitor(self, previous, plan, dest):
         writer = FitWriter()
         self.add_file_id(writer, FILE_TYPE_MONITOR, plan.start)
         writer.add(
@@ -347,139 +453,106 @@ class DemoDataGenerator:
             resting_metabolic_rate=self.persona["physiology"]["resting_metabolic_rate"],
         )
 
-        for row in self._monitoring_rows(plan):
-            writer.add("monitoring", **row)
-
-        writer.add(
-            "monitoring_hr_data",
-            timestamp=plan.sleep_end,
-            resting_heart_rate=plan.resting_hr,
-            current_day_resting_heart_rate=plan.resting_hr,
+        messages = sorted(
+            self._monitor_messages(previous, plan),
+            key=lambda entry: (entry[0], _WATCH_ORDER_WITHIN_A_SECOND.index(entry[1])),
         )
-        writer.add(
-            "monitoring_hr_data",
-            timestamp=plan.end - timedelta(minutes=5),
-            resting_heart_rate=plan.resting_hr,
-            current_day_resting_heart_rate=plan.resting_hr + plan.rng.choice([0, 0, 1, 2]),
-        )
-
-        for when, value in plan.stress:
-            writer.add(
-                "stress_level",
-                stress_level_time=when,
-                stress_level_value=value,
-                body_battery=int(round(plan.battery(when))),
-            )
-
-        for when, rate in self._respiration_rows(plan):
-            writer.add("respiration_rate", timestamp=when, respiration_rate=rate)
-
-        low, high = self.persona["daily"]["spo2_percent"]
-        when = plan.sleep_start
-        while when < plan.sleep_end:
-            writer.add(
-                "spo2_data",
-                timestamp=when,
-                reading_spo2=int(round(_clamp(plan.rng.gauss(high - 2, 1.8), low, high))),
-                reading_confidence=plan.rng.randint(70, 100),
-                mode="periodic",
-            )
-            when += timedelta(seconds=SPO2_INTERVAL_S)
+        for _when, _kind, message_name, fields in messages:
+            writer.add(message_name, **fields)
 
         path = dest / "Monitor" / f"{plan.day.isoformat()}.fit"
         _write(path, writer)
         return path
 
-    def _monitoring_rows(self, plan):
-        """Must stay monotonic per activity_type: `daily_steps_v` takes MAX() then sums."""
-        rows = self._background_rows(plan)
-        if plan.activity:
-            sport_type = _MONITORING_ACTIVITY_TYPE[plan.activity["route"].sport]
-            if sport_type == "walking":
-                self._merge_walk(plan, rows)
-            else:
-                rows.extend(self._activity_rows(plan, sport_type))
-            rows.sort(key=lambda row: row["timestamp"])
-        return rows
+    def _monitor_messages(self, previous, plan):
+        for row in previous.totals().values():
+            yield plan.local_start, "totals", "monitoring", dict(row, timestamp=plan.local_start)
 
-    def _background_rows(self, plan):
-        step_length_m = self.persona["daily"]["step_length_mm"] / 1000.0
+        for when, value in plan.stress:
+            stress = {
+                "stress_level_time": when,
+                "stress_level_value": value,
+                "body_battery": int(round(plan.battery(when))),
+            }
+            yield when, "stress_level", "stress_level", stress
+
+        for when, rate in self._respiration_rows(plan):
+            yield when, "respiration_rate", "respiration_rate", {
+                "timestamp": when,
+                "respiration_rate": rate,
+            }
+
+        for when, spo2 in self._spo2_rows(plan):
+            yield when, "spo2_data", "spo2_data", spo2
+
+        for when, activity_type in self._marker_rows(plan):
+            yield when, "marker", "monitoring", {
+                "timestamp": when,
+                "current_activity_type_intensity": _type_intensity(activity_type),
+            }
+
+        for when, heart_rate in self._heart_rate_rows(plan):
+            yield when, "heart_rate", "monitoring", {
+                "timestamp_16": timestamp_16(when),
+                "heart_rate": heart_rate,
+            }
+
+        for row in previous.counters + plan.counters:
+            if plan.start <= row["timestamp"] < plan.end:
+                yield row["timestamp"], "counter", "monitoring", _counter_fields(row)
+
+        for when, current_day in (
+            (plan.sleep_end, plan.resting_hr),
+            (plan.end - timedelta(minutes=5), plan.resting_hr + plan.rng.choice([0, 0, 1, 2])),
+        ):
+            yield when, "monitoring_hr_data", "monitoring_hr_data", {
+                "timestamp": when,
+                "resting_heart_rate": plan.resting_hr,
+                "current_day_resting_heart_rate": current_day,
+            }
+
+    def _heart_rate_rows(self, plan):
+        exercising_hr = int(self.persona["physiology"]["max_hr"] * 0.78)
+        awake_level = plan.resting_hr
         rows = []
-        steps = 0.0
-        active_seconds = 0.0
-        calories = 0.0
-        heart_rate = plan.resting_hr
         when = plan.start
         while when < plan.end:
-            local_hour = (when + timedelta(seconds=plan.tz_offset)).hour
-            share = _STEP_PROFILE[local_hour] * MONITORING_INTERVAL_S / 3600.0
-            bucket_steps = plan.background_steps * share * plan.rng.uniform(0.6, 1.4)
-            steps += bucket_steps
-            active_seconds += bucket_steps * 0.75
-            calories += bucket_steps * 0.045
-
             if plan.asleep(when):
                 heart_rate = plan.resting_hr + plan.rng.randint(-2, 4)
             elif plan.exercising(when):
-                heart_rate = int(self.persona["physiology"]["max_hr"] * 0.78)
+                heart_rate = exercising_hr + plan.rng.randint(-4, 4)
             else:
-                heart_rate = plan.resting_hr + plan.rng.randint(8, 30)
-
-            rows.append(
-                {
-                    "timestamp": when,
-                    "activity_type": "walking",
-                    "steps": int(steps),
-                    "distance": round(steps * step_length_m, 2),
-                    "active_time": round(active_seconds, 1),
-                    "active_calories": int(calories),
-                    "heart_rate": heart_rate,
-                }
-            )
-            when += timedelta(seconds=MONITORING_INTERVAL_S)
-
+                if (when - plan.start).total_seconds() % MONITORING_INTERVAL_S == 0:
+                    awake_level = plan.resting_hr + plan.rng.randint(8, 30)
+                heart_rate = awake_level + plan.rng.randint(-2, 2)
+            rows.append((when, heart_rate))
+            when += timedelta(seconds=HEART_RATE_INTERVAL_S)
         return rows
 
-    def _merge_walk(self, plan, rows):
-        activity = plan.activity
-        step_length_m = self.persona["daily"]["step_length_mm"] / 1000.0
-        for row in rows:
-            progress = _progress(activity, row["timestamp"])
-            if progress <= 0:
-                continue
-            distance = activity["distance_m"] * progress
-            row["steps"] += int(distance / step_length_m)
-            row["distance"] = round(row["distance"] + distance, 2)
-            row["active_time"] = round(
-                row["active_time"] + activity["expected_duration_s"] * progress, 1
-            )
-
-    def _activity_rows(self, plan, sport_type):
-        activity = plan.activity
-        step_length_m = self.persona["daily"]["step_length_mm"] / 1000.0 * 1.35
-        duration = activity["expected_duration_s"]
+    def _marker_rows(self, plan):
         rows = []
-        elapsed = MONITORING_INTERVAL_S
-        while elapsed <= duration + MONITORING_INTERVAL_S:
-            fraction = min(elapsed / duration, 1.0)
-            distance = activity["distance_m"] * fraction
-            row = {
-                "timestamp": activity["start"] + timedelta(seconds=min(elapsed, duration)),
-                "activity_type": sport_type,
-                "distance": round(distance, 2),
-                "active_time": round(duration * fraction, 1),
-                "active_calories": int(
-                    distance
-                    / 1000
-                    * self.persona["sports"][activity["route"].sport]["calories_per_km"]
-                ),
-            }
-            if sport_type == "running":
-                row["steps"] = int(distance / step_length_m)
+        when = plan.start
+        while when < plan.end:
+            if plan.exercising(when):
+                rows.append((when, _MONITORING_ACTIVITY_TYPE[plan.activity["route"].sport]))
             else:
-                row["cycles"] = int(distance / 4.2)
-            rows.append(row)
-            elapsed += MONITORING_INTERVAL_S
+                rows.append((when, "sedentary"))
+            when += timedelta(seconds=MARKER_INTERVAL_S)
+        return rows
+
+    def _spo2_rows(self, plan):
+        low, high = self.persona["daily"]["spo2_percent"]
+        rows = []
+        when = plan.sleep_start
+        while when < plan.sleep_end:
+            spo2 = {
+                "timestamp": when,
+                "reading_spo2": int(round(_clamp(plan.rng.gauss(high - 2, 1.8), low, high))),
+                "reading_confidence": plan.rng.randint(70, 100),
+                "mode": "periodic",
+            }
+            rows.append((when, spo2))
+            when += timedelta(seconds=SPO2_INTERVAL_S)
         return rows
 
     def _respiration_rows(self, plan):
@@ -745,11 +818,12 @@ class DemoDataGenerator:
         sessions = self.spotting_days()
         one_off_day = self.one_off_sighting_day(sessions)
         spotting = set(sessions) | {one_off_day}
+        previous = DayPlan(self, self.start_date - timedelta(days=1))
         for offset in range(self.days):
             day = self.start_date + timedelta(days=offset)
             plan = DayPlan(self, day)
             written.append(self.write_sleep(plan, dest))
-            written.append(self.write_monitor(plan, dest))
+            written.append(self.write_monitor(previous, plan, dest))
             written.append(self.write_hrv(plan, dest))
             written.append(self.write_skin_temp(plan, dest))
             if plan.activity:
@@ -759,6 +833,7 @@ class DemoDataGenerator:
                     self.persona["plane_spotting"]["always_sighted"] if day == one_off_day else None
                 )
                 written.append(self.write_plane_spotting(day, dest, one_off=one_off))
+            previous = plan
         written.append(self.write_locations(dest))
         return written
 
@@ -811,6 +886,23 @@ def _airframe(rng, template):
         else registration
     )
     return aircraft
+
+
+def _type_intensity(activity_type):
+    return {"activity_type": activity_type, "intensity": _INTENSITY[activity_type]}
+
+
+def _counter_fields(row):
+    fields = {
+        "timestamp_16": timestamp_16(row["timestamp"]),
+        "current_activity_type_intensity": _type_intensity(row["activity_type"]),
+        "active_time": row["active_time"],
+        "active_calories": row["active_calories"],
+    }
+    for counter in ("steps", "cycles"):
+        if counter in row:
+            fields[counter] = row[counter]
+    return fields
 
 
 def _dev_fields(values):
