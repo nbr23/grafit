@@ -7,7 +7,7 @@ from pathlib import Path
 
 import fitparse
 
-from grafit import plane_spotting, weather
+from grafit import monitoring, plane_spotting, weather
 from grafit.models import ImportResult, BatchImportResult
 
 logger = logging.getLogger(__name__)
@@ -114,6 +114,7 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
     session_start_long = None
     session_start_time = None
     session_timestamp = None
+    timestamps = monitoring.Timestamp16()
 
     for message in messages:
         msg_name = message.name
@@ -149,8 +150,11 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None, fetch_weathe
             if field_data.name and field_data.name.lower() == "timestamp":
                 msg_timestamp = _convert_value(field_data.value)
                 break
+        msg_timestamp = timestamps.resolve(message, msg_timestamp)
+        if msg_timestamp is not None and "timestamp" in known_cols:
+            row["timestamp"] = msg_timestamp
 
-        for field_data in message.fields:
+        for field_data in monitoring.resolve_subfields(message):
             name = field_data.name.lower() if field_data.name else None
             if name is None:
                 continue

@@ -61,6 +61,12 @@ def cmd_import(args):
         if args.fetch_weather:
             print(f"Weather:   {result.total_weather_rows} rows from new imports")
             weather.backfill(db)
+        untimed = db.monitoring_rows_missing_timestamp()
+        if untimed:
+            print(
+                f"Monitor:   {untimed} row(s) imported by an older grafit have no timestamp "
+                "(re-import the Monitor files with --force)"
+            )
 
     if result.files_failed:
         for r in result.results:

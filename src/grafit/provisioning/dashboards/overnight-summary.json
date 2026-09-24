@@ -1403,9 +1403,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM record\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM monitoring\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM record\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM monitoring\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE date(sleep_end, 'unixepoch') = '$day')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",

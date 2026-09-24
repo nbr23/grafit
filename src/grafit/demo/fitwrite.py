@@ -19,25 +19,44 @@ _MESSAGES = {mt.name: (num, mt) for num, mt in MESSAGE_TYPES.items()}
 _BASE_TYPE_IDS = {bt.name: ident for ident, bt in BASE_TYPES.items()}
 
 
-class FieldSpec:
-    __slots__ = ("def_num", "base_type", "scale", "offset", "enum_values")
+def _enum_values(field):
+    values = getattr(field.type, "values", None)
+    return {name: num for num, name in values.items()} if values else None
 
-    def __init__(self, def_num, field):
+
+class FieldSpec:
+    __slots__ = ("def_num", "base_type", "scale", "offset", "enum_values", "components")
+
+    def __init__(self, def_num, field, message_type):
         self.def_num = def_num
         self.base_type = field.base_type.identifier
         self.scale = field.scale
         self.offset = field.offset
-        values = getattr(field.type, "values", None)
-        self.enum_values = {name: num for num, name in values.items()} if values else None
+        self.enum_values = _enum_values(field)
+        self.components = {
+            component.name: (component, _enum_values(message_type.fields[component.def_num]))
+            for component in field.components or ()
+        }
+
+    def pack(self, values):
+        raw = 0
+        for name, value in values.items():
+            component, enum_values = self.components[name]
+            if isinstance(value, str):
+                value = enum_values[value]
+            if component.scale or component.offset:
+                value = (value + (component.offset or 0)) * (component.scale or 1)
+            raw |= (int(round(value)) & ((1 << component.bits) - 1)) << component.bit_offset
+        return raw
 
 
 def _field_specs(message_name):
     _, message_type = _MESSAGES[message_name]
     specs = {}
     for def_num, field in message_type.fields.items():
-        specs[field.name] = FieldSpec(def_num, field)
+        specs[field.name] = FieldSpec(def_num, field, message_type)
         for subfield in field.subfields or ():
-            specs.setdefault(subfield.name, FieldSpec(def_num, subfield))
+            specs.setdefault(subfield.name, FieldSpec(def_num, subfield, message_type))
     return specs
 
 
@@ -51,6 +70,10 @@ def _spec(message_name, field_name):
         return _SPECS[message_name][field_name]
     except KeyError:
         raise KeyError(f"{message_name} has no field {field_name!r} in the FIT profile") from None
+
+
+def timestamp_16(when):
+    return (int(when.timestamp()) - FIT_EPOCH) & 0xFFFF
 
 
 def _encode_string(value, size=None):
@@ -106,6 +129,8 @@ class FitWriter:
             if value is None:
                 continue
             spec = _spec(message_name, name)
+            if isinstance(value, dict):
+                value = spec.pack(value)
             payload, size = _encode(
                 spec.base_type,
                 value,

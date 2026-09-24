@@ -177,6 +177,12 @@ class Database:
             self.conn.execute("DELETE FROM _field_overflow WHERE file_hash = ?", (file_hash,))
         return count
 
+    def monitoring_rows_missing_timestamp(self):
+        cursor = self.conn.execute(
+            "SELECT COUNT(*) FROM monitoring WHERE timestamp IS NULL AND timestamp_16 IS NOT NULL"
+        )
+        return cursor.fetchone()[0]
+
     def get_stats(self):
         tables = self._get_all_data_tables()
         stats = {}

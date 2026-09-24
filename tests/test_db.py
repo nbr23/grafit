@@ -39,6 +39,17 @@ def test_insert_rows(db):
     assert cursor.fetchone()["cnt"] == 2
 
 
+def test_monitoring_rows_missing_timestamp(db):
+    rows = [
+        {"file_hash": "abc", "timestamp": None, "timestamp_16": 34300, "heart_rate": 61},
+        {"file_hash": "abc", "timestamp": 1000, "timestamp_16": 34360, "heart_rate": 59},
+        {"file_hash": "abc", "timestamp": None, "timestamp_16": None, "heart_rate": None},
+    ]
+    db.insert_rows("monitoring", rows)
+    db.conn.commit()
+    assert db.monitoring_rows_missing_timestamp() == 1
+
+
 def test_is_imported(db):
     assert not db.is_imported("hash123")
     db.log_import("hash123", "/path/to/file.fit", "file_id", "Activity", 1024, 100)
