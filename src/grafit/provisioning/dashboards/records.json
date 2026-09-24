@@ -210,13 +210,13 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(CAST(enhanced_max_speed AS REAL))*3.6 AS \"Top Speed\"\nFROM session_v WHERE sport='running';",
+          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(CAST(enhanced_max_speed AS REAL))*3.6 AS \"Top Speed\"\nFROM session_v WHERE sport='running';",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
           "refId": "A"
         }
       ],
-      "title": "Top Speed",
+      "title": "Top Speed (400 m)",
       "type": "stat"
     },
     {
@@ -407,13 +407,13 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(CAST(enhanced_max_speed AS REAL))*3.6 AS \"Top Speed\"\nFROM session_v WHERE sport='cycling';",
+          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'cycling' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(CAST(enhanced_max_speed AS REAL))*3.6 AS \"Top Speed\"\nFROM session_v WHERE sport='cycling';",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'cycling' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
           "refId": "A"
         }
       ],
-      "title": "Top Speed",
+      "title": "Top Speed (400 m)",
       "type": "stat"
     },
     {
@@ -625,7 +625,7 @@
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 16 },
       "id": 104,
       "panels": [],
-      "title": "Pace PRs (Running, average over qualifying activity)",
+      "title": "Pace PRs (Running)",
       "type": "row"
     },
     {
@@ -656,9 +656,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 5000.0 / CAST(total_distance AS REAL)) AS \"Fastest 5k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 5000;",
+          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 50;",
           "queryType": "",
-          "rawQueryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 5000.0 / CAST(total_distance AS REAL)) AS \"Fastest 5k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 5000;",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 50;",
           "refId": "A"
         }
       ],
@@ -693,9 +693,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 10000.0 / CAST(total_distance AS REAL)) AS \"Fastest 10k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 10000;",
+          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 100;",
           "queryType": "",
-          "rawQueryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 10000.0 / CAST(total_distance AS REAL)) AS \"Fastest 10k\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 10000;",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 100;",
           "refId": "A"
         }
       ],
@@ -730,9 +730,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 21097.5 / CAST(total_distance AS REAL)) AS \"Fastest Half\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 21097.5;",
+          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 211;",
           "queryType": "",
-          "rawQueryText": "SELECT MIN(CAST(total_timer_time AS REAL) * 21097.5 / CAST(total_distance AS REAL)) AS \"Fastest Half\"\nFROM session_v\nWHERE sport='running' AND total_distance >= 21097.5;",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 211;",
           "refId": "A"
         }
       ],
@@ -1168,9 +1168,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', local_start_time, 'unixepoch') AS week, COUNT(*) AS activity_count\n  FROM session_v GROUP BY week\n);",
+          "queryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT date(local_start_time, 'unixepoch', 'weekday 0', '-6 days') AS week, COUNT(*) AS activity_count\n  FROM session_v GROUP BY week\n);",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', local_start_time, 'unixepoch') AS week, COUNT(*) AS activity_count\n  FROM session_v GROUP BY week\n);",
+          "rawQueryText": "SELECT MAX(activity_count) AS \"Most in a Week\" FROM (\n  SELECT date(local_start_time, 'unixepoch', 'weekday 0', '-6 days') AS week, COUNT(*) AS activity_count\n  FROM session_v GROUP BY week\n);",
           "refId": "A"
         }
       ],
@@ -1325,7 +1325,7 @@
           "refId": "A"
         }
       ],
-      "title": "Most Distance Walked (day)",
+      "title": "Most Distance (day)",
       "type": "stat"
     },
     {
@@ -1357,13 +1357,13 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', day) AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
+          "queryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT date(day, 'weekday 0', '-6 days') AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
           "queryType": "",
-          "rawQueryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT strftime('%Y-W%W', day) AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
+          "rawQueryText": "SELECT MAX(week_km) AS \"Most in a Week\" FROM (\n  SELECT date(day, 'weekday 0', '-6 days') AS week,\n         SUM(total_distance_km) AS week_km\n  FROM daily_steps_v GROUP BY week\n);",
           "refId": "A"
         }
       ],
-      "title": "Most Distance Walked (week)",
+      "title": "Most Distance (week)",
       "type": "stat"
     },
     {

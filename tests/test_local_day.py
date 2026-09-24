@@ -113,6 +113,29 @@ def test_sleep_is_dated_by_the_local_wake_day(db):
     assert stages["local_day"] == "2026-04-20"
 
 
+def test_a_night_recorded_twice_keeps_the_longer_recording(db):
+    _observe(db, "monitoring_info", _utc(2024, 1, 20), EST)
+    _refresh(db)
+    start = _utc(2024, 1, 20, 8, 5)
+    for file_hash, wake in (
+        ("partial", _utc(2024, 1, 20, 12, 39)),
+        ("full", _utc(2024, 1, 20, 15, 27)),
+    ):
+        db.log_import(file_hash, f"/Sleep/{file_hash}.fit", file_hash, "Sleep", 1, 1)
+        db.insert_rows("sleep_assessment", [{"file_hash": file_hash, "overall_sleep_score": 80}])
+        db.insert_rows(
+            "sleep_level",
+            [
+                {"file_hash": file_hash, "timestamp": start, "sleep_level": "light"},
+                {"file_hash": file_hash, "timestamp": wake - 600, "sleep_level": "deep"},
+                {"file_hash": file_hash, "timestamp": wake, "sleep_level": "awake"},
+            ],
+        )
+    for view in ("sleep_assessment_v", "sleep_stage_totals_v"):
+        rows = db.conn.execute(f"SELECT local_day, file_hash FROM {view}").fetchall()
+        assert [tuple(row) for row in rows] == [("2024-01-20", "full")]
+
+
 def test_naps_prefer_their_own_timezone_offset(db):
     _observe(db, "monitoring_info", _utc(2026, 4, 1), EDT)
     _refresh(db)

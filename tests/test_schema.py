@@ -155,6 +155,7 @@ def test_daily_steps_v_sums_activity_types(db):
                 "activity_type": "walking",
                 "distance": 100.0,
                 "steps": 50,
+                "active_calories": 5,
             },
             {
                 "file_hash": "m1",
@@ -162,6 +163,7 @@ def test_daily_steps_v_sums_activity_types(db):
                 "activity_type": "walking",
                 "distance": 500.0,
                 "steps": 400,
+                "active_calories": 20,
             },
             {
                 "file_hash": "m1",
@@ -169,13 +171,17 @@ def test_daily_steps_v_sums_activity_types(db):
                 "activity_type": "running",
                 "distance": 300.0,
                 "steps": 200,
+                "active_calories": 30,
             },
         ],
     )
     db.conn.commit()
-    row = db.conn.execute("SELECT total_distance_m, total_steps FROM daily_steps_v").fetchone()
+    row = db.conn.execute(
+        "SELECT total_distance_m, total_steps, total_active_calories FROM daily_steps_v"
+    ).fetchone()
     assert row["total_distance_m"] == 800.0
     assert row["total_steps"] == 600
+    assert row["total_active_calories"] == 50
 
 
 def test_sleep_assessment_v_tz_offset(db):
@@ -197,6 +203,19 @@ def test_sleep_assessment_v_tz_offset(db):
     assert row["tz_offset_seconds"] == -14400
     assert row["sleep_start"] == 100000
     assert row["sleep_end"] == 130000
+
+
+def test_sleep_hours_exclude_time_awake(db):
+    db.log_import("s1", "/Sleep/x.fit", "Sleep_x", "Sleep", 10, 1)
+    db.insert_rows("sleep_assessment", [{"file_hash": "s1", "overall_sleep_score": 80}])
+    levels = [(0, "light"), (3600, "awake"), (5400, "deep"), (9000, "rem"), (12600, "awake")]
+    db.insert_rows(
+        "sleep_level",
+        [{"file_hash": "s1", "timestamp": ts, "sleep_level": level} for ts, level in levels],
+    )
+    db.conn.commit()
+    row = db.conn.execute("SELECT sleep_hours FROM sleep_assessment_v").fetchone()
+    assert row["sleep_hours"] == 3.0
 
 
 def test_session_v_weather_join_matches_hour(tmp_path):

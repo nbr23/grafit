@@ -479,7 +479,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "purple",
+            "fixedColor": "dark-blue",
             "mode": "fixed"
           },
           "mappings": [],
@@ -527,9 +527,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN deep_minutes >= 60 THEN printf('%dh %02dm', deep_minutes/60, deep_minutes%60) ELSE deep_minutes||'m' END AS \"Deep\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Deep\"\nFROM (\n  SELECT CAST(ROUND(deep_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
           "queryType": "",
-          "rawQueryText": "SELECT CASE WHEN deep_minutes >= 60 THEN printf('%dh %02dm', deep_minutes/60, deep_minutes%60) ELSE deep_minutes||'m' END AS \"Deep\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Deep\"\nFROM (\n  SELECT CAST(ROUND(deep_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
           "refId": "A"
         }
       ],
@@ -592,9 +592,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN light_minutes >= 60 THEN printf('%dh %02dm', light_minutes/60, light_minutes%60) ELSE light_minutes||'m' END AS \"Light\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Light\"\nFROM (\n  SELECT CAST(ROUND(light_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
           "queryType": "",
-          "rawQueryText": "SELECT CASE WHEN light_minutes >= 60 THEN printf('%dh %02dm', light_minutes/60, light_minutes%60) ELSE light_minutes||'m' END AS \"Light\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Light\"\nFROM (\n  SELECT CAST(ROUND(light_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
           "refId": "A"
         }
       ],
@@ -609,7 +609,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "orange",
+            "fixedColor": "purple",
             "mode": "fixed"
           },
           "mappings": [],
@@ -657,9 +657,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN rem_minutes >= 60 THEN printf('%dh %02dm', rem_minutes/60, rem_minutes%60) ELSE rem_minutes||'m' END AS \"REM\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"REM\"\nFROM (\n  SELECT CAST(ROUND(rem_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
           "queryType": "",
-          "rawQueryText": "SELECT CASE WHEN rem_minutes >= 60 THEN printf('%dh %02dm', rem_minutes/60, rem_minutes%60) ELSE rem_minutes||'m' END AS \"REM\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"REM\"\nFROM (\n  SELECT CAST(ROUND(rem_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
           "refId": "A"
         }
       ],
@@ -674,7 +674,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "red",
+            "fixedColor": "orange",
             "mode": "fixed"
           },
           "mappings": [],
@@ -722,9 +722,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN awake_minutes >= 60 THEN printf('%dh %02dm', awake_minutes/60, awake_minutes%60) ELSE awake_minutes||'m' END AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Awake\"\nFROM (\n  SELECT CAST(ROUND(awake_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
           "queryType": "",
-          "rawQueryText": "SELECT CASE WHEN awake_minutes >= 60 THEN printf('%dh %02dm', awake_minutes/60, awake_minutes%60) ELSE awake_minutes||'m' END AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Awake\"\nFROM (\n  SELECT CAST(ROUND(awake_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
           "refId": "A"
         }
       ],
@@ -763,7 +763,7 @@
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "purple",
+                  "fixedColor": "dark-blue",
                   "mode": "fixed"
                 }
               }
@@ -793,7 +793,7 @@
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "orange",
+                  "fixedColor": "purple",
                   "mode": "fixed"
                 }
               }
@@ -808,7 +808,7 @@
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "red",
+                  "fixedColor": "orange",
                   "mode": "fixed"
                 }
               }
@@ -1241,7 +1241,7 @@
             {
               "options": {
                 "deep": {
-                  "color": "purple",
+                  "color": "dark-blue",
                   "index": 0
                 }
               },
@@ -1259,7 +1259,7 @@
             {
               "options": {
                 "rem": {
-                  "color": "orange",
+                  "color": "purple",
                   "index": 2
                 }
               },
@@ -1268,7 +1268,7 @@
             {
               "options": {
                 "awake": {
-                  "color": "red",
+                  "color": "orange",
                   "index": 3
                 }
               },

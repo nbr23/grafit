@@ -205,6 +205,19 @@ def _local_noon(day):
     return f"{noon} - {_utc_offset(noon)}"
 
 
+# The watch can log one night twice, a partial file and then the full one: keep the longest.
+def _longest_recording_of_night(start, end):
+    return f"""(n.local_day IS NULL OR n.file_hash IN (
+  SELECT file_hash FROM (
+    SELECT file_hash, ROW_NUMBER() OVER (
+      PARTITION BY local_day ORDER BY {end} - {start} DESC, file_hash DESC
+    ) AS night_rank
+    FROM nights
+  )
+  WHERE night_rank = 1
+))"""
+
+
 def generate_extension_tables():
     return """CREATE TABLE IF NOT EXISTS weather_hourly (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -271,6 +284,9 @@ def generate_views():
     {_utc_offset("ps.timestamp")})"""
     nap_start_offset = f"COALESCE(ne.start_timezone_offset * 60, {_utc_offset('ne.start_time')})"
     nap_end_offset = f"COALESCE(ne.end_timezone_offset * 60, {_utc_offset('ne.end_time')})"
+    sleep_transitions = """SELECT sl.file_hash, sl.timestamp, sl.sleep_level,
+    LEAD(sl.timestamp) OVER (PARTITION BY sl.file_hash ORDER BY sl.timestamp) AS next_ts
+  FROM sleep_level sl"""
     return f"""DROP VIEW IF EXISTS record_v;
 CREATE VIEW record_v AS
 SELECT r.*, il.file_id FROM record r
@@ -328,20 +344,34 @@ JOIN _import_log il ON l.file_hash = il.file_hash;
 
 DROP VIEW IF EXISTS sleep_assessment_v;
 CREATE VIEW sleep_assessment_v AS
-WITH base AS (
+WITH transitions AS (
+  {sleep_transitions}
+),
+asleep AS (
+  SELECT file_hash, SUM(next_ts - timestamp) / 3600.0 AS hours
+  FROM transitions
+  WHERE next_ts IS NOT NULL AND sleep_level IN ('light', 'deep', 'rem')
+  GROUP BY file_hash
+),
+base AS (
   SELECT sa.*, il.file_id,
     MIN(sl.timestamp) AS sleep_start,
     MAX(sl.timestamp) AS sleep_end,
-    (MAX(sl.timestamp) - MIN(sl.timestamp)) / 3600.0 AS sleep_hours
+    a.hours AS sleep_hours
   FROM sleep_assessment sa
   JOIN _import_log il ON sa.file_hash = il.file_hash
+  LEFT JOIN asleep a ON sa.file_hash = a.file_hash
   LEFT JOIN sleep_level sl ON sa.file_hash = sl.file_hash
   GROUP BY sa.id
+),
+nights AS (
+  SELECT b.*,
+    {_utc_offset("b.sleep_end")} AS tz_offset_seconds,
+    {_local_date("b.sleep_end")} AS local_day
+  FROM base b
 )
-SELECT b.*,
-  {_utc_offset("b.sleep_end")} AS tz_offset_seconds,
-  {_local_date("b.sleep_end")} AS local_day
-FROM base b;
+SELECT n.* FROM nights n
+WHERE {_longest_recording_of_night("sleep_start", "sleep_end")};
 
 DROP VIEW IF EXISTS local_day_v;
 CREATE VIEW local_day_v AS
@@ -378,12 +408,14 @@ CREATE VIEW daily_steps_v AS
 WITH samples AS (
   -- the watch writes each day's final counters at the next local midnight
   SELECT {_local_date("timestamp", " - 1")} AS day,
-    activity_type, distance, steps
+    activity_type, distance, steps, active_calories
   FROM monitoring
-  WHERE timestamp IS NOT NULL AND (distance IS NOT NULL OR steps IS NOT NULL)
+  WHERE timestamp IS NOT NULL
+    AND (distance IS NOT NULL OR steps IS NOT NULL OR active_calories IS NOT NULL)
 ),
 per_type AS (
-  SELECT day, activity_type, MAX(distance) AS dist, MAX(steps) AS steps
+  SELECT day, activity_type,
+    MAX(distance) AS dist, MAX(steps) AS steps, MAX(active_calories) AS active_calories
   FROM samples
   GROUP BY day, activity_type
 )
@@ -391,7 +423,8 @@ SELECT day,
   {_local_noon("day")} AS day_timestamp,
   SUM(dist) / 1000.0 AS total_distance_km,
   SUM(dist) AS total_distance_m,
-  SUM(steps) AS total_steps
+  SUM(steps) AS total_steps,
+  SUM(active_calories) AS total_active_calories
 FROM per_type
 GROUP BY day;
 
@@ -439,9 +472,7 @@ WHERE ne.start_time IS NOT NULL AND ne.end_time IS NOT NULL;
 DROP VIEW IF EXISTS sleep_stage_totals_v;
 CREATE VIEW sleep_stage_totals_v AS
 WITH transitions AS (
-  SELECT sl.file_hash, sl.timestamp, sl.sleep_level,
-    LEAD(sl.timestamp) OVER (PARTITION BY sl.file_hash ORDER BY sl.timestamp) AS next_ts
-  FROM sleep_level sl
+  {sleep_transitions}
 ),
 totals AS (
   SELECT t.file_hash, il.file_id,
@@ -455,12 +486,18 @@ totals AS (
   JOIN _import_log il ON t.file_hash = il.file_hash
   WHERE t.next_ts IS NOT NULL
   GROUP BY t.file_hash, il.file_id
+),
+nights AS (
+  SELECT totals.*, woke.at AS woke_at, {_local_date("woke.at")} AS local_day
+  FROM totals
+  JOIN (
+    SELECT file_hash, MAX(timestamp) AS at FROM sleep_level GROUP BY file_hash
+  ) woke ON woke.file_hash = totals.file_hash
 )
-SELECT totals.*, {_local_date("woke.at")} AS local_day
-FROM totals
-JOIN (
-  SELECT file_hash, MAX(timestamp) AS at FROM sleep_level GROUP BY file_hash
-) woke ON woke.file_hash = totals.file_hash;
+SELECT n.file_hash, n.file_id, n.sleep_start, n.sleep_end,
+  n.deep_minutes, n.light_minutes, n.rem_minutes, n.awake_minutes, n.local_day
+FROM nights n
+WHERE {_longest_recording_of_night("sleep_start", "woke_at")};
 
 DROP VIEW IF EXISTS body_battery_v;
 CREATE VIEW body_battery_v AS

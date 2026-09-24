@@ -380,7 +380,7 @@
               }
             ]
           },
-          "unit": "bmp"
+          "unit": "bpm"
         },
         "overrides": []
       },
@@ -942,7 +942,7 @@
               }
             ]
           },
-          "unit": "short"
+          "unit": "bpm"
         },
         "overrides": []
       },
@@ -1169,9 +1169,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0)) * 2 as cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "queryText": "SELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0))\n    * CASE WHEN (SELECT sport FROM session_v WHERE file_id = '$activity' LIMIT 1)\n        IN ('running', 'walking', 'hiking') THEN 2 ELSE 1 END as cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
           "queryType": "table",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0)) * 2 as cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "rawQueryText": "SELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0))\n    * CASE WHEN (SELECT sport FROM session_v WHERE file_id = '$activity' LIMIT 1)\n        IN ('running', 'walking', 'hiking') THEN 2 ELSE 1 END as cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1180,7 +1180,7 @@
           ]
         }
       ],
-      "title": "Run Cadence",
+      "title": "Cadence",
       "type": "timeseries"
     },
     {

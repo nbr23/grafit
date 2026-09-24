@@ -74,9 +74,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(*) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "queryText": "SELECT COUNT(*) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "table",
-          "rawQueryText": "SELECT COUNT(*) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "rawQueryText": "SELECT COUNT(*) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -135,9 +135,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(DISTINCT icao24) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "queryText": "SELECT COUNT(DISTINCT icao24) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "table",
-          "rawQueryText": "SELECT COUNT(DISTINCT icao24) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "rawQueryText": "SELECT COUNT(DISTINCT icao24) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -196,9 +196,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(DISTINCT aircraft_type) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "queryText": "SELECT COUNT(DISTINCT aircraft_type) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "table",
-          "rawQueryText": "SELECT COUNT(DISTINCT aircraft_type) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "rawQueryText": "SELECT COUNT(DISTINCT aircraft_type) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -257,9 +257,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(DISTINCT operator) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND operator IS NOT NULL;",
+          "queryText": "SELECT COUNT(DISTINCT operator) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND operator IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "table",
-          "rawQueryText": "SELECT COUNT(DISTINCT operator) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND operator IS NOT NULL;",
+          "rawQueryText": "SELECT COUNT(DISTINCT operator) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND operator IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -318,9 +318,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(DISTINCT route) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND route IS NOT NULL;",
+          "queryText": "SELECT COUNT(DISTINCT route) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND route IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "table",
-          "rawQueryText": "SELECT COUNT(DISTINCT route) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND route IS NOT NULL;",
+          "rawQueryText": "SELECT COUNT(DISTINCT route) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND route IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -381,9 +381,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT MIN(distance_km) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "queryText": "SELECT MIN(distance_km) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "table",
-          "rawQueryText": "SELECT MIN(distance_km) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "rawQueryText": "SELECT MIN(distance_km) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -444,9 +444,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT MAX(distance_km) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "queryText": "SELECT MAX(distance_km) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "table",
-          "rawQueryText": "SELECT MAX(distance_km) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "rawQueryText": "SELECT MAX(distance_km) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -507,9 +507,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT MAX(altitude_m) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "queryText": "SELECT MAX(altitude_m) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "queryType": "table",
-          "rawQueryText": "SELECT MAX(altitude_m) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end';",
+          "rawQueryText": "SELECT MAX(altitude_m) AS v FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND timestamp BETWEEN $__from/1000 AND $__to/1000;",
           "refId": "A"
         }
       ],
@@ -829,9 +829,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT operator AS \"Operator\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND operator IS NOT NULL GROUP BY operator ORDER BY 2 DESC LIMIT 10;",
+          "queryText": "SELECT operator AS \"Operator\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND operator IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000 GROUP BY operator ORDER BY 2 DESC LIMIT 10;",
           "queryType": "table",
-          "rawQueryText": "SELECT operator AS \"Operator\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND operator IS NOT NULL GROUP BY operator ORDER BY 2 DESC LIMIT 10;",
+          "rawQueryText": "SELECT operator AS \"Operator\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND operator IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000 GROUP BY operator ORDER BY 2 DESC LIMIT 10;",
           "refId": "A"
         }
       ],
@@ -896,9 +896,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COALESCE(NULLIF(MAX(description),''), aircraft_type) AS \"Type\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_type IS NOT NULL GROUP BY aircraft_type ORDER BY 2 DESC LIMIT 10;",
+          "queryText": "SELECT COALESCE(NULLIF(MAX(description),''), aircraft_type) AS \"Type\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_type IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000 GROUP BY aircraft_type ORDER BY 2 DESC LIMIT 10;",
           "queryType": "table",
-          "rawQueryText": "SELECT COALESCE(NULLIF(MAX(description),''), aircraft_type) AS \"Type\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_type IS NOT NULL GROUP BY aircraft_type ORDER BY 2 DESC LIMIT 10;",
+          "rawQueryText": "SELECT COALESCE(NULLIF(MAX(description),''), aircraft_type) AS \"Type\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND aircraft_type IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000 GROUP BY aircraft_type ORDER BY 2 DESC LIMIT 10;",
           "refId": "A"
         }
       ],
@@ -963,9 +963,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT route AS \"Route\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND route IS NOT NULL GROUP BY route ORDER BY 2 DESC LIMIT 10;",
+          "queryText": "SELECT route AS \"Route\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND route IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000 GROUP BY route ORDER BY 2 DESC LIMIT 10;",
           "queryType": "table",
-          "rawQueryText": "SELECT route AS \"Route\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND route IS NOT NULL GROUP BY route ORDER BY 2 DESC LIMIT 10;",
+          "rawQueryText": "SELECT route AS \"Route\", COUNT(*) AS \"Sightings\" FROM plane_sighting_v WHERE lap_trigger IS NOT 'session_end' AND route IS NOT NULL AND timestamp BETWEEN $__from/1000 AND $__to/1000 GROUP BY route ORDER BY 2 DESC LIMIT 10;",
           "refId": "A"
         }
       ],
