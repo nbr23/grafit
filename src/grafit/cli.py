@@ -56,7 +56,6 @@ def cmd_import(args):
             source,
             force=args.force,
             recursive=not args.no_recursive,
-            fetch_weather=args.fetch_weather,
         )
 
         print(f"Processed: {result.files_processed}")
@@ -65,7 +64,6 @@ def cmd_import(args):
         print(f"Failed:    {result.files_failed}")
         print(f"Messages:  {result.total_messages}")
         if args.fetch_weather:
-            print(f"Weather:   {result.total_weather_rows} rows from new imports")
             weather.backfill(db)
         untimed = db.monitoring_rows_missing_timestamp()
         if untimed:
@@ -178,7 +176,7 @@ def main():
     p_import.add_argument(
         "--fetch-weather",
         action="store_true",
-        help="Fetch historical weather (Open-Meteo) for each session's start coords/date",
+        help="After importing, fetch historical weather (Open-Meteo) for sessions missing it",
     )
     p_import.set_defaults(func=cmd_import)
 

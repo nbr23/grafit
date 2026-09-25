@@ -10,7 +10,6 @@ class ImportResult:
     message_count: int = 0
     tables_affected: list[str] = field(default_factory=list)
     error_message: str | None = None
-    weather_rows: int = 0
 
     @property
     def skipped(self):
@@ -28,7 +27,6 @@ class BatchImportResult:
     files_skipped: int = 0
     files_failed: int = 0
     total_messages: int = 0
-    total_weather_rows: int = 0
     results: list[ImportResult] = field(default_factory=list)
 
     def add(self, result: ImportResult):
@@ -37,7 +35,6 @@ class BatchImportResult:
         if result.status == "success":
             self.files_imported += 1
             self.total_messages += result.message_count
-            self.total_weather_rows += result.weather_rows
         elif result.status == "skipped":
             self.files_skipped += 1
         else:

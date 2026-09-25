@@ -311,6 +311,7 @@ SELECT s.*, il.file_id,
    WHERE wh.file_hash = s.file_hash
      AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
      AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
+     AND wh.temperature_c IS NOT NULL
   ) AS weather_temperature_c,
   (SELECT SUM(wh.apparent_temperature_c * (
        MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
@@ -323,6 +324,7 @@ SELECT s.*, il.file_id,
    WHERE wh.file_hash = s.file_hash
      AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
      AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
+     AND wh.apparent_temperature_c IS NOT NULL
   ) AS weather_apparent_temperature_c,
   (SELECT SUM(wh.relativehumidity_pct * (
        MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
@@ -335,6 +337,7 @@ SELECT s.*, il.file_id,
    WHERE wh.file_hash = s.file_hash
      AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
      AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
+     AND wh.relativehumidity_pct IS NOT NULL
   ) AS weather_relativehumidity_pct
 FROM session s
 JOIN _import_log il ON s.file_hash = il.file_hash;
