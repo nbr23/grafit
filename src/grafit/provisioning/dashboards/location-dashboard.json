@@ -19,7 +19,22 @@
   "fiscalYearStartMonth": 0,
   "graphTooltip": 2,
   "id": null,
-  "links": [],
+  "links": [
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [
+        "grafit"
+      ],
+      "targetBlank": false,
+      "title": "GraFIT",
+      "tooltip": "",
+      "type": "dashboards",
+      "url": ""
+    }
+  ],
   "liveNow": false,
   "panels": [
     {
@@ -380,6 +395,7 @@
   "schemaVersion": 38,
   "style": "dark",
   "tags": [
+    "grafit",
     "garmin",
     "location",
     "gps"

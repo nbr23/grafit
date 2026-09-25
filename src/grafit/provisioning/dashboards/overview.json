@@ -19,7 +19,22 @@
   "fiscalYearStartMonth": 0,
   "graphTooltip": 2,
   "id": null,
-  "links": [],
+  "links": [
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [
+        "grafit"
+      ],
+      "targetBlank": false,
+      "title": "GraFIT",
+      "tooltip": "",
+      "type": "dashboards",
+      "url": ""
+    }
+  ],
   "liveNow": false,
   "panels": [
     {
@@ -89,7 +104,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -105,10 +120,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(resting_hr) as \"Avg Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT day_timestamp as time,\n  resting_hr as \"Avg Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(resting_hr) as \"Avg Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT day_timestamp as time,\n  resting_hr as \"Avg Resting HR\"\nFROM daily_resting_hr_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Resting HR",
@@ -161,7 +180,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -177,10 +196,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(weekly_average) as \"Avg HRV\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT timestamp as time,\n  weekly_average as \"Avg HRV\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(weekly_average) as \"Avg HRV\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT timestamp as time,\n  weekly_average as \"Avg HRV\"\nFROM hrv_status_summary\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg HRV",
@@ -226,7 +249,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "fields": "",
           "values": false
@@ -242,10 +265,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(total_distance_km) as \"Total Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT day_timestamp as time,\n  total_distance_km as \"Total Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(total_distance_km) as \"Total Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT day_timestamp as time,\n  total_distance_km as \"Total Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Total Distance",
@@ -291,7 +318,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -307,10 +334,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(total_distance_km) as \"Avg Daily Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT day_timestamp as time,\n  total_distance_km as \"Avg Daily Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(total_distance_km) as \"Avg Daily Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT day_timestamp as time,\n  total_distance_km as \"Avg Daily Distance\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Daily Distance",
@@ -363,7 +394,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -379,10 +410,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(overall_sleep_score) as \"Avg Sleep Score\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  overall_sleep_score as \"Avg Sleep Score\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(overall_sleep_score) as \"Avg Sleep Score\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  overall_sleep_score as \"Avg Sleep Score\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Sleep Score",
@@ -427,7 +462,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -443,10 +478,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(total_active_calories) as \"Avg Active Calories\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT day_timestamp as time,\n  total_active_calories as \"Avg Active Calories\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(total_active_calories) as \"Avg Active Calories\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT day_timestamp as time,\n  total_active_calories as \"Avg Active Calories\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Active Calories",
@@ -492,7 +531,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "fields": "",
           "values": false
@@ -508,10 +547,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(total_ascent) as \"Total Elevation\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT MIN(timestamp) as time,\n  SUM(total_ascent) as \"Total Elevation\"\nFROM session_v\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(local_start_time, 'unixepoch', 'weekday 0', '-6 days')\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(total_ascent) as \"Total Elevation\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT MIN(timestamp) as time,\n  SUM(total_ascent) as \"Total Elevation\"\nFROM session_v\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(local_start_time, 'unixepoch', 'weekday 0', '-6 days')\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Total Elevation",
@@ -555,7 +598,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "fields": "",
           "values": false
@@ -571,10 +614,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(*) as \"Activities\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT MIN(timestamp) as time,\n  COUNT(*) as \"Activities\"\nFROM session_v\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(local_start_time, 'unixepoch', 'weekday 0', '-6 days')\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT COUNT(*) as \"Activities\"\nFROM session\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT MIN(timestamp) as time,\n  COUNT(*) as \"Activities\"\nFROM session_v\nWHERE timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(local_start_time, 'unixepoch', 'weekday 0', '-6 days')\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Total Activities",
@@ -838,7 +885,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
           "custom": {
             "axisCenteredZero": false,
@@ -848,7 +895,7 @@
             "barAlignment": 0,
             "drawStyle": "line",
             "fillOpacity": 10,
-            "gradientMode": "none",
+            "gradientMode": "scheme",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -869,20 +916,53 @@
             },
             "thresholdsStyle": {
               "mode": "off"
-            }
+            },
+            "axisSoftMin": 0,
+            "axisSoftMax": 100
           },
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "blue",
                 "value": null
+              },
+              {
+                "color": "light-orange",
+                "value": 26
+              },
+              {
+                "color": "orange",
+                "value": 51
+              },
+              {
+                "color": "dark-orange",
+                "value": 76
               }
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Max Stress"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -1178,7 +1258,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -1194,10 +1274,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(overall_sleep_score) as \"Avg Sleep Score\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  overall_sleep_score as \"Avg Sleep Score\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(overall_sleep_score) as \"Avg Sleep Score\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  overall_sleep_score as \"Avg Sleep Score\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Sleep Score",
@@ -1251,7 +1335,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -1267,10 +1351,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(sleep_hours) as \"Avg Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  sleep_hours as \"Avg Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(sleep_hours) as \"Avg Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  sleep_hours as \"Avg Sleep\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Sleep Duration",
@@ -1308,7 +1396,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -1324,10 +1412,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(deep_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes, 0)) as \"Avg Deep %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  deep_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes, 0) as \"Avg Deep %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(deep_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes, 0)) as \"Avg Deep %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  deep_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes, 0) as \"Avg Deep %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Deep %",
@@ -1365,7 +1457,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -1381,10 +1473,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(rem_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes, 0)) as \"Avg REM %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  rem_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes, 0) as \"Avg REM %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(rem_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes, 0)) as \"Avg REM %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  rem_minutes * 100.0 / NULLIF(deep_minutes + light_minutes + rem_minutes, 0) as \"Avg REM %\"\nFROM sleep_stage_totals_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg REM %",
@@ -1437,7 +1533,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -1453,10 +1549,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(awakenings_count) as \"Avg Awakenings\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  awakenings_count as \"Avg Awakenings\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(awakenings_count) as \"Avg Awakenings\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  awakenings_count as \"Avg Awakenings\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Awakenings",
@@ -1478,16 +1578,20 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": 0
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "light-orange",
+                "value": 26
               },
               {
                 "color": "orange",
-                "value": 25
+                "value": 51
               },
               {
-                "color": "red",
-                "value": 40
+                "color": "dark-orange",
+                "value": 76
               }
             ]
           }
@@ -1509,7 +1613,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -1525,10 +1629,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(average_stress_during_sleep) as \"Avg Stress\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  average_stress_during_sleep as \"Avg Stress\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(average_stress_during_sleep) as \"Avg Stress\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  average_stress_during_sleep as \"Avg Stress\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Stress (Sleep)",
@@ -1580,7 +1688,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -1596,10 +1704,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(sleep_recovery_score) as \"Avg Recovery\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  sleep_recovery_score as \"Avg Recovery\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(sleep_recovery_score) as \"Avg Recovery\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  sleep_recovery_score as \"Avg Recovery\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Recovery",
@@ -1651,7 +1763,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -1667,10 +1779,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(sleep_restlessness_score) as \"Avg Restlessness\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT sleep_end as time,\n  sleep_restlessness_score as \"Avg Restlessness\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(sleep_restlessness_score) as \"Avg Restlessness\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT sleep_end as time,\n  sleep_restlessness_score as \"Avg Restlessness\"\nFROM sleep_assessment_v\nWHERE sleep_end BETWEEN $__from/1000 AND $__to/1000\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Restlessness",
@@ -2215,8 +2331,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "fixed",
-            "fixedColor": "yellow"
+            "mode": "thresholds"
           },
           "custom": {
             "axisCenteredZero": false,
@@ -2226,7 +2341,7 @@
             "barAlignment": 0,
             "drawStyle": "line",
             "fillOpacity": 10,
-            "gradientMode": "none",
+            "gradientMode": "scheme",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -2247,7 +2362,9 @@
             },
             "thresholdsStyle": {
               "mode": "off"
-            }
+            },
+            "axisSoftMin": 0,
+            "axisSoftMax": 100
           },
           "decimals": 1,
           "mappings": [],
@@ -2255,8 +2372,20 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "blue",
                 "value": null
+              },
+              {
+                "color": "light-orange",
+                "value": 26
+              },
+              {
+                "color": "orange",
+                "value": 51
+              },
+              {
+                "color": "dark-orange",
+                "value": 76
               }
             ]
           }
@@ -2342,7 +2471,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "fields": "",
           "values": false
@@ -2358,10 +2487,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT MIN(start_time) as time,\n  COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(local_start_time, 'unixepoch', 'weekday 0', '-6 days')\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT MIN(start_time) as time,\n  COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(local_start_time, 'unixepoch', 'weekday 0', '-6 days')\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Total Naps",
@@ -2407,7 +2540,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -2423,10 +2556,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(nap_duration_minutes) * 60 as \"Avg Nap\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT start_time as time,\n  nap_duration_minutes * 60 as \"Avg Nap\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nORDER BY start_time;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(nap_duration_minutes) * 60 as \"Avg Nap\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT start_time as time,\n  nap_duration_minutes * 60 as \"Avg Nap\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nORDER BY start_time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Nap Duration",
@@ -2472,7 +2609,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "fields": "",
           "values": false
@@ -2488,10 +2625,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Total Nap Time\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT MIN(start_time) as time,\n  SUM(nap_duration_minutes) * 60 as \"Total Nap Time\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(local_start_time, 'unixepoch', 'weekday 0', '-6 days')\nORDER BY time;",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Total Nap Time\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT MIN(start_time) as time,\n  SUM(nap_duration_minutes) * 60 as \"Total Nap Time\"\nFROM nap_event_v\nWHERE start_time BETWEEN $__from/1000 AND $__to/1000\nGROUP BY date(local_start_time, 'unixepoch', 'weekday 0', '-6 days')\nORDER BY time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Total Nap Time",
@@ -3171,7 +3312,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "fields": "",
           "values": false
@@ -3187,10 +3328,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(total_steps) as \"Total Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT day_timestamp as time,\n  total_steps as \"Total Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(total_steps) as \"Total Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT day_timestamp as time,\n  total_steps as \"Total Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Total Steps",
@@ -3235,7 +3380,7 @@
         "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "mean"
           ],
           "fields": "",
           "values": false
@@ -3251,10 +3396,14 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(total_steps) as \"Avg Daily Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
+          "queryText": "SELECT day_timestamp as time,\n  total_steps as \"Avg Daily Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(total_steps) as \"Avg Daily Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000;",
-          "refId": "A"
+          "rawQueryText": "SELECT day_timestamp as time,\n  total_steps as \"Avg Daily Steps\"\nFROM daily_steps_v\nWHERE day_timestamp BETWEEN $__from/1000 AND $__to/1000\nORDER BY day_timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
         }
       ],
       "title": "Avg Daily Steps",
@@ -3353,6 +3502,7 @@
   "schemaVersion": 38,
   "style": "dark",
   "tags": [
+    "grafit",
     "garmin",
     "health",
     "overview",

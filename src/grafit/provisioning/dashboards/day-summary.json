@@ -31,6 +31,20 @@
       "tooltip": "Overnight summary for the same day",
       "type": "link",
       "url": "/d/overnight-summary"
+    },
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [
+        "grafit"
+      ],
+      "targetBlank": false,
+      "title": "GraFIT",
+      "tooltip": "",
+      "type": "dashboards",
+      "url": ""
     }
   ],
   "liveNow": false,
@@ -199,16 +213,20 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": 0
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "light-orange",
+                "value": 26
               },
               {
                 "color": "orange",
-                "value": 25
+                "value": 51
               },
               {
-                "color": "red",
-                "value": 50
+                "color": "dark-orange",
+                "value": 76
               }
             ]
           }
@@ -271,16 +289,20 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": 0
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "light-orange",
+                "value": 26
               },
               {
                 "color": "orange",
-                "value": 50
+                "value": 51
               },
               {
-                "color": "red",
-                "value": 75
+                "color": "dark-orange",
+                "value": 76
               }
             ]
           }
@@ -579,16 +601,20 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": 0
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "light-orange",
+                "value": 26
               },
               {
                 "color": "orange",
-                "value": 50
+                "value": 51
               },
               {
-                "color": "red",
-                "value": 75
+                "color": "dark-orange",
+                "value": 76
               }
             ]
           }
@@ -919,6 +945,7 @@
   "refresh": "",
   "schemaVersion": 39,
   "tags": [
+    "grafit",
     "day",
     "summary"
   ],
