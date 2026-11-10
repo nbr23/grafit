@@ -12,12 +12,21 @@ from grafit.db import Database, write_lock
 from grafit.importer import import_directory
 from grafit.schema import generate_full_schema
 
+# 1 is an unhandled crash and 2 an argparse usage error; this is the one cron should alert on
+EXIT_FILES_FAILED = 3
+
 
 def get_version():
     try:
         return version("grafit")
     except PackageNotFoundError:
         return "unknown"
+
+
+def _require_existing_db(db_path):
+    if not db_path.exists():
+        print(f"Database not found: {db_path}", file=sys.stderr)
+        sys.exit(1)
 
 
 def cmd_generate_schema(args):
@@ -93,10 +102,12 @@ def cmd_import(args):
         for r in result.results:
             if r.failed:
                 print(f"  ERROR: {r.file_path}: {r.error_message}")
+        sys.exit(EXIT_FILES_FAILED)
 
 
 def cmd_stats(args):
     db_path = Path(args.db_path)
+    _require_existing_db(db_path)
     with Database(db_path) as db:
         stats = db.get_stats()
         raw = db.raw_message_stats() if db.table_columns("_raw_message") else []
@@ -119,7 +130,11 @@ def cmd_stats(args):
 
 def cmd_purge(args):
     db_path = Path(args.db_path)
+    _require_existing_db(db_path)
     with write_lock(db_path), Database(db_path) as db:
+        if not db.table_columns("_import_log"):
+            print(f"Not a grafit database: {db_path}", file=sys.stderr)
+            sys.exit(1)
         count = db.purge_file(args.file_hash)
     print(f"Purged {count} rows for hash {args.file_hash}")
 

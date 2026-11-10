@@ -376,6 +376,10 @@ def _normalize_batch(rows):
             row.setdefault(key, None)
 
 
+def _is_hidden(relative_path):
+    return any(part.startswith(".") for part in relative_path.parts)
+
+
 def import_directory(db, path, force=False, recursive=True):
     path = Path(path)
     if not path.exists():
@@ -392,6 +396,9 @@ def import_directory(db, path, force=False, recursive=True):
 
     batch = BatchImportResult()
     for fp in fit_files:
+        if _is_hidden(fp.relative_to(path)):
+            logger.debug("Skipping hidden %s", fp)
+            continue
         if fp.suffix.lower() == ".fit":
             result = import_file(db, fp, force)
             batch.add(result)

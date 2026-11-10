@@ -145,6 +145,27 @@ def test_import_directory(db, sample_fit):
     assert result.files_imported > 0
 
 
+def test_import_directory_skips_hidden_paths(db, sample_fit):
+    (sample_fit.parent / f"._{sample_fit.name}").write_bytes(b"\x00\x05\x16\x07Mac OS X")
+    hidden = sample_fit.parent.parent / ".Trashes" / "copy.fit"
+    hidden.parent.mkdir()
+    hidden.write_bytes(sample_fit.read_bytes())
+
+    result = import_directory(db, sample_fit.parent.parent)
+
+    assert result.files_processed == 1
+    assert result.files_failed == 0
+    assert [r.file_path for r in result.results] == [str(sample_fit)]
+
+
+def test_import_directory_under_a_hidden_root(db, sample_fit, tmp_path):
+    root = tmp_path / ".mnt" / "GARMIN"
+    root.mkdir(parents=True)
+    (root / sample_fit.name).write_bytes(sample_fit.read_bytes())
+
+    assert import_directory(db, root).files_imported == 1
+
+
 def test_views_after_import(db, sample_fit):
     import_file(db, sample_fit)
     cursor = db.conn.execute("SELECT file_id, sport FROM session_v LIMIT 1")

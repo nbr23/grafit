@@ -1,9 +1,11 @@
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent.parent
 SAMPLE_FIT = PROJECT_ROOT / "data" / "GARMIN" / "Activity" / "2024-01-04-13-20-43.fit"
+FIXTURE_FIT = Path(__file__).parent / "fixtures" / "sample.fit"
 
 
 def _run(*args):
@@ -52,3 +54,49 @@ def test_purge(tmp_path):
     _run("import", str(SAMPLE_FIT), str(db_path))
     result = _run("purge", str(db_path), "--file-hash", "nonexistent")
     assert result.returncode == 0
+
+
+def test_import_exits_3_when_a_file_fails(tmp_path):
+    source = tmp_path / "GARMIN"
+    source.mkdir()
+    (source / "bad.fit").write_bytes(b"not a fit file")
+    result = _run("import", str(source), str(tmp_path / "test.db"))
+    assert result.returncode == 3
+    assert "Failed:    1" in result.stdout
+    assert "ERROR:" in result.stdout
+
+
+def test_import_exits_0_when_every_file_imports(tmp_path):
+    source = tmp_path / "GARMIN"
+    source.mkdir()
+    (source / "sample.fit").write_bytes(FIXTURE_FIT.read_bytes())
+    (source / "._sample.fit").write_bytes(b"\x00\x05\x16\x07Mac OS X")
+    result = _run("import", str(source), str(tmp_path / "test.db"))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Imported:  1" in result.stdout
+    assert "Failed:    0" in result.stdout
+
+
+def test_stats_on_missing_database_creates_nothing(tmp_path):
+    db_path = tmp_path / "typo.db"
+    result = _run("stats", str(db_path))
+    assert result.returncode == 1
+    assert "Database not found" in result.stderr
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_purge_on_missing_database_creates_nothing(tmp_path):
+    db_path = tmp_path / "typo.db"
+    result = _run("purge", str(db_path), "--file-hash", "x")
+    assert result.returncode == 1
+    assert "Database not found" in result.stderr
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_purge_on_non_grafit_database(tmp_path):
+    db_path = tmp_path / "other.db"
+    sqlite3.connect(db_path).close()
+    result = _run("purge", str(db_path), "--file-hash", "x")
+    assert result.returncode == 1
+    assert "Not a grafit database" in result.stderr
+    assert "Traceback" not in result.stderr
