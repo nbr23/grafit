@@ -63,6 +63,11 @@ def cmd_import(args):
         print(f"Skipped:   {result.files_skipped}")
         print(f"Failed:    {result.files_failed}")
         print(f"Messages:  {result.total_messages}")
+        if result.total_unknown_messages:
+            print(
+                f"Raw:       {result.total_unknown_messages} undocumented message(s) "
+                "kept in _raw_message"
+            )
         if args.fetch_weather:
             weather.backfill(db)
         untimed = db.monitoring_rows_missing_timestamp()
@@ -70,6 +75,12 @@ def cmd_import(args):
             print(
                 f"Monitor:   {untimed} row(s) imported by an older grafit have no timestamp "
                 "(re-import the Monitor files with --force)"
+            )
+        legacy = db.imports_without_raw_messages()
+        if legacy:
+            print(
+                f"Raw:       {legacy} file(s) imported by an older grafit may have dropped "
+                "undocumented messages (re-import with --force to keep them)"
             )
 
     if result.files_failed:
@@ -82,6 +93,7 @@ def cmd_stats(args):
     db_path = Path(args.db_path)
     with Database(db_path) as db:
         stats = db.get_stats()
+        raw = db.raw_message_stats() if db.table_columns("_raw_message") else []
 
     if not stats:
         print("No data in database.")
@@ -91,6 +103,12 @@ def cmd_stats(args):
     for name, count in stats.items():
         print(f"  {name:<{max_name}}  {count:>8}")
     print(f"  {'TOTAL':<{max_name}}  {sum(stats.values()):>8}")
+
+    if raw:
+        print("\nUndocumented messages (in _raw_message):")
+        print(f"  {'mesg_num':>8}  {'messages':>8}  {'files':>6}")
+        for mesg_num, messages, files in raw:
+            print(f"  {mesg_num:>8}  {messages:>8}  {files:>6}")
 
 
 def cmd_purge(args):

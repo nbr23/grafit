@@ -72,6 +72,15 @@ def _spec(message_name, field_name):
         raise KeyError(f"{message_name} has no field {field_name!r} in the FIT profile") from None
 
 
+def _global_num(message_name):
+    if message_name in _MESSAGES:
+        return _MESSAGES[message_name][0]
+    prefix, _, num = message_name.partition("_")
+    if prefix == "unknown" and num.isdigit():
+        return int(num)
+    raise KeyError(f"{message_name!r} is not a FIT profile message")
+
+
 def timestamp_16(when):
     return (int(when.timestamp()) - FIT_EPOCH) & 0xFFFF
 
@@ -177,7 +186,7 @@ class FitWriter:
             return local
         self._signatures[message_name] = signature
 
-        global_num = _MESSAGES[message_name][0]
+        global_num = _global_num(message_name)
         header = 0x40 | (0x20 if dev_fields else 0x00) | local
         out = bytearray([header, 0x00, 0x00])
         out += struct.pack("<H", global_num)

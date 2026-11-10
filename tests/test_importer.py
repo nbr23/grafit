@@ -1,3 +1,4 @@
+import json
 import random
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -8,7 +9,7 @@ from fitparse.records import Crc
 
 from grafit import importer, monitoring, plane_spotting
 from grafit.db import Database
-from grafit.demo.fitwrite import FitWriter, timestamp_16
+from grafit.demo.fitwrite import FIT_EPOCH, FitWriter, timestamp_16
 from grafit.demo.generate import FILE_TYPE_LOCATIONS
 from grafit.importer import (
     _convert_value,
@@ -400,3 +401,100 @@ def test_corrupted_files_never_raise_out_of_import(db, sample_fit):
         path = sample_fit.with_name(f"corrupt-{variant:02d}.fit")
         path.write_bytes(_corrupt(original, rng))
         assert import_file(db, path).status in {"success", "error"}
+
+
+def _write_with_undocumented(path, start, samples, every=timedelta(minutes=1)):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", time_created=start)
+    for sample in range(samples):
+        when = start + sample * every
+        writer.add("record", timestamp=when, heart_rate=100 + sample)
+        writer.add("unknown_397", _raw={253: ("uint32", when), 1: ("float32", sample / 2 - 1)})
+        writer.add("unknown_233", _raw={2: ("byte", [128, 0, 1, sample])})
+    return _write(path, writer)
+
+
+def _raw_messages(db, fhash, table="_raw_message"):
+    rows = db.conn.execute(
+        f'SELECT mesg_num, seq, timestamp, fields FROM "{table}" WHERE file_hash = ? ORDER BY seq',
+        (fhash,),
+    )
+    return [(row[0], row[1], row[2], json.loads(row[3])) for row in rows]
+
+
+def _unknown_count(db, fhash):
+    return db.conn.execute(
+        "SELECT unknown_message_count FROM _import_log WHERE file_hash = ?", (fhash,)
+    ).fetchone()[0]
+
+
+def test_undocumented_messages_are_kept_raw(db, tmp_path):
+    path = _write_with_undocumented(tmp_path / "Activity" / "a.fit", T0, 2)
+
+    result = import_file(db, path)
+
+    second = int((T0 + timedelta(minutes=1)).timestamp())
+    fit_time = int(T0.timestamp()) - FIT_EPOCH
+    assert result.unknown_message_count == 4
+    assert "_raw_message" not in result.tables_affected
+    assert _raw_messages(db, result.file_hash) == [
+        (397, 2, int(T0.timestamp()), {"253": ["uint32", fit_time], "1": ["float32", -1.0]}),
+        (233, 3, None, {"2": ["byte", [128, 0, 1, 0]]}),
+        (397, 5, second, {"253": ["uint32", fit_time + 60], "1": ["float32", -0.5]}),
+        (233, 6, None, {"2": ["byte", [128, 0, 1, 1]]}),
+    ]
+    assert _unknown_count(db, result.file_hash) == 4
+    assert db.imports_without_raw_messages() == 0
+    assert db.raw_message_stats() == [(233, 2, 1), (397, 2, 1)]
+
+
+def test_a_relative_timestamp_on_an_undocumented_message_is_not_a_date(db, tmp_path):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
+    writer.add("unknown_397", _raw={253: ("uint32", 1234), 1: ("float32", 1.5)})
+    result = import_file(db, _write(tmp_path / "Activity" / "a.fit", writer))
+
+    assert _raw_messages(db, result.file_hash) == [
+        (397, 1, None, {"253": ["uint32", 1234], "1": ["float32", 1.5]})
+    ]
+
+
+def test_sample_activity_keeps_its_undocumented_messages(db, sample_fit):
+    result = import_file(db, sample_fit)
+
+    stored = [mesg_num for mesg_num, *_ in _raw_messages(db, result.file_hash)]
+    assert len(stored) == result.unknown_message_count == 5
+    assert set(stored) == {22, 79, 140, 141, 147}
+
+
+def test_force_does_not_double_undocumented_messages(db, tmp_path):
+    path = _write_with_undocumented(tmp_path / "Activity" / "a.fit", T0, 3)
+    first = import_file(db, path)
+    before = _raw_messages(db, first.file_hash)
+
+    assert import_file(db, path, force=True).status == "success"
+
+    assert _raw_messages(db, first.file_hash) == before
+    assert _archive_tables(db) == set()
+
+
+def test_a_new_version_archives_the_undocumented_messages_it_covers(db, tmp_path):
+    path = tmp_path / "Activity" / "a.fit"
+    first = import_file(db, _write_with_undocumented(path, T0, 3))
+    second = import_file(db, _write_with_undocumented(path, T0 + timedelta(minutes=1), 3))
+
+    t0 = int(T0.timestamp())
+    live = [(m, ts) for m, _seq, ts, _f in _raw_messages(db, second.file_hash)]
+    assert sorted(live, key=str) == sorted(
+        [(397, t0), (397, t0 + 60), (397, t0 + 120), (397, t0 + 180), *[(233, None)] * 3],
+        key=str,
+    )
+    archived = _raw_messages(db, first.file_hash, "_superseded_raw_message")
+    assert [(m, ts) for m, _seq, ts, _f in archived] == [
+        (233, None),
+        (397, t0 + 60),
+        (233, None),
+        (397, t0 + 120),
+        (233, None),
+    ]
+    assert _count(db, "_raw_message") == {second.file_hash: 7}

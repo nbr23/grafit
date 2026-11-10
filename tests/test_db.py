@@ -332,3 +332,48 @@ def test_init_schema_no_warn_when_unchanged(db, caplog):
     with caplog.at_level(logging.WARNING, logger="grafit.db"):
         db.init_schema()
     assert not any("Schema changed" in r.message for r in caplog.records)
+
+
+def test_purge_file_removes_raw_messages(db):
+    db.insert_rows(
+        "_raw_message",
+        [{"file_hash": "abc", "mesg_num": 397, "seq": 0, "timestamp": 1000, "fields": "{}"}],
+    )
+    db.log_import("abc", "/a.fit", "fid", "Activity", 100, 0, unknown_message_count=1)
+    db.conn.commit()
+
+    db.purge_file("abc")
+    assert db.conn.execute("SELECT COUNT(*) FROM _raw_message").fetchone()[0] == 0
+
+
+def test_init_schema_adds_tracking_columns_without_reporting_drift(tmp_path, caplog):
+    path = tmp_path / "fit.db"
+    with Database(path) as db:
+        db.init_schema()
+        db.conn.execute("DROP TABLE _import_log")
+        db.conn.execute(
+            "CREATE TABLE _import_log (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " file_hash TEXT NOT NULL UNIQUE, file_path TEXT NOT NULL, file_id TEXT NOT NULL,"
+            " file_dir TEXT NOT NULL, file_size INTEGER, imported_at TEXT, message_count INTEGER,"
+            " status TEXT NOT NULL DEFAULT 'success', error_message TEXT)"
+        )
+        db.conn.execute(
+            "INSERT INTO _import_log (file_hash, file_path, file_id, file_dir)"
+            " VALUES ('old', '/a.fit', 'fid', 'Activity')"
+        )
+        db.conn.commit()
+
+    with Database(path) as db, caplog.at_level(logging.WARNING, logger="grafit.db"):
+        assert db.init_schema() == []
+        assert "unknown_message_count" in db.table_columns("_import_log")
+        assert db.imports_without_raw_messages() == 1
+    assert not any("Schema changed" in r.message for r in caplog.records)
+
+
+def test_imports_without_raw_messages_counts_only_legacy_successes(db):
+    db.log_import("legacy", "/a.fit", "a", "Activity", 1, 1)
+    db.log_import("current", "/b.fit", "b", "Activity", 1, 1, unknown_message_count=0)
+    db.log_import("failed", "/c.fit", "c", "Activity", 1, 0, "error", "bad header")
+    db.conn.commit()
+
+    assert db.imports_without_raw_messages() == 1

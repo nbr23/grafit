@@ -131,7 +131,8 @@ def generate_tracking_tables():
     imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S','now')),
     message_count INTEGER,
     status TEXT NOT NULL DEFAULT 'success',
-    error_message TEXT
+    error_message TEXT,
+    unknown_message_count INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx__import_log_file_path ON _import_log(file_path);
 
@@ -153,6 +154,16 @@ CREATE TABLE IF NOT EXISTS _field_overflow (
 );
 CREATE INDEX IF NOT EXISTS idx__field_overflow_file_hash ON _field_overflow(file_hash);
 CREATE INDEX IF NOT EXISTS idx__field_overflow_message_type ON _field_overflow(message_type);
+
+CREATE TABLE IF NOT EXISTS _raw_message (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_hash TEXT NOT NULL,
+    mesg_num INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    timestamp INTEGER,
+    fields TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx__raw_message_file ON _raw_message(file_hash, mesg_num, timestamp);
 
 CREATE TABLE IF NOT EXISTS _tz_offset (
     start_ts INTEGER PRIMARY KEY,
@@ -592,14 +603,14 @@ def message_table_column_specs():
     return specs
 
 
-def extension_table_column_specs():
-    """Column specs for hand-written tables in generate_extension_tables(),
-    derived from that DDL so it can't drift out of sync like message_table_column_specs()."""
+def _ddl_column_specs(ddl):
     conn = sqlite3.connect(":memory:")
     try:
-        conn.executescript(generate_extension_tables())
+        conn.executescript(ddl)
         specs = {}
-        tables = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        tables = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name != 'sqlite_sequence'"
+        ).fetchall()
         for (table,) in tables:
             specs[table] = [
                 (row[1], row[2]) for row in conn.execute(f'PRAGMA table_info("{table}")')
@@ -607,6 +618,17 @@ def extension_table_column_specs():
         return specs
     finally:
         conn.close()
+
+
+def extension_table_column_specs():
+    """Column specs for hand-written tables in generate_extension_tables(),
+    derived from that DDL so it can't drift out of sync like message_table_column_specs()."""
+    return _ddl_column_specs(generate_extension_tables())
+
+
+# Kept out of all_table_column_specs() so tracking columns don't count as schema drift.
+def tracking_table_column_specs():
+    return _ddl_column_specs(generate_tracking_tables())
 
 
 def all_table_column_specs():

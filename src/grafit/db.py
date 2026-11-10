@@ -12,6 +12,7 @@ from grafit.schema import (
     all_table_column_specs,
     generate_full_schema,
     schema_fingerprint,
+    tracking_table_column_specs,
 )
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ PRAGMAS = [
 ]
 
 ARCHIVE_PREFIX = "_superseded_"
+RAW_MESSAGE_TABLE = "_raw_message"
 SET_ASIDE_SUFFIX = ":previous"
 
 
@@ -76,6 +78,7 @@ class Database:
         return self._conn
 
     def init_schema(self):
+        self._add_missing_columns(tracking_table_column_specs())
         added = self.reconcile_columns()
         self.conn.executescript(generate_full_schema())
         self._column_cache.clear()
@@ -96,9 +99,12 @@ class Database:
         return added
 
     def reconcile_columns(self):
+        return self._add_missing_columns(all_table_column_specs())
+
+    def _add_missing_columns(self, specs):
         self._column_cache.clear()
         added = []
-        for table, cols in all_table_column_specs().items():
+        for table, cols in specs.items():
             actual = self.table_columns(table)
             if not actual:
                 continue
@@ -179,7 +185,7 @@ class Database:
 
     def set_aside(self, file_hash):
         staged = file_hash + SET_ASIDE_SUFFIX
-        for table in [*self._tables_holding(file_hash), "_field_overflow"]:
+        for table in [*self._tables_holding(file_hash), "_field_overflow", RAW_MESSAGE_TABLE]:
             if table != "weather_hourly":
                 self.conn.execute(
                     f'UPDATE "{table}" SET file_hash = ? WHERE file_hash = ?', (staged, file_hash)
@@ -194,12 +200,14 @@ class Database:
         # Must precede the message-table fold: once those rows move to new_hash, their
         # overflow rows would look covered and be archived instead of kept.
         folded = self._fold_overflow(old_hash, new_hash, start)
+        folded += self._fold_raw(old_hash, new_hash, start)
         retired = 0
         for table in self._tables_holding(old_hash):
             if "timestamp" in self.table_columns(table):
                 folded += self._fold(table, old_hash, new_hash, start)
             retired += self._retire(table, old_hash, archive)
         retired += self._retire("_field_overflow", old_hash, archive)
+        retired += self._retire(RAW_MESSAGE_TABLE, old_hash, archive)
         self._retire("_import_log", old_hash, archive)
         return folded, retired
 
@@ -240,7 +248,7 @@ class Database:
             self.conn.execute(
                 f'SELECT MIN(timestamp) FROM "{table}" WHERE file_hash = ?', (file_hash,)
             ).fetchone()[0]
-            for table in self._tables_holding(file_hash)
+            for table in [*self._tables_holding(file_hash), RAW_MESSAGE_TABLE]
             if "timestamp" in self.table_columns(table)
         ]
         return min((ts for ts in starts if ts is not None), default=None)
@@ -282,6 +290,19 @@ class Database:
             folded += cursor.rowcount
         return folded
 
+    def _fold_raw(self, old_hash, new_hash, start):
+        cursor = self.conn.execute(
+            f"UPDATE {RAW_MESSAGE_TABLE} SET file_hash = :new WHERE id IN ("
+            f"SELECT o.id FROM {RAW_MESSAGE_TABLE} o"
+            " WHERE o.file_hash = :old AND o.timestamp IS NOT NULL"
+            " AND (:start IS NULL OR o.timestamp < :start)"
+            f" AND NOT EXISTS (SELECT 1 FROM {RAW_MESSAGE_TABLE} n"
+            " WHERE n.file_hash = :new AND n.mesg_num = o.mesg_num"
+            " AND n.timestamp = o.timestamp))",
+            {"old": old_hash, "new": new_hash, "start": start},
+        )
+        return cursor.rowcount
+
     def _retire(self, table, file_hash, archive):
         if archive and self._holds(table, file_hash):
             self._archive(table, file_hash)
@@ -319,11 +340,13 @@ class Database:
         message_count,
         status="success",
         error_message=None,
+        unknown_message_count=None,
     ):
         self.conn.execute(
             """INSERT OR REPLACE INTO _import_log
-            (file_hash, file_path, file_id, file_dir, file_size, message_count, status, error_message)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (file_hash, file_path, file_id, file_dir, file_size, message_count, status,
+             error_message, unknown_message_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 file_hash,
                 file_path,
@@ -333,6 +356,7 @@ class Database:
                 message_count,
                 status,
                 error_message,
+                unknown_message_count,
             ),
         )
 
@@ -351,6 +375,7 @@ class Database:
                     count += cursor.rowcount
             self.conn.execute("DELETE FROM _import_log WHERE file_hash = ?", (file_hash,))
             self.conn.execute("DELETE FROM _field_overflow WHERE file_hash = ?", (file_hash,))
+            self.conn.execute(f"DELETE FROM {RAW_MESSAGE_TABLE} WHERE file_hash = ?", (file_hash,))
             self.refresh_tz_offsets()
         return count
 
@@ -364,6 +389,20 @@ class Database:
             " AND a.timestamp IS NOT NULL AND a.id < m.id)"
         )
         return cursor.fetchone()[0]
+
+    def imports_without_raw_messages(self):
+        cursor = self.conn.execute(
+            "SELECT COUNT(*) FROM _import_log"
+            " WHERE status = 'success' AND unknown_message_count IS NULL"
+        )
+        return cursor.fetchone()[0]
+
+    def raw_message_stats(self):
+        cursor = self.conn.execute(
+            f"SELECT mesg_num, COUNT(*) AS messages, COUNT(DISTINCT file_hash) AS files"
+            f" FROM {RAW_MESSAGE_TABLE} GROUP BY mesg_num ORDER BY messages DESC, mesg_num"
+        )
+        return [tuple(row) for row in cursor.fetchall()]
 
     def get_stats(self):
         tables = self._get_all_data_tables()

@@ -1,13 +1,17 @@
 import hashlib
+import json
 import logging
+import math
 import re
 from collections import defaultdict
 from datetime import UTC, datetime, time
 from pathlib import Path
 
 import fitparse
+from fitparse.processors import UTC_REFERENCE
 
 from grafit import monitoring, plane_spotting
+from grafit.db import RAW_MESSAGE_TABLE
 from grafit.models import BatchImportResult, ImportResult
 from grafit.schema import TZ_OFFSET_SOURCES
 
@@ -55,9 +59,7 @@ def _convert_value(val):
     return str(val)
 
 
-def import_file(db, fit_path, force=False, seen_unknown_types=None):
-    if seen_unknown_types is None:
-        seen_unknown_types = set()
+def import_file(db, fit_path, force=False):
     fit_path = Path(fit_path)
     if not fit_path.exists():
         return ImportResult(
@@ -87,8 +89,8 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
 
     try:
         messages, is_plane_spotting = _decode(fit_path)
-        batches, overflow_rows, tables_affected, msg_count = _collect_rows(
-            db, messages, fhash, is_plane_spotting, fit_path, seen_unknown_types
+        batches, overflow_rows, tables_affected, msg_count, unknown_count = _collect_rows(
+            db, messages, fhash, is_plane_spotting
         )
     except Exception as e:
         logger.debug("Failed to decode %s", fit_path, exc_info=True)
@@ -133,6 +135,7 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
                 fit_path.parent.name,
                 size,
                 msg_count,
+                unknown_message_count=unknown_count,
             )
     except Exception as e:  # noqa: BLE001
         logger.error("Failed to import %s: %s", fit_path.name, e)
@@ -144,6 +147,7 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
         file_id=file_id,
         status="success",
         message_count=msg_count,
+        unknown_message_count=unknown_count,
         tables_affected=sorted(tables_affected),
     )
 
@@ -162,25 +166,18 @@ def _decode(fit_path):
     return list(fit.get_messages()), is_plane_spotting
 
 
-def _collect_rows(db, messages, fhash, is_plane_spotting, fit_path, seen_unknown_types):
+def _collect_rows(db, messages, fhash, is_plane_spotting):
     batches = defaultdict(list)
     overflow_rows = []
     tables_affected = set()
     msg_count = 0
     timestamps = monitoring.Timestamp16()
 
-    for message in messages:
+    for seq, message in enumerate(messages):
         msg_name = message.name
         known_cols = db.table_columns(msg_name)
         if not known_cols:
-            if msg_name not in seen_unknown_types:
-                seen_unknown_types.add(msg_name)
-                logger.warning(
-                    "Unknown message type %r (first seen in %s) — skipping. "
-                    "Re-import with --force after upgrading fitparse to ingest.",
-                    msg_name,
-                    fit_path.name,
-                )
+            batches[RAW_MESSAGE_TABLE].append(_raw_row(message, fhash, seq))
             continue
 
         row = {"file_hash": fhash}
@@ -231,7 +228,58 @@ def _collect_rows(db, messages, fhash, is_plane_spotting, fit_path, seen_unknown
         batches[msg_name].append(row)
         tables_affected.add(msg_name)
 
-    return batches, overflow_rows, tables_affected, msg_count
+    return batches, overflow_rows, tables_affected, msg_count, len(batches[RAW_MESSAGE_TABLE])
+
+
+_FIT_TIMESTAMP = 253
+# fitparse's own threshold: smaller date_time values count seconds since power-on.
+_MIN_ABSOLUTE_FIT_TIME = 0x10000000
+
+
+def _raw_row(message, fhash, seq):
+    fields = {}
+    timestamp = None
+    for field_data in message.fields:
+        field_def = field_data.field_def
+        if field_def is None:
+            if field_data.name == "timestamp":
+                timestamp = _convert_value(field_data.value)
+            continue
+        fields[_raw_key(field_def)] = [field_def.base_type.name, _raw_json(field_data.raw_value)]
+        if field_def.def_num == _FIT_TIMESTAMP and timestamp is None:
+            timestamp = _raw_timestamp(field_data.raw_value)
+    return {
+        "file_hash": fhash,
+        "mesg_num": message.mesg_num,
+        "seq": seq,
+        "timestamp": timestamp,
+        "fields": json.dumps(fields, allow_nan=False),
+    }
+
+
+def _raw_key(field_def):
+    dev_data_index = getattr(field_def, "dev_data_index", None)
+    if dev_data_index is None:
+        return str(field_def.def_num)
+    return f"dev{dev_data_index}.{field_def.def_num}"
+
+
+def _raw_json(value):
+    if isinstance(value, (tuple, list)):
+        return [_raw_json(v) for v in value]
+    if isinstance(value, bytes):
+        return list(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if value is None or isinstance(value, (int, float, str)):
+        return value
+    return str(value)
+
+
+def _raw_timestamp(raw_value):
+    if not isinstance(raw_value, int) or raw_value < _MIN_ABSOLUTE_FIT_TIME:
+        return None
+    return raw_value + UTC_REFERENCE
 
 
 def _record_failure(db, fit_path, fhash, file_id, size, message):
@@ -293,10 +341,9 @@ def import_directory(db, path, force=False, recursive=True):
     fit_files = sorted(path.glob(pattern), key=lambda p: p.name)
 
     batch = BatchImportResult()
-    seen_unknown_types = set()
     for fp in fit_files:
         if fp.suffix.lower() == ".fit":
-            result = import_file(db, fp, force, seen_unknown_types=seen_unknown_types)
+            result = import_file(db, fp, force)
             batch.add(result)
             if result.status == "success":
                 logger.info("Imported %s (%d messages)", fp.name, result.message_count)
