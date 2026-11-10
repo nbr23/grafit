@@ -19,6 +19,8 @@ from grafit.schema import (
     TZ_OFFSET_REFRESH_SQL,
     all_table_column_specs,
     date_time_columns,
+    enum_columns,
+    enum_value_maps,
     generate_full_schema,
     newly_documented,
     schema_fingerprint,
@@ -41,6 +43,7 @@ RAW_MESSAGE_TABLE = "_raw_message"
 SET_ASIDE_SUFFIX = ":previous"
 _IMPORTED = "('success', 'partial')"
 OVERFLOW_TABLE = "_field_overflow"
+ENUM_VALUES_META = "enum_values"
 _LEGACY_ARRAY = "{col} LIKE '%,%' AND {col} NOT LIKE '[%'"
 _LEGACY_ALL_NULL = (
     "field_value LIKE '%,%' AND replace(replace(field_value, 'None', ''), ',', '') = ''"
@@ -52,6 +55,21 @@ def encode_array(elements):
     if all(e is None for e in elements):
         return None
     return json.dumps(elements, separators=(",", ":"), allow_nan=False, default=str)
+
+
+def _enum_rewrites(old, new):
+    rewrites = {}
+    for raw in old.keys() | new.keys():
+        before, after = old.get(raw, int(raw)), new.get(raw, int(raw))
+        if before != after:
+            rewrites[before] = after
+    return rewrites
+
+
+def _stored_enum_key(value):
+    if isinstance(value, str) and value.isdigit():
+        return int(value)
+    return value
 
 
 def _legacy_element(text):
@@ -132,6 +150,7 @@ class Database:
                 len(added),
                 len({t for t, _ in added}),
             )
+        self._refresh_enum_values()
         if self._get_meta("array_encoding") != "json":
             converted = self._migrate_array_encoding()
             if converted:
@@ -141,6 +160,54 @@ class Database:
         self._set_meta("schema_fingerprint", current)
         self.conn.commit()
         return added
+
+    def _refresh_enum_values(self):
+        stored = self._get_meta(ENUM_VALUES_META)
+        previous = json.loads(stored) if stored is not None else None
+        current = enum_value_maps()
+        if previous == current:
+            return
+        renamed = self._reresolve_enums(previous, current)
+        if renamed:
+            logger.info("Renamed %d enum value(s) to match the FIT profile", renamed)
+        self._set_meta(ENUM_VALUES_META, json.dumps(current, sort_keys=True))
+
+    def _reresolve_enums(self, previous, current):
+        rewrites = {}
+        for type_name, values in current.items():
+            old = {} if previous is None else previous.get(type_name, {})
+            if previous is None or old != values:
+                rewrites[type_name] = _enum_rewrites(old, values)
+        renamed = 0
+        for table, columns in enum_columns().items():
+            for column, type_name in columns.items():
+                if rewrites.get(type_name):
+                    for target in (table, ARCHIVE_PREFIX + table):
+                        if column in self.table_columns(target):
+                            renamed += self._rewrite_enum_column(
+                                target, column, rewrites[type_name]
+                            )
+        return renamed
+
+    def _rewrite_enum_column(self, table, column, rewrites):
+        q = f'"{column}"'
+        stored = self.conn.execute(
+            f'SELECT DISTINCT {q} FROM "{table}" WHERE {q} IS NOT NULL'
+        ).fetchall()
+        hits = {}
+        for (value,) in stored:
+            key = _stored_enum_key(value)
+            if key in rewrites:
+                hits[key] = rewrites[key]
+        if not hits:
+            return 0
+        cases = " ".join("WHEN ? THEN ?" for _ in hits)
+        placeholders = ", ".join("?" for _ in hits)
+        params = [p for pair in hits.items() for p in pair] + list(hits)
+        return self.conn.execute(
+            f'UPDATE "{table}" SET {q} = CASE {q} {cases} END WHERE {q} IN ({placeholders})',
+            params,
+        ).rowcount
 
     def _migrate_array_encoding(self):
         strings = string_columns()

@@ -1,10 +1,14 @@
 import logging
 import sqlite3
 import threading
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from fitparse.profile import FIELD_TYPES
 
-from grafit.db import Database, write_lock
+from grafit.db import ENUM_VALUES_META, Database, write_lock
+from grafit.demo.fitwrite import FitWriter
+from grafit.importer import import_file
 from grafit.schema import schema_fingerprint
 
 
@@ -461,3 +465,116 @@ def test_array_migration_runs_once(db):
     db.init_schema()
 
     assert _values(db, "session", "avg_left_power_phase")[-1] == "1.0,None"
+
+
+T0 = datetime(2026, 3, 17, 4, 0, tzinfo=UTC)
+
+
+def _events_fit(path, *events):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", garmin_product="fr245")
+    for offset, event in events:
+        writer.add("event", timestamp=T0 + timedelta(seconds=offset), event=event)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(writer.build())
+    return path
+
+
+def _profile(monkeypatch, type_name, changes):
+    values = dict(FIELD_TYPES[type_name].values)
+    for raw, name in changes.items():
+        if name is None:
+            values.pop(raw)
+        else:
+            values[raw] = name
+    monkeypatch.setattr(FIELD_TYPES[type_name], "values", values)
+
+
+def _stored(db, sql):
+    return [tuple(row) for row in db.conn.execute(sql)]
+
+
+def _events(db, table="event"):
+    return _stored(db, f'SELECT event, typeof(event) FROM "{table}" ORDER BY timestamp')
+
+
+def _product(db):
+    return _stored(db, "SELECT garmin_product, typeof(garmin_product) FROM file_id")
+
+
+def _hide_timer_and_fr245(monkeypatch):
+    _profile(monkeypatch, "event", {0: None})
+    _profile(monkeypatch, "garmin_product", {3076: None})
+
+
+@pytest.mark.parametrize("forget_stored_maps", [False, True])
+def test_numbers_stored_before_the_profile_named_them_take_the_name(
+    tmp_path, monkeypatch, forget_stored_maps
+):
+    path = _events_fit(tmp_path / "Activity" / "a.fit", (0, "timer"))
+    with Database(tmp_path / "enum.db") as db:
+        _hide_timer_and_fr245(monkeypatch)
+        db.init_schema()
+        import_file(db, path)
+        assert _events(db) == [("0", "text")]
+        assert _product(db) == [(3076, "integer")]
+
+        monkeypatch.undo()
+        if forget_stored_maps:
+            db.conn.execute(f"DELETE FROM _schema_meta WHERE key = '{ENUM_VALUES_META}'")
+        db.init_schema()
+
+        assert _events(db) == [("timer", "text")]
+        assert _product(db) == [("fr245", "text")]
+
+
+def test_a_name_the_profile_drops_reverts_to_the_number_a_fresh_import_stores(
+    tmp_path, monkeypatch
+):
+    path = _events_fit(tmp_path / "Activity" / "a.fit", (0, "timer"))
+    with Database(tmp_path / "enum.db") as db:
+        db.init_schema()
+        import_file(db, path)
+
+        _hide_timer_and_fr245(monkeypatch)
+        db.init_schema()
+        migrated = _events(db), _product(db)
+        import_file(db, path, force=True)
+
+        assert migrated == (_events(db), _product(db)) == ([("0", "text")], [(3076, "integer")])
+
+
+def test_renamed_values_follow_the_profile_in_live_and_archived_rows(tmp_path, monkeypatch):
+    path = tmp_path / "Activity" / "a.fit"
+    with Database(tmp_path / "enum.db") as db:
+        _profile(monkeypatch, "event", {0: "old_timer"})
+        db.init_schema()
+        import_file(db, _events_fit(path, (0, "timer"), (1, "timer")))
+        import_file(db, _events_fit(path, (0, "timer")))
+        assert _events(db, "_superseded_event") == [("old_timer", "text")] * 2
+
+        _profile(monkeypatch, "event", {0: "new_timer"})
+        db.init_schema()
+
+        assert _events(db) == [("new_timer", "text")]
+        assert _events(db, "_superseded_event") == [("new_timer", "text")] * 2
+
+
+def test_swapped_names_do_not_clobber_each_other(tmp_path, monkeypatch):
+    path = _events_fit(tmp_path / "Activity" / "a.fit", (0, "timer"), (1, "workout"))
+    with Database(tmp_path / "enum.db") as db:
+        db.init_schema()
+        import_file(db, path)
+
+        _profile(monkeypatch, "event", {0: "workout", 3: "timer"})
+        db.init_schema()
+
+        assert _events(db) == [("workout", "text"), ("timer", "text")]
+
+
+def test_an_unchanged_profile_does_not_rescan_enum_columns(db, monkeypatch):
+    def rescan(*args):
+        raise AssertionError("rescanned")
+
+    monkeypatch.setattr(Database, "_reresolve_enums", rescan)
+    db.init_schema()

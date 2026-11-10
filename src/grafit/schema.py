@@ -3,7 +3,7 @@ import json
 import sqlite3
 
 from fitparse.processors import UTC_REFERENCE
-from fitparse.profile import MESSAGE_TYPES
+from fitparse.profile import FIELD_TYPES, MESSAGE_TYPES
 
 BASE_TYPE_TO_SQLITE = {
     0x00: "TEXT",  # enum -> store resolved string
@@ -647,6 +647,34 @@ def string_columns():
                 if _get_base_type_id(f) == _STRING_BASE_TYPE:
                     columns.setdefault(mt.name, set()).add(f.name.lower())
     return columns
+
+
+def enum_columns():
+    columns = {}
+    for mt in MESSAGE_TYPES.values():
+        seen = set()
+        for field in mt.fields.values():
+            for f in [field, *(getattr(field, "subfields", None) or ())]:
+                name = f.name.lower()
+                if name in seen or name in RESERVED_COLUMNS:
+                    continue
+                seen.add(name)
+                if (
+                    getattr(f.type, "values", None)
+                    and f.scale is None
+                    and f.offset is None
+                    and f.type.name not in DATE_TIME_TYPES
+                ):
+                    columns.setdefault(mt.name, {})[name] = f.type.name
+    return columns
+
+
+def enum_value_maps():
+    types = {t for cols in enum_columns().values() for t in cols.values()}
+    return {
+        name: {str(raw): label for raw, label in FIELD_TYPES[name].values.items()}
+        for name in sorted(types)
+    }
 
 
 def newly_documented(undecoded):
