@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import sqlite3
 from collections import defaultdict
 from contextlib import contextmanager
@@ -9,15 +10,19 @@ try:
 except ImportError:
     fcntl = None
 
+from fitparse.profile import MESSAGE_TYPES
+
 from grafit import package_version
 from grafit.schema import (
     MIN_ABSOLUTE_TIMESTAMP,
+    RESERVED_COLUMNS,
     TZ_OFFSET_REFRESH_SQL,
     all_table_column_specs,
     date_time_columns,
     generate_full_schema,
     newly_documented,
     schema_fingerprint,
+    string_columns,
     tracking_table_column_specs,
 )
 
@@ -35,6 +40,33 @@ ARCHIVE_PREFIX = "_superseded_"
 RAW_MESSAGE_TABLE = "_raw_message"
 SET_ASIDE_SUFFIX = ":previous"
 _IMPORTED = "('success', 'partial')"
+OVERFLOW_TABLE = "_field_overflow"
+_LEGACY_ARRAY = "{col} LIKE '%,%' AND {col} NOT LIKE '[%'"
+_LEGACY_ALL_NULL = (
+    "field_value LIKE '%,%' AND replace(replace(field_value, 'None', ''), ',', '') = ''"
+)
+
+
+def encode_array(elements):
+    elements = [None if isinstance(e, float) and not math.isfinite(e) else e for e in elements]
+    if all(e is None for e in elements):
+        return None
+    return json.dumps(elements, separators=(",", ":"), allow_nan=False, default=str)
+
+
+def _legacy_element(text):
+    if text == "None":
+        return None
+    for parse in (int, float):
+        try:
+            return parse(text)
+        except ValueError:
+            pass
+    return text
+
+
+def _legacy_elements(value):
+    return [_legacy_element(part) for part in value.split(",")]
 
 
 # Never unlink the lock file: a waiter would then hold a lock on the orphaned inode while
@@ -100,10 +132,78 @@ class Database:
                 len(added),
                 len({t for t, _ in added}),
             )
+        if self._get_meta("array_encoding") != "json":
+            converted = self._migrate_array_encoding()
+            if converted:
+                logger.info("Converted %d array value(s) to JSON", converted)
+            self._set_meta("array_encoding", "json")
         self._set_meta("schema_version", "1.0.0")
         self._set_meta("schema_fingerprint", current)
         self.conn.commit()
         return added
+
+    def _migrate_array_encoding(self):
+        strings = string_columns()
+        converted = 0
+        for mt in MESSAGE_TYPES.values():
+            skip = RESERVED_COLUMNS | strings.get(mt.name, set())
+            for table in (mt.name, ARCHIVE_PREFIX + mt.name):
+                columns = sorted(self.table_columns(table) - skip)
+                if columns:
+                    converted += self._migrate_table_arrays(table, columns)
+        converted += self._migrate_overflow_arrays(OVERFLOW_TABLE, strings, archive=True)
+        archived_overflow = ARCHIVE_PREFIX + OVERFLOW_TABLE.lstrip("_")
+        if self.table_columns(archived_overflow):
+            converted += self._migrate_overflow_arrays(archived_overflow, strings, archive=False)
+        return converted
+
+    def _migrate_table_arrays(self, table, columns):
+        quoted = [f'"{c}"' for c in columns]
+        where = " OR ".join(
+            f"(typeof({q}) = 'text' AND {_LEGACY_ARRAY.format(col=q)})" for q in quoted
+        )
+        rows = self.conn.execute(
+            f'SELECT id, {", ".join(quoted)} FROM "{table}" WHERE {where}'
+        ).fetchall()
+        updates = defaultdict(list)
+        for row in rows:
+            for column in columns:
+                value = row[column]
+                if isinstance(value, str) and "," in value and not value.startswith("["):
+                    updates[column].append((encode_array(_legacy_elements(value)), row["id"]))
+        for column, params in updates.items():
+            self.conn.executemany(f'UPDATE "{table}" SET "{column}" = ? WHERE id = ?', params)
+        return sum(len(params) for params in updates.values())
+
+    def _migrate_overflow_arrays(self, table, strings, archive):
+        has_all_null = self.conn.execute(
+            f'SELECT 1 FROM "{table}" WHERE {_LEGACY_ALL_NULL} LIMIT 1'
+        ).fetchone()
+        if not has_all_null:
+            converted = 0
+        elif archive:
+            self._archive(table, _LEGACY_ALL_NULL)
+            converted = self.conn.execute(
+                f'DELETE FROM "{table}" WHERE {_LEGACY_ALL_NULL}'
+            ).rowcount
+        else:
+            converted = self.conn.execute(
+                f'UPDATE "{table}" SET field_value = NULL WHERE {_LEGACY_ALL_NULL}'
+            ).rowcount
+        rows = self.conn.execute(
+            f'SELECT id, message_type, field_name, field_value FROM "{table}"'
+            f" WHERE {_LEGACY_ARRAY.format(col='field_value')}"
+        ).fetchall()
+        params = []
+        for row in rows:
+            if row["field_name"] in strings.get(row["message_type"], ()):
+                continue
+            elements = _legacy_elements(row["field_value"])
+            if any(isinstance(e, str) for e in elements):
+                continue
+            params.append((encode_array(elements), row["id"]))
+        self.conn.executemany(f'UPDATE "{table}" SET field_value = ? WHERE id = ?', params)
+        return converted + len(params)
 
     def reconcile_columns(self):
         return self._add_missing_columns(all_table_column_specs())
@@ -327,11 +427,11 @@ class Database:
 
     def _retire(self, table, file_hash, archive):
         if archive and self._holds(table, file_hash):
-            self._archive(table, file_hash)
+            self._archive(table, "file_hash = ?", (file_hash,))
         cursor = self.conn.execute(f'DELETE FROM "{table}" WHERE file_hash = ?', (file_hash,))
         return cursor.rowcount
 
-    def _archive(self, table, file_hash):
+    def _archive(self, table, where, params=()):
         archive = ARCHIVE_PREFIX + table.lstrip("_")
         columns = {
             row["name"]: row["type"]
@@ -348,8 +448,8 @@ class Database:
         self._column_cache.pop(archive, None)
         names = ", ".join(f'"{name}"' for name in columns)
         self.conn.execute(
-            f'INSERT INTO "{archive}" ({names}) SELECT {names} FROM "{table}" WHERE file_hash = ?',
-            (file_hash,),
+            f'INSERT INTO "{archive}" ({names}) SELECT {names} FROM "{table}" WHERE {where}',
+            params,
         )
 
     def log_import(

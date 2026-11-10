@@ -48,6 +48,7 @@ def _sqlite_type_for_field(field):
     return "TEXT"
 
 
+_STRING_BASE_TYPE = 0x07
 RESERVED_COLUMNS = frozenset({"id", "file_hash", "timestamp"})
 
 # fitparse's own threshold: smaller date_time values count seconds since power-on.
@@ -624,6 +625,16 @@ def date_time_columns():
                     columns.setdefault(mt.name, [])
                     if name not in columns[mt.name]:
                         columns[mt.name].append(name)
+    return columns
+
+
+def string_columns():
+    columns = {}
+    for mt in MESSAGE_TYPES.values():
+        for field in mt.fields.values():
+            for f in [field, *(getattr(field, "subfields", None) or ())]:
+                if _get_base_type_id(f) == _STRING_BASE_TYPE:
+                    columns.setdefault(mt.name, set()).add(f.name.lower())
     return columns
 
 

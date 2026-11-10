@@ -394,3 +394,70 @@ def test_only_successes_imported_without_provenance_are_unrecorded(db):
     db.conn.commit()
 
     assert db.stale_imports() == {"legacy": {"unrecorded"}}
+
+
+def _legacy_db(db):
+    db.insert_rows(
+        "session",
+        [
+            {"file_hash": "h", "avg_left_power_phase": "12.5,None,None,180.0"},
+            {"file_hash": "h", "avg_left_power_phase": "None,None,None,None"},
+        ],
+    )
+    db.insert_rows("workout", [{"file_hash": "h", "wkt_name": "Squats, Sit-Ups"}])
+    db.insert_rows(
+        "_field_overflow",
+        [
+            {
+                "file_hash": "h",
+                "message_type": "monitoring_info",
+                "field_name": "unknown_7",
+                "field_value": "10020,10020",
+            },
+            {
+                "file_hash": "h",
+                "message_type": "split",
+                "field_name": "unknown_51",
+                "field_value": "None,None",
+            },
+            {
+                "file_hash": "h",
+                "message_type": "workout",
+                "field_name": "unknown_99",
+                "field_value": "Tabata, round two",
+            },
+        ],
+    )
+    db._archive("session", "file_hash = ?", ("h",))
+    db._set_meta("array_encoding", "legacy")
+    db.conn.commit()
+
+
+def _values(db, table, column):
+    rows = db.conn.execute(f'SELECT "{column}" FROM "{table}" ORDER BY id').fetchall()
+    return [row[0] for row in rows]
+
+
+def test_init_schema_converts_legacy_arrays_to_json(db):
+    _legacy_db(db)
+    db.init_schema()
+
+    assert _values(db, "session", "avg_left_power_phase") == ["[12.5,null,null,180.0]", None]
+    assert _values(db, "_superseded_session", "avg_left_power_phase") == [
+        "[12.5,null,null,180.0]",
+        None,
+    ]
+    assert _values(db, "workout", "wkt_name") == ["Squats, Sit-Ups"]
+    assert _values(db, "_field_overflow", "field_value") == ["[10020,10020]", "Tabata, round two"]
+    assert _values(db, "_superseded_field_overflow", "field_name") == ["unknown_51"]
+    assert db._get_meta("array_encoding") == "json"
+
+
+def test_array_migration_runs_once(db):
+    _legacy_db(db)
+    db.init_schema()
+    db.insert_rows("session", [{"file_hash": "h2", "avg_left_power_phase": "1.0,None"}])
+    db.conn.commit()
+    db.init_schema()
+
+    assert _values(db, "session", "avg_left_power_phase")[-1] == "1.0,None"

@@ -11,7 +11,7 @@ import fitparse
 from fitparse.processors import UTC_REFERENCE
 
 from grafit import monitoring, plane_spotting
-from grafit.db import RAW_MESSAGE_TABLE
+from grafit.db import RAW_MESSAGE_TABLE, encode_array
 from grafit.models import BatchImportResult, ImportResult
 from grafit.schema import (
     DATE_TIME_TYPES,
@@ -61,7 +61,7 @@ def _convert_value(val):
     if isinstance(val, bytes):
         return val
     if isinstance(val, tuple):
-        return ",".join(str(v) for v in val)
+        return encode_array([_convert_value(v) for v in val])
     return str(val)
 
 

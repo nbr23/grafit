@@ -1,6 +1,7 @@
 """Generates a short span, imports it, and asserts every table and view the dashboards
 read comes back populated and plausible."""
 
+import json
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
@@ -262,10 +263,10 @@ def test_time_in_zone_matches_the_dashboard_shape(demo_db):
     assert rows
     for row in rows:
         assert row["reference_mesg"] == "session"
-        zones = [float(value) for value in row["time_in_hr_zone"].split(",")]
+        zones = json.loads(row["time_in_hr_zone"])
         assert len(zones) == 7
         assert sum(zones) > 0
-        assert row["hr_zone_high_boundary"].count(",") == 5
+        assert len(json.loads(row["hr_zone_high_boundary"])) == 6
 
 
 def test_plane_sightings_decode_through_the_dev_field_path(demo_db):

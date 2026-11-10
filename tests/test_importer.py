@@ -76,6 +76,18 @@ def test_convert_value_aware_datetime():
     assert _convert_value(aware) == 1704374443
 
 
+def test_convert_value_stores_arrays_as_json_with_null_for_invalid_elements():
+    assert _convert_value((1, None, 2.5)) == "[1,null,2.5]"
+    assert _convert_value(("walking", "running")) == '["walking","running"]'
+    assert (
+        _convert_value((datetime(2024, 1, 4, 13, 20, 43, tzinfo=UTC), None)) == "[1704374443,null]"
+    )
+
+
+def test_convert_value_treats_an_array_with_no_valid_element_as_missing():
+    assert _convert_value((None, None, None)) is None
+
+
 def test_file_hash_deterministic(sample_fit):
     h1 = file_hash(sample_fit)
     h2 = file_hash(sample_fit)
@@ -168,7 +180,7 @@ def _hide_hrv(monkeypatch):
         pytest.param(
             _hide_hrv,
             lambda w: w.add("hrv", time=[0.5, 0.75]),
-            ("SELECT time FROM hrv WHERE file_hash = ?", "0.5,0.75"),
+            ("SELECT time FROM hrv WHERE file_hash = ?", "[0.5,0.75]"),
             id="message",
         ),
     ],
