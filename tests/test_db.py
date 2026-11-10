@@ -119,7 +119,7 @@ def test_supersede_stale_imports_folds_uncovered_rows_and_archives_the_rest(db):
         ],
     )
     db.insert_rows("weather_hourly", [{"file_hash": "A", "hour_timestamp": 3600}])
-    db.insert_rows("location", [{"file_hash": "L", "clock_time": 540}])
+    db.insert_rows("location", [{"file_hash": "L", "name": "2 May 9:00"}])
     db.log_import("A", path, "Monitor_M1", "Monitor", 100, 3)
     db.log_import("B", path, "Monitor_M1", "Monitor", 200, 2)
     db.log_import("C", path, "Monitor_M1", "Monitor", 300, 0, "error", "boom")

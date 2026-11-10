@@ -40,11 +40,11 @@ def _write_monitor(path, start, samples, every=timedelta(minutes=1)):
     return _write(path, writer)
 
 
-def _write_locations(path, clock_times):
+def _write_locations(path, names):
     writer = FitWriter()
     writer.add("file_id", type=FILE_TYPE_LOCATIONS, manufacturer="garmin", time_created=T0)
-    for clock_time in clock_times:
-        writer.add("location", clock_time=clock_time)
+    for name in names:
+        writer.add("location", name=name)
     return _write(path, writer)
 
 
@@ -431,16 +431,17 @@ def test_rows_that_changed_within_the_new_versions_span_are_archived(db, tmp_pat
 
 def test_rewritten_state_file_archives_what_it_dropped(db, tmp_path):
     path = tmp_path / "Location" / "Lctns.fit"
-    first = import_file(db, _write_locations(path, [540, 600]))
-    second = import_file(db, _write_locations(path, [540]))
+    first = import_file(db, _write_locations(path, ["2 May 9:00", "3 May 10:00"]))
+    second = import_file(db, _write_locations(path, ["2 May 9:00"]))
 
     assert _logged(db, path) == [(second.file_hash, "success")]
-    live = db.conn.execute("SELECT file_hash, clock_time FROM location")
-    assert [tuple(row) for row in live] == [(second.file_hash, 540)]
-    archived = db.conn.execute(
-        "SELECT file_hash, clock_time FROM _superseded_location ORDER BY clock_time"
-    )
-    assert [tuple(row) for row in archived] == [(first.file_hash, 540), (first.file_hash, 600)]
+    live = db.conn.execute("SELECT file_hash, name FROM location")
+    assert [tuple(row) for row in live] == [(second.file_hash, "2 May 9:00")]
+    archived = db.conn.execute("SELECT file_hash, name FROM _superseded_location ORDER BY name")
+    assert [tuple(row) for row in archived] == [
+        (first.file_hash, "2 May 9:00"),
+        (first.file_hash, "3 May 10:00"),
+    ]
     assert _count(db, "_superseded_import_log") == {first.file_hash: 1}
 
 

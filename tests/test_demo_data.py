@@ -335,13 +335,15 @@ def test_only_the_spotting_activity_is_detected_as_plane_spotting(demo_tree):
     assert len(detected) < len(activities)
 
 
-def test_saved_locations_carry_the_date_overflow_field(demo_db):
-    rows = demo_db.conn.execute("""
-        SELECT field_value FROM _field_overflow
-        WHERE message_type = 'location' AND field_name = 'unknown_0'
-        """).fetchall()
-    assert len(rows) == count(demo_db, "location")
-    assert all(":" in row["field_value"] for row in rows)
+def test_saved_locations_carry_their_name(demo_db):
+    rows = demo_db.conn.execute("SELECT name, message_index FROM location ORDER BY id").fetchall()
+    assert rows
+    assert all(":" in row["name"] for row in rows)
+    assert [row["message_index"] for row in rows] == list(range(len(rows)))
+    overflow = demo_db.conn.execute(
+        "SELECT COUNT(*) FROM _field_overflow WHERE message_type = 'location'"
+    ).fetchone()[0]
+    assert overflow == 0
 
 
 def test_synthetic_weather_fills_every_session(demo_db):

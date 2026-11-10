@@ -657,8 +657,7 @@ class DemoDataGenerator:
         return path
 
     def write_locations(self, dest):
-        """Garmin stores no readable label, just coordinates, clock time and a
-        `day month HH:MM` string in undefined field 0."""
+        """The device names a saved location after the local time it was saved."""
         writer = FitWriter()
         created = to_utc(datetime.combine(self.end_date, time(9, 12)))
         self.add_file_id(writer, FILE_TYPE_LOCATIONS, created)
@@ -673,11 +672,8 @@ class DemoDataGenerator:
                 "location",
                 position_lat=semicircles(location["lat"]),
                 position_long=semicircles(location["lon"]),
-                clock_time=local.hour * 60 + local.minute,
-                _raw={
-                    0: ("string", f"{local.day} {local:%b} {local.hour}:{local:%M}"),
-                    254: ("uint16", index),
-                },
+                name=f"{local.day} {local:%b} {local.hour}:{local:%M}",
+                message_index=index,
             )
         path = dest / "Location" / "Lctns.fit"
         _write(path, writer)
