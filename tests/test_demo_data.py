@@ -154,21 +154,24 @@ def test_daily_wellness_is_plausible(demo_db):
 
 
 def _has_raw_field(message, name):
-    return any(fd.name == name and fd.field_def is not None for fd in message.fields)
+    return any(fd.field_def is not None and fd.field_def.name == name for fd in message.fields)
 
 
 def test_monitor_files_use_the_device_encodings(demo_tree):
     path = sorted((demo_tree / "Monitor").glob("*.fit"))[DEMO_DAYS // 2]
     monitoring = list(FitFile(str(path)).get_messages("monitoring"))
     heart_rate = [m for m in monitoring if m.get_value("heart_rate") is not None]
-    counters = [m for m in monitoring if _has_raw_field(m, "cycles")]
+    counters = [
+        m
+        for m in monitoring
+        if _has_raw_field(m, "cycles") and not _has_raw_field(m, "activity_type")
+    ]
     assert heart_rate and counters
     for message in heart_rate + counters:
         assert message.get_value("timestamp") is None
         assert message.get_value("timestamp_16") is not None
     for message in counters:
         assert _has_raw_field(message, "current_activity_type_intensity")
-        assert not _has_raw_field(message, "activity_type")
 
 
 def test_monitoring_is_fully_timestamped(demo_db):

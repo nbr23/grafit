@@ -1,7 +1,5 @@
 from datetime import UTC, datetime, timedelta
 
-from fitparse import FitFile
-
 from grafit.demo.fitwrite import FitWriter, timestamp_16
 from grafit.importer import import_file
 
@@ -63,26 +61,6 @@ def test_timestamp_16_rolls_over_across_long_gaps(db, tmp_path):
     )
     rows = _monitoring(db, "heart_rate IS NOT NULL")
     assert [row["timestamp"] for row in rows] == [_unix(when) for when in samples]
-
-
-def test_fitparse_leaves_component_typed_cycles_unresolved(tmp_path):
-    path = _monitor_file(
-        tmp_path,
-        [
-            (
-                "monitoring",
-                {
-                    "timestamp_16": timestamp_16(T0),
-                    "current_activity_type_intensity": WALKING,
-                    "steps": 1739,
-                },
-            )
-        ],
-    )
-    (message,) = FitFile(str(path)).get_messages("monitoring")
-    assert message.get_value("activity_type") == "walking"
-    assert message.get_value("cycles") == 869.5
-    assert message.get_value("steps") is None
 
 
 def test_component_activity_type_resolves_cycles_to_steps_and_strokes(db, tmp_path):

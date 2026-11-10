@@ -639,10 +639,10 @@ def test_a_crash_in_plane_spotting_detection_is_logged(db, tmp_path, monkeypatch
 def test_a_crash_while_building_rows_stores_nothing(db, tmp_path, monkeypatch):
     path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
 
-    def crash(message):
+    def crash(self, message, timestamp):
         raise ValueError("bad field")
 
-    monkeypatch.setattr(monitoring, "resolve_subfields", crash)
+    monkeypatch.setattr(monitoring.Timestamp16, "resolve", crash)
     result = import_file(db, path)
 
     assert result.status == "error"

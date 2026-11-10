@@ -215,7 +215,7 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
             row["timestamp"] = msg_timestamp
 
         dev_fallbacks = {}
-        for field_data in monitoring.resolve_subfields(message):
+        for field_data in message.fields:
             name = field_data.name.lower() if field_data.name else None
             if name is None:
                 continue
