@@ -365,7 +365,9 @@ def test_init_schema_adds_tracking_columns_without_reporting_drift(tmp_path, cap
 
     with Database(path) as db, caplog.at_level(logging.WARNING, logger="grafit.db"):
         assert db.init_schema() == []
-        assert "unknown_message_count" in db.table_columns("_import_log")
+        assert {"unknown_message_count", "last_error", "last_error_at"} <= db.table_columns(
+            "_import_log"
+        )
         assert db.imports_without_raw_messages() == 1
     assert not any("Schema changed" in r.message for r in caplog.records)
 

@@ -272,6 +272,51 @@ def test_failed_reimport_keeps_the_previous_version(db, tmp_path, monkeypatch):
     assert _count(db, "monitoring") == {second.file_hash: 10}
 
 
+def _fail_decoding(db, monkeypatch):
+    def fail(fit_path):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(importer, "_decode", fail)
+
+
+def _fail_inserting(db, monkeypatch):
+    def fail():
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(db, "refresh_tz_offsets", fail)
+
+
+def _log_row(db, fhash):
+    return db.conn.execute(
+        "SELECT id, file_id, status, last_error, last_error_at FROM _import_log"
+        " WHERE file_hash = ?",
+        (fhash,),
+    ).fetchone()
+
+
+@pytest.mark.parametrize("break_import", [_fail_decoding, _fail_inserting])
+def test_failed_force_reimport_keeps_the_success_log_row(db, tmp_path, monkeypatch, break_import):
+    path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
+    first = import_file(db, path)
+    before = _log_row(db, first.file_hash)
+
+    break_import(db, monkeypatch)
+    failed = import_file(db, path, force=True)
+    monkeypatch.undo()
+
+    assert failed.status == "error"
+    assert _logged(db, path) == [(first.file_hash, "success")]
+    after = _log_row(db, first.file_hash)
+    assert (after["id"], after["file_id"]) == (before["id"], before["file_id"])
+    assert after["last_error"].endswith("disk full")
+    assert after["last_error_at"] is not None
+    assert _count(db, "monitoring") == {first.file_hash: 5}
+
+    assert import_file(db, path, force=True).status == "success"
+    retried = _log_row(db, first.file_hash)
+    assert (retried["last_error"], retried["last_error_at"]) == (None, None)
+
+
 def test_unparseable_new_version_keeps_the_previous_one(db, tmp_path):
     path = tmp_path / "Monitor" / "M1.FIT"
     first = import_file(db, _write_monitor(path, T0, 5))

@@ -311,16 +311,19 @@ def _raw_timestamp(raw_value):
 
 def _record_failure(db, fit_path, fhash, file_id, size, message):
     try:
-        db.log_import(
-            fhash,
-            str(fit_path),
-            file_id,
-            fit_path.parent.name,
-            size,
-            0,
-            "error",
-            message,
-        )
+        if db.is_imported(fhash):
+            db.note_failed_reimport(fhash, message)
+        else:
+            db.log_import(
+                fhash,
+                str(fit_path),
+                file_id,
+                fit_path.parent.name,
+                size,
+                0,
+                "error",
+                message,
+            )
         db.conn.commit()
     except Exception:
         logger.debug("Could not log the failed import of %s", fit_path, exc_info=True)

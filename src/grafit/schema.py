@@ -132,7 +132,9 @@ def generate_tracking_tables():
     message_count INTEGER,
     status TEXT NOT NULL DEFAULT 'success',
     error_message TEXT,
-    unknown_message_count INTEGER
+    unknown_message_count INTEGER,
+    last_error TEXT,
+    last_error_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx__import_log_file_path ON _import_log(file_path);
 

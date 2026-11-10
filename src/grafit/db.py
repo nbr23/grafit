@@ -360,6 +360,14 @@ class Database:
             ),
         )
 
+    def note_failed_reimport(self, file_hash, message):
+        self.conn.execute(
+            "UPDATE _import_log SET last_error = ?,"
+            " last_error_at = strftime('%Y-%m-%dT%H:%M:%S','now')"
+            " WHERE file_hash = ? AND status = 'success'",
+            (message, file_hash),
+        )
+
     def purge_file(self, file_hash):
         tables = self._get_all_data_tables()
         count = 0
