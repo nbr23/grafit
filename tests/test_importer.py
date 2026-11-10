@@ -5,6 +5,7 @@ import pytest
 from fitparse.records import Crc
 
 from grafit import importer, monitoring, plane_spotting
+from grafit.db import Database
 from grafit.demo.fitwrite import FitWriter, timestamp_16
 from grafit.demo.generate import FILE_TYPE_LOCATIONS
 from grafit.importer import (
@@ -286,6 +287,27 @@ def _rows(db, table, fhash):
     return db.conn.execute(
         f'SELECT COUNT(*) FROM "{table}" WHERE file_hash = ?', (fhash,)
     ).fetchone()[0]
+
+
+def test_a_file_imported_meanwhile_by_another_process_is_skipped(db, tmp_path, monkeypatch):
+    path = _write_monitor(tmp_path / "Monitor" / "a.fit", T0, 5)
+    real_decode = importer._decode
+    raced = []
+
+    def decode_while_another_process_imports(fit_path):
+        decoded = real_decode(fit_path)
+        if not raced:
+            raced.append(fit_path)
+            with Database(db.path) as other:
+                assert import_file(other, fit_path).status == "success"
+        return decoded
+
+    monkeypatch.setattr(importer, "_decode", decode_while_another_process_imports)
+    result = import_file(db, path)
+
+    assert result.status == "skipped"
+    assert _count(db, "monitoring") == {result.file_hash: 5}
+    assert _logged(db, path) == [(result.file_hash, "success")]
 
 
 def test_a_crashing_file_does_not_stop_the_files_after_it(db, tmp_path, monkeypatch):

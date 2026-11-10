@@ -2,6 +2,11 @@ import logging
 import sqlite3
 from contextlib import contextmanager
 
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+
 from grafit.schema import (
     TZ_OFFSET_REFRESH_SQL,
     all_table_column_specs,
@@ -21,6 +26,22 @@ PRAGMAS = [
 
 ARCHIVE_PREFIX = "_superseded_"
 SET_ASIDE_SUFFIX = ":previous"
+
+
+# Never unlink the lock file: a waiter would then hold a lock on the orphaned inode while
+# the next command creates and locks a fresh file at the same path.
+@contextmanager
+def write_lock(db_path):
+    if fcntl is None:
+        yield
+        return
+    with open(f"{db_path}.lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            logger.warning("Waiting for another grafit command on %s...", db_path)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 class Database:
@@ -109,6 +130,8 @@ class Database:
 
     @contextmanager
     def transaction(self):
+        if not self.conn.in_transaction:
+            self.conn.execute("BEGIN IMMEDIATE")
         try:
             yield self.conn
             self.conn.commit()
@@ -181,16 +204,16 @@ class Database:
         return folded, retired
 
     def supersede_stale_imports(self):
-        stale = self.conn.execute(
-            "SELECT old.file_hash AS old_hash, latest.file_hash AS new_hash"
-            " FROM _import_log old JOIN _import_log latest"
-            " ON latest.file_path = old.file_path AND latest.id > old.id"
-            " WHERE latest.id = (SELECT MAX(id) FROM _import_log"
-            " WHERE file_path = old.file_path AND status = 'success')"
-            " ORDER BY old.file_path, old.id DESC"
-        ).fetchall()
         folded = retired = 0
         with self.transaction():
+            stale = self.conn.execute(
+                "SELECT old.file_hash AS old_hash, latest.file_hash AS new_hash"
+                " FROM _import_log old JOIN _import_log latest"
+                " ON latest.file_path = old.file_path AND latest.id > old.id"
+                " WHERE latest.id = (SELECT MAX(id) FROM _import_log"
+                " WHERE file_path = old.file_path AND status = 'success')"
+                " ORDER BY old.file_path, old.id DESC"
+            ).fetchall()
             for row in stale:
                 row_folded, row_retired = self.supersede(row["old_hash"], row["new_hash"])
                 folded += row_folded

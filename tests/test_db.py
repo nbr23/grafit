@@ -1,7 +1,10 @@
 import logging
 import sqlite3
+import threading
 
-from grafit.db import Database
+import pytest
+
+from grafit.db import Database, write_lock
 from grafit.schema import schema_fingerprint
 
 
@@ -174,6 +177,42 @@ def test_transaction_rollback(db):
         pass
     cursor = db.conn.execute("SELECT COUNT(*) as cnt FROM record")
     assert cursor.fetchone()["cnt"] == 0
+
+
+def test_transaction_takes_the_write_lock_up_front(db):
+    other = sqlite3.connect(db.path, timeout=0)
+    try:
+        with db.transaction():
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                other.execute("BEGIN IMMEDIATE")
+    finally:
+        other.close()
+
+
+def test_transaction_joins_an_open_implicit_transaction(db):
+    db.insert_rows("record", [{"file_hash": "abc", "timestamp": 1000}])
+    with db.transaction():
+        db.insert_rows("record", [{"file_hash": "abc", "timestamp": 2000}])
+    assert not db.conn.in_transaction
+    assert db.conn.execute("SELECT COUNT(*) FROM record").fetchone()[0] == 2
+
+
+def test_write_lock_waits_for_the_holder(tmp_path, caplog):
+    path = tmp_path / "fit.db"
+    acquired = threading.Event()
+
+    def second_command():
+        with write_lock(path):
+            acquired.set()
+
+    with write_lock(path):
+        waiter = threading.Thread(target=second_command)
+        waiter.start()
+        assert not acquired.wait(0.2)
+    waiter.join(5)
+
+    assert acquired.is_set()
+    assert "Waiting for another grafit command" in caplog.text
 
 
 def test_body_battery_views_exist(db):

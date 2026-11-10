@@ -95,11 +95,17 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
         return _record_failure(db, fit_path, fhash, "", size, _describe(e))
 
     file_id = _generate_file_id(fit_path)
-    previous = db.previous_imports(str(fit_path), fhash)
-    reimport = db.is_logged(fhash)
 
     try:
         with db.transaction():
+            if not force and db.is_imported(fhash):
+                return ImportResult(
+                    file_path=str(fit_path),
+                    file_hash=fhash,
+                    status="skipped",
+                )
+            previous = db.previous_imports(str(fit_path), fhash)
+            reimport = db.is_logged(fhash)
             staged = db.set_aside(fhash) if reimport else None
 
             for table_name, rows in batches.items():

@@ -8,7 +8,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from grafit import weather
-from grafit.db import Database
+from grafit.db import Database, write_lock
 from grafit.schema import generate_full_schema
 from grafit.importer import import_directory
 
@@ -29,7 +29,7 @@ def cmd_generate_schema(args):
 
 def cmd_init(args):
     db_path = Path(args.db_path)
-    with Database(db_path) as db:
+    with write_lock(db_path), Database(db_path) as db:
         db.init_schema()
     print(f"Database initialized: {db_path}")
 
@@ -38,7 +38,7 @@ def cmd_import(args):
     db_path = Path(args.db_path)
     source = Path(args.path)
 
-    with Database(db_path) as db:
+    with write_lock(db_path), Database(db_path) as db:
         added = db.init_schema()
         if added:
             print(
@@ -95,14 +95,14 @@ def cmd_stats(args):
 
 def cmd_purge(args):
     db_path = Path(args.db_path)
-    with Database(db_path) as db:
+    with write_lock(db_path), Database(db_path) as db:
         count = db.purge_file(args.file_hash)
     print(f"Purged {count} rows for hash {args.file_hash}")
 
 
 def cmd_backfill_weather(args):
     db_path = Path(args.db_path)
-    with Database(db_path) as db:
+    with write_lock(db_path), Database(db_path) as db:
         db.init_schema()
         weather.backfill(db, force=args.force)
 
@@ -123,7 +123,8 @@ def cmd_demo_data(args):
 def cmd_demo_weather(args):
     from grafit.demo import weather as demo_weather
 
-    with Database(Path(args.db_path)) as db:
+    db_path = Path(args.db_path)
+    with write_lock(db_path), Database(db_path) as db:
         db.init_schema()
         demo_weather.fill(db, force=args.force)
 
