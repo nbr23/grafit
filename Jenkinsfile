@@ -97,6 +97,12 @@ pipeline {
 				'''
 			}
 		}
+        stage('Sync github repo') {
+            when { branch 'master' }
+            steps {
+                ghSync()
+            }
+        }
 	}
 	post {
 		always {
