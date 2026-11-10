@@ -788,7 +788,7 @@ def test_a_new_version_archives_the_undocumented_messages_it_covers(db, tmp_path
     assert _count(db, "_raw_message") == {second.file_hash: 7}
 
 
-def _write_with_dev_field(path, name, records, native_field_num=None):
+def _write_with_dev_field(path, name, records, native_field_num=None, scale=None):
     writer = FitWriter()
     writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
     writer.add("developer_data_id", developer_data_index=0)
@@ -799,6 +799,7 @@ def _write_with_dev_field(path, name, records, native_field_num=None):
         fit_base_type_id=0x84,
         field_name=name,
         native_field_num=native_field_num,
+        scale=scale,
     )
     for second, native, dev in records:
         writer.add(
@@ -841,6 +842,16 @@ def test_a_developer_field_declaring_a_native_field_fills_it_when_absent(db, tmp
     powers = db.conn.execute("SELECT power FROM record ORDER BY timestamp").fetchall()
     assert [row[0] for row in powers] == [200, 321]
     assert _dev_overflow(db, result.file_hash) == [("power", "999"), ("power", "321")]
+
+
+def test_a_scaled_developer_field_fills_its_native_field_in_physical_units(db, tmp_path):
+    path = _write_with_dev_field(
+        tmp_path / "Activity" / "a.fit", "power", [(0, {}, 2105)], native_field_num=7, scale=10
+    )
+    result = import_file(db, path)
+
+    assert db.conn.execute("SELECT power FROM record").fetchone()[0] == 210.5
+    assert _dev_overflow(db, result.file_hash) == [("power", "210.5")]
 
 
 def test_a_developer_field_named_like_a_native_one_stays_in_overflow(db, tmp_path):
