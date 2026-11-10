@@ -82,8 +82,29 @@ pipeline {
 						}
 				}
 		}
-		stage('Publish pypi package') {
+		stage('Check pypi version') {
 			when { branch 'master' }
+			steps {
+				script {
+					def status = sh (
+						script: "curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/grafit/${PACKAGE_VERSION}/json",
+						returnStdout: true
+					).trim();
+					if (status != '200' && status != '404') {
+						error("PyPI version check returned HTTP ${status}")
+					}
+					VERSION_PUBLISHED = (status == '200');
+					echo(VERSION_PUBLISHED ? "v${PACKAGE_VERSION} already on PyPI, skipping publish" : "v${PACKAGE_VERSION} not on PyPI yet")
+				}
+			}
+		}
+		stage('Publish pypi package') {
+			when {
+				allOf {
+					branch 'master'
+					expression { !VERSION_PUBLISHED }
+				}
+			}
 			environment {
 				UV_PUBLISH_TOKEN = credentials('pypi_token')
 			}
