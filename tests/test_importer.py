@@ -498,3 +498,66 @@ def test_a_new_version_archives_the_undocumented_messages_it_covers(db, tmp_path
         (233, None),
     ]
     assert _count(db, "_raw_message") == {second.file_hash: 7}
+
+
+def _write_with_dev_field(path, name, records, native_field_num=None):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
+    writer.add("developer_data_id", developer_data_index=0)
+    writer.add(
+        "field_description",
+        developer_data_index=0,
+        field_definition_number=0,
+        fit_base_type_id=0x84,
+        field_name=name,
+        native_field_num=native_field_num,
+    )
+    for second, native, dev in records:
+        writer.add(
+            "record",
+            _dev=[(0, "uint16", 2, dev)],
+            timestamp=T0 + timedelta(seconds=second),
+            **native,
+        )
+    return _write(path, writer)
+
+
+def _dev_overflow(db, fhash):
+    rows = db.conn.execute(
+        "SELECT field_name, field_value FROM _field_overflow"
+        " WHERE file_hash = ? AND field_type = 'devfield' ORDER BY id",
+        (fhash,),
+    )
+    return [tuple(row) for row in rows]
+
+
+def test_a_developer_field_does_not_overwrite_the_native_field(db, tmp_path):
+    path = _write_with_dev_field(
+        tmp_path / "Activity" / "a.fit", "power", [(0, {"power": 200}, 999)], native_field_num=7
+    )
+    result = import_file(db, path)
+
+    assert db.conn.execute("SELECT power FROM record").fetchone()[0] == 200
+    assert _dev_overflow(db, result.file_hash) == [("power", "999")]
+
+
+def test_a_developer_field_declaring_a_native_field_fills_it_when_absent(db, tmp_path):
+    path = _write_with_dev_field(
+        tmp_path / "Activity" / "a.fit",
+        "power",
+        [(0, {"power": 200}, 999), (1, {}, 321)],
+        native_field_num=7,
+    )
+    result = import_file(db, path)
+
+    powers = db.conn.execute("SELECT power FROM record ORDER BY timestamp").fetchall()
+    assert [row[0] for row in powers] == [200, 321]
+    assert _dev_overflow(db, result.file_hash) == [("power", "999"), ("power", "321")]
+
+
+def test_a_developer_field_named_like_a_native_one_stays_in_overflow(db, tmp_path):
+    path = _write_with_dev_field(tmp_path / "Activity" / "a.fit", "distance", [(0, {}, 1234)])
+    result = import_file(db, path)
+
+    assert db.conn.execute("SELECT distance FROM record").fetchone()[0] is None
+    assert _dev_overflow(db, result.file_hash) == [("distance", "1234")]

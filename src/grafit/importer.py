@@ -13,7 +13,7 @@ from fitparse.processors import UTC_REFERENCE
 from grafit import monitoring, plane_spotting
 from grafit.db import RAW_MESSAGE_TABLE
 from grafit.models import BatchImportResult, ImportResult
-from grafit.schema import TZ_OFFSET_SOURCES
+from grafit.schema import RESERVED_COLUMNS, TZ_OFFSET_SOURCES
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +192,7 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
         if msg_timestamp is not None and "timestamp" in known_cols:
             row["timestamp"] = msg_timestamp
 
+        dev_fallbacks = {}
         for field_data in monitoring.resolve_subfields(message):
             name = field_data.name.lower() if field_data.name else None
             if name is None:
@@ -204,20 +205,22 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
             if val is None:
                 continue
 
-            if name in known_cols:
+            if field_data.field_type == "devfield":
+                overflow_rows.append(
+                    _overflow_row(fhash, msg_name, msg_timestamp, name, val, field_data)
+                )
+                native = _native_column(message, field_data, known_cols)
+                if native is not None:
+                    dev_fallbacks.setdefault(native, val)
+            elif name in known_cols:
                 row[name] = val
             else:
                 overflow_rows.append(
-                    {
-                        "file_hash": fhash,
-                        "message_type": msg_name,
-                        "timestamp": msg_timestamp,
-                        "field_name": name,
-                        "field_value": str(val) if not isinstance(val, str) else val,
-                        "field_units": field_data.units,
-                        "field_type": field_data.field_type,
-                    }
+                    _overflow_row(fhash, msg_name, msg_timestamp, name, val, field_data)
                 )
+
+        for name, val in dev_fallbacks.items():
+            row.setdefault(name, val)
 
         if is_plane_spotting and msg_name == "lap":
             sighting = plane_spotting.extract_sighting(message, fhash, msg_timestamp)
@@ -229,6 +232,28 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
         tables_affected.add(msg_name)
 
     return batches, overflow_rows, tables_affected, msg_count, len(batches[RAW_MESSAGE_TABLE])
+
+
+def _overflow_row(fhash, msg_name, timestamp, name, val, field_data):
+    return {
+        "file_hash": fhash,
+        "message_type": msg_name,
+        "timestamp": timestamp,
+        "field_name": name,
+        "field_value": str(val) if not isinstance(val, str) else val,
+        "field_units": field_data.units,
+        "field_type": field_data.field_type,
+    }
+
+
+def _native_column(message, field_data, known_cols):
+    native_num = getattr(field_data.field, "native_field_num", None)
+    if native_num is None or message.mesg_type is None:
+        return None
+    native = message.mesg_type.fields.get(native_num)
+    if native is None or native.name in RESERVED_COLUMNS or native.name not in known_cols:
+        return None
+    return native.name
 
 
 _FIT_TIMESTAMP = 253
