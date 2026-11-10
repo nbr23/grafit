@@ -2,6 +2,7 @@ import hashlib
 import json
 import sqlite3
 
+from fitparse.processors import UTC_REFERENCE
 from fitparse.profile import MESSAGE_TYPES
 
 BASE_TYPE_TO_SQLITE = {
@@ -48,6 +49,14 @@ def _sqlite_type_for_field(field):
 
 
 RESERVED_COLUMNS = frozenset({"id", "file_hash", "timestamp"})
+
+# fitparse's own threshold: smaller date_time values count seconds since power-on.
+MIN_ABSOLUTE_FIT_TIME = 0x10000000
+MIN_ABSOLUTE_TIMESTAMP = UTC_REFERENCE + MIN_ABSOLUTE_FIT_TIME
+DATE_TIME_TYPES = frozenset({"date_time", "local_date_time"})
+# The device side of a timestamp correlation is system time by definition, and the only
+# thing that could later turn relative times into absolute ones.
+SYSTEM_TIME_FIELDS = frozenset({("timestamp_correlation", "system_timestamp")})
 
 
 def _collect_columns(message_type):
@@ -213,6 +222,14 @@ def _utc_offset(ts):
 
 def _local_date(ts, shift=""):
     return f"date({ts} + {_utc_offset(ts)}{shift}, 'unixepoch')"
+
+
+def _span_of(table, column):
+    floor = f"WHERE {column} >= {MIN_ABSOLUTE_TIMESTAMP}"
+    return (
+        f"SELECT (SELECT MIN({column}) FROM {table} {floor}) AS lo, "
+        f"(SELECT MAX({column}) FROM {table} {floor}) AS hi"
+    )
 
 
 def _local_noon(day):
@@ -395,14 +412,13 @@ DROP VIEW IF EXISTS local_day_v;
 CREATE VIEW local_day_v AS
 WITH RECURSIVE span AS (
   SELECT MIN(lo) AS lo, MAX(hi) AS hi FROM (
-    SELECT (SELECT MIN(stress_level_time) FROM stress_level) AS lo,
-           (SELECT MAX(stress_level_time) FROM stress_level) AS hi
+    {_span_of("stress_level", "stress_level_time")}
     UNION ALL
-    SELECT (SELECT MIN(timestamp) FROM monitoring), (SELECT MAX(timestamp) FROM monitoring)
+    {_span_of("monitoring", "timestamp")}
     UNION ALL
-    SELECT (SELECT MIN(timestamp) FROM session), (SELECT MAX(timestamp) FROM session)
+    {_span_of("session", "timestamp")}
     UNION ALL
-    SELECT (SELECT MIN(timestamp) FROM sleep_level), (SELECT MAX(timestamp) FROM sleep_level)
+    {_span_of("sleep_level", "timestamp")}
   )
 ),
 days(day) AS (
@@ -592,6 +608,19 @@ def get_table_columns(message_name):
                 cols.add(name)
             return cols
     return None
+
+
+def date_time_columns():
+    columns = {}
+    for mt in MESSAGE_TYPES.values():
+        for field in mt.fields.values():
+            for f in [field, *(getattr(field, "subfields", None) or ())]:
+                name = f.name.lower()
+                if f.type.name in DATE_TIME_TYPES and (mt.name, name) not in SYSTEM_TIME_FIELDS:
+                    columns.setdefault(mt.name, [])
+                    if name not in columns[mt.name]:
+                        columns[mt.name].append(name)
+    return columns
 
 
 def message_table_column_specs():

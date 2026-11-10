@@ -8,8 +8,10 @@ except ImportError:
     fcntl = None
 
 from grafit.schema import (
+    MIN_ABSOLUTE_TIMESTAMP,
     TZ_OFFSET_REFRESH_SQL,
     all_table_column_specs,
+    date_time_columns,
     generate_full_schema,
     schema_fingerprint,
     tracking_table_column_specs,
@@ -396,6 +398,18 @@ class Database:
             " AND EXISTS (SELECT 1 FROM monitoring a WHERE a.file_hash = m.file_hash"
             " AND a.timestamp IS NOT NULL AND a.id < m.id)"
         )
+        return cursor.fetchone()[0]
+
+    def files_with_relative_times(self):
+        selects = [
+            f'SELECT file_hash FROM "{table}" WHERE "{column}" < {MIN_ABSOLUTE_TIMESTAMP}'
+            for table, columns in date_time_columns().items()
+            for column in columns
+            if column in self.table_columns(table)
+        ]
+        if not selects:
+            return 0
+        cursor = self.conn.execute(f"SELECT COUNT(*) FROM ({' UNION '.join(selects)})")
         return cursor.fetchone()[0]
 
     def imports_without_raw_messages(self):

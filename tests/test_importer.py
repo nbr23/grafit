@@ -5,7 +5,8 @@ from pathlib import Path
 
 import fitparse
 import pytest
-from fitparse.records import Crc
+from fitparse.profile import FIELD_TYPE_TIMESTAMP
+from fitparse.records import Crc, FieldData
 
 from grafit import importer, monitoring, plane_spotting
 from grafit.db import Database
@@ -639,3 +640,76 @@ def test_a_timestamp_field_outside_def_253_fills_the_timestamp_column(db, tmp_pa
         "SELECT COUNT(*) FROM _field_overflow WHERE field_name = 'timestamp'"
     ).fetchone()[0]
     assert overflow == 0
+
+
+def _write_pre_sync_activity(path):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
+    writer.add("record", timestamp=1234, heart_rate=90)
+    writer.add("record", timestamp=T0, heart_rate=120)
+    writer.add("session", timestamp=1300, start_time=1200, sport="running")
+    writer.add("activity", timestamp=1300, local_timestamp=1400)
+    return _write(path, writer)
+
+
+def test_a_relative_timestamp_is_not_stored_as_a_date(db, tmp_path):
+    result = import_file(db, _write_pre_sync_activity(tmp_path / "Activity" / "a.fit"))
+
+    records = db.conn.execute("SELECT timestamp, heart_rate FROM record ORDER BY id")
+    assert [tuple(row) for row in records] == [(None, 90), (int(T0.timestamp()), 120)]
+    session = db.conn.execute("SELECT timestamp, start_time, sport FROM session").fetchone()
+    assert tuple(session) == (None, None, "running")
+    activity = db.conn.execute("SELECT timestamp, local_timestamp FROM activity").fetchone()
+    assert tuple(activity) == (None, None)
+    overflow = db.conn.execute(
+        "SELECT message_type, timestamp, field_name, field_value FROM _field_overflow"
+        " WHERE file_hash = ? ORDER BY id",
+        (result.file_hash,),
+    )
+    assert [tuple(row) for row in overflow] == [
+        ("record", None, "timestamp", "1234"),
+        ("session", None, "start_time", "1200"),
+        ("session", None, "timestamp", "1300"),
+        ("activity", None, "local_timestamp", "1400"),
+        ("activity", None, "timestamp", "1300"),
+    ]
+    assert db.files_with_relative_times() == 0
+
+
+def test_a_relative_compressed_timestamp_on_an_undocumented_message_is_not_a_date(tmp_path):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
+    writer.add("unknown_397", _raw={1: ("float32", 1.5)})
+    path = _write(tmp_path / "Activity" / "a.fit", writer)
+    message = next(m for m in fitparse.FitFile(str(path)).get_messages() if m.mesg_num == 397)
+    message.fields.append(
+        FieldData(
+            field_def=None,
+            field=FIELD_TYPE_TIMESTAMP,
+            parent_field=None,
+            value=FIELD_TYPE_TIMESTAMP.render(17),
+            raw_value=17,
+        )
+    )
+
+    assert importer._raw_row(message, "h", 1)["timestamp"] is None
+
+
+def test_timestamp_correlation_keeps_its_system_time(db, tmp_path):
+    writer = FitWriter()
+    writer.add("file_id", type="device", manufacturer="garmin", time_created=T0)
+    writer.add("timestamp_correlation", timestamp=T0, system_timestamp=4321)
+    import_file(db, _write(tmp_path / "Device" / "d.fit", writer))
+
+    stored = db.conn.execute("SELECT timestamp, system_timestamp FROM timestamp_correlation")
+    assert tuple(stored.fetchone()) == (int(T0.timestamp()), 4321)
+
+
+def test_files_imported_with_relative_times_are_reported(db):
+    db.insert_rows("session", [{"file_hash": "old", "timestamp": 1234}])
+    db.insert_rows("lap", [{"file_hash": "old", "start_time": 1200}])
+    db.insert_rows("activity", [{"file_hash": "older", "local_timestamp": 631066834}])
+    db.insert_rows("session", [{"file_hash": "new", "timestamp": int(T0.timestamp())}])
+    db.insert_rows("timestamp_correlation", [{"file_hash": "sys", "system_timestamp": 4321}])
+
+    assert db.files_with_relative_times() == 2

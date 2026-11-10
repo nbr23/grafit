@@ -13,7 +13,13 @@ from fitparse.processors import UTC_REFERENCE
 from grafit import monitoring, plane_spotting
 from grafit.db import RAW_MESSAGE_TABLE
 from grafit.models import BatchImportResult, ImportResult
-from grafit.schema import RESERVED_COLUMNS, TZ_OFFSET_SOURCES
+from grafit.schema import (
+    DATE_TIME_TYPES,
+    MIN_ABSOLUTE_FIT_TIME,
+    RESERVED_COLUMNS,
+    SYSTEM_TIME_FIELDS,
+    TZ_OFFSET_SOURCES,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -186,7 +192,8 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
         msg_timestamp = None
         for field_data in message.fields:
             if field_data.name and field_data.name.lower() == "timestamp":
-                msg_timestamp = _convert_value(field_data.value)
+                if not _relative_time(msg_name, field_data):
+                    msg_timestamp = _convert_value(field_data.value)
                 break
         msg_timestamp = timestamps.resolve(message, msg_timestamp)
         if msg_timestamp is not None and "timestamp" in known_cols:
@@ -205,7 +212,13 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
             if val is None:
                 continue
 
-            if field_data.field_type == "devfield":
+            if _relative_time(msg_name, field_data):
+                overflow_rows.append(
+                    _overflow_row(
+                        fhash, msg_name, msg_timestamp, name, field_data.raw_value, field_data
+                    )
+                )
+            elif field_data.field_type == "devfield":
                 overflow_rows.append(
                     _overflow_row(fhash, msg_name, msg_timestamp, name, val, field_data)
                 )
@@ -248,6 +261,15 @@ def _overflow_row(fhash, msg_name, timestamp, name, val, field_data):
     }
 
 
+def _relative_time(msg_name, field_data):
+    return (
+        field_data.type.name in DATE_TIME_TYPES
+        and isinstance(field_data.raw_value, int)
+        and field_data.raw_value < MIN_ABSOLUTE_FIT_TIME
+        and (msg_name, field_data.name) not in SYSTEM_TIME_FIELDS
+    )
+
+
 def _native_column(message, field_data, known_cols):
     native_num = getattr(field_data.field, "native_field_num", None)
     if native_num is None or message.mesg_type is None:
@@ -259,8 +281,6 @@ def _native_column(message, field_data, known_cols):
 
 
 _FIT_TIMESTAMP = 253
-# fitparse's own threshold: smaller date_time values count seconds since power-on.
-_MIN_ABSOLUTE_FIT_TIME = 0x10000000
 
 
 def _raw_row(message, fhash, seq):
@@ -269,7 +289,7 @@ def _raw_row(message, fhash, seq):
     for field_data in message.fields:
         field_def = field_data.field_def
         if field_def is None:
-            if field_data.name == "timestamp":
+            if field_data.name == "timestamp" and not _relative_time(message.name, field_data):
                 timestamp = _convert_value(field_data.value)
             continue
         fields[_raw_key(field_def)] = [field_def.base_type.name, _raw_json(field_data.raw_value)]
@@ -304,7 +324,7 @@ def _raw_json(value):
 
 
 def _raw_timestamp(raw_value):
-    if not isinstance(raw_value, int) or raw_value < _MIN_ABSOLUTE_FIT_TIME:
+    if not isinstance(raw_value, int) or raw_value < MIN_ABSOLUTE_FIT_TIME:
         return None
     return raw_value + UTC_REFERENCE
 

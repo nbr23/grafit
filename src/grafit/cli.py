@@ -76,6 +76,12 @@ def cmd_import(args):
                 f"Monitor:   {untimed} row(s) imported by an older grafit have no timestamp "
                 "(re-import the Monitor files with --force)"
             )
+        relative = db.files_with_relative_times()
+        if relative:
+            print(
+                f"Clock:     {relative} file(s) imported by an older grafit store pre-sync "
+                "times as 1970 dates (re-import with --force)"
+            )
         legacy = db.imports_without_raw_messages()
         if legacy:
             print(

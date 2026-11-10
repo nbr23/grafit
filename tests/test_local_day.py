@@ -167,6 +167,14 @@ def test_local_days_have_their_true_length(db):
     assert days["2026-03-08"] == (_utc(2026, 3, 8, 5), _utc(2026, 3, 9, 4))
 
 
+def test_local_days_ignore_pre_sync_timestamps(db):
+    db.insert_rows("session", [{"file_hash": "pre-sync", "timestamp": 1234}])
+    db.insert_rows("monitoring", [{"file_hash": "pre-sync", "timestamp": 0}])
+    _stress(db, _utc(2026, 3, 7, 12), _utc(2026, 3, 8, 12))
+    rows = db.conn.execute("SELECT day FROM local_day_v ORDER BY day")
+    assert [row["day"] for row in rows] == ["2026-03-07", "2026-03-08"]
+
+
 def test_import_and_purge_keep_offsets_current(db, tmp_path):
     when = datetime(2026, 4, 19, 4, tzinfo=UTC)
     writer = FitWriter()
