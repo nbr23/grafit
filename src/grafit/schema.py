@@ -195,7 +195,7 @@ _MAX_UTC_OFFSET_S = 14 * 3600
 
 
 def _observed_offsets():
-    return "\n  UNION ALL\n  ".join(
+    return "\n  UNION\n  ".join(
         f"SELECT timestamp AS ts, "
         f"CAST(ROUND((local_timestamp - timestamp) / 900.0) * 900 AS INTEGER) AS offset_seconds "
         f"FROM {table} WHERE timestamp IS NOT NULL AND local_timestamp IS NOT NULL"
@@ -207,11 +207,22 @@ TZ_OFFSET_REFRESH_SQL = f"""INSERT OR REPLACE INTO _tz_offset (start_ts, offset_
 WITH observed AS (
   {_observed_offsets()}
 ),
+neighbours AS (
+  SELECT ts, offset_seconds,
+    LAG(offset_seconds) OVER w AS previous,
+    LEAD(offset_seconds) OVER w AS next
+  FROM observed
+  WHERE ABS(offset_seconds) <= {_MAX_UTC_OFFSET_S}
+  WINDOW w AS (ORDER BY ts, offset_seconds)
+),
+corroborated AS (
+  SELECT ts, offset_seconds FROM neighbours
+  WHERE previous IS NULL OR next IS NULL OR offset_seconds IN (previous, next)
+),
 changes AS (
   SELECT ts, offset_seconds,
     LAG(offset_seconds) OVER (ORDER BY ts, offset_seconds) AS previous
-  FROM observed
-  WHERE ABS(offset_seconds) <= {_MAX_UTC_OFFSET_S}
+  FROM corroborated
 )
 SELECT CASE WHEN previous IS NULL THEN {_BEFORE_ALL_TIME} ELSE ts END, offset_seconds
 FROM changes

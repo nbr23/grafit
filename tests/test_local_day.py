@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from grafit.demo.fitwrite import FitWriter
 from grafit.importer import import_file
 
@@ -188,3 +190,63 @@ def test_import_and_purge_keep_offsets_current(db, tmp_path):
     assert _offsets(db) == [(BEFORE_ALL_TIME, EDT)]
     db.purge_file(result.file_hash)
     assert _offsets(db) == []
+
+
+def test_a_lone_offset_does_not_move_day_boundaries(db):
+    blip = _utc(2026, 4, 19, 23)
+    _observe(db, "monitoring_info", blip - 12 * HOUR, EDT)
+    _observe(db, "monitoring_info", blip, HOUR)
+    _observe(db, "monitoring_info", blip + 12 * HOUR, EDT)
+    _refresh(db)
+    assert _offsets(db) == [(BEFORE_ALL_TIME, EDT)]
+    _stress(db, blip - 12 * HOUR, blip + 30 * 60, blip + 12 * HOUR)
+    lengths = {row[0] for row in db.conn.execute("SELECT end_ts - start_ts FROM local_day_v")}
+    assert lengths == {24 * HOUR}
+    days = [row["day"] for row in db.conn.execute("SELECT day FROM daily_stress_v ORDER BY day")]
+    assert days == ["2026-04-19", "2026-04-20"]
+
+
+CST, CET = -6 * HOUR, HOUR
+
+
+@pytest.mark.parametrize(
+    ("observations", "expected"),
+    [
+        ([("monitoring_info", EST), ("monitoring_info", CET), ("monitoring_info", EST)], [EST]),
+        (
+            [("monitoring_info", EST), ("monitoring_info", CET), ("monitoring_info", CST)],
+            [EST, (2, CST)],
+        ),
+        (
+            [
+                ("monitoring_info", EST),
+                ("activity", CET),
+                ("skin_temp_overnight", CET),
+                ("monitoring_info", EST),
+            ],
+            [EST, (1, CET), (3, EST)],
+        ),
+        ([("monitoring_info", offset) for offset in (EST, CET, EST, CET, EST)], [EST]),
+        ([("monitoring_info", EST), ("monitoring_info", EST), ("activity", CET)], [EST, (2, CET)]),
+    ],
+    ids=["reverting", "between-two-others", "corroborated-trip", "flapping", "latest-stands"],
+)
+def test_offset_change_points(db, observations, expected):
+    start = _utc(2026, 4, 1)
+    for index, (table, offset) in enumerate(observations):
+        _observe(db, table, start + index * 12 * HOUR, offset)
+    _refresh(db)
+    first, *changes = expected
+    assert _offsets(db) == [(BEFORE_ALL_TIME, first)] + [
+        (start + index * 12 * HOUR, offset) for index, offset in changes
+    ]
+
+
+def test_a_duplicated_observation_does_not_corroborate_itself(db):
+    blip = _utc(2026, 4, 19, 23)
+    _observe(db, "monitoring_info", blip - 12 * HOUR, EST)
+    _observe(db, "monitoring_info", blip, CET)
+    _observe(db, "activity", blip, CET)
+    _observe(db, "monitoring_info", blip + 12 * HOUR, EST)
+    _refresh(db)
+    assert _offsets(db) == [(BEFORE_ALL_TIME, EST)]
