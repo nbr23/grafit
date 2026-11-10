@@ -1,6 +1,7 @@
 """Los Angeles local time, falling back to a fixed -08:00 with no tz database."""
 
-from datetime import timedelta, timezone
+from datetime import UTC, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 TIMEZONE = "America/Los_Angeles"
 FALLBACK_UTC_OFFSET_S = -8 * 3600
@@ -8,10 +9,8 @@ FALLBACK_UTC_OFFSET_S = -8 * 3600
 
 def _zone():
     try:
-        from zoneinfo import ZoneInfo
-
         return ZoneInfo(TIMEZONE)
-    except Exception:  # no tz database in this environment
+    except ZoneInfoNotFoundError:
         return None
 
 
@@ -27,5 +26,5 @@ def utc_offset(when):
 def to_utc(local_naive):
     """Interpret a naive Los Angeles wall clock as an aware UTC datetime."""
     if _ZONE is None:
-        return local_naive.replace(tzinfo=timezone.utc) - timedelta(seconds=FALLBACK_UTC_OFFSET_S)
-    return local_naive.replace(tzinfo=_ZONE).astimezone(timezone.utc)
+        return local_naive.replace(tzinfo=UTC) - timedelta(seconds=FALLBACK_UTC_OFFSET_S)
+    return local_naive.replace(tzinfo=_ZONE).astimezone(UTC)

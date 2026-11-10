@@ -54,7 +54,7 @@ def _collect_columns(message_type):
     seen = set()
     columns = []
 
-    for _def_num, field in message_type.fields.items():
+    for field in message_type.fields.values():
         name = field.name.lower()
         if name in RESERVED_COLUMNS:
             continue

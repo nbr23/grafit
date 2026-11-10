@@ -9,6 +9,7 @@ SAMPLE_FIT = PROJECT_ROOT / "data" / "GARMIN" / "Activity" / "2024-01-04-13-20-4
 def _run(*args):
     return subprocess.run(
         [sys.executable, "-m", "grafit.cli", *args],
+        check=False,
         capture_output=True,
         text=True,
     )

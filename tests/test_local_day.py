@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from grafit.demo.fitwrite import FitWriter
 from grafit.importer import import_file
@@ -9,7 +9,7 @@ BEFORE_ALL_TIME = -(2**63)
 
 
 def _utc(*args):
-    return int(datetime(*args, tzinfo=timezone.utc).timestamp())
+    return int(datetime(*args, tzinfo=UTC).timestamp())
 
 
 def _observe(db, table, ts, offset):
@@ -168,7 +168,7 @@ def test_local_days_have_their_true_length(db):
 
 
 def test_import_and_purge_keep_offsets_current(db, tmp_path):
-    when = datetime(2026, 4, 19, 4, tzinfo=timezone.utc)
+    when = datetime(2026, 4, 19, 4, tzinfo=UTC)
     writer = FitWriter()
     writer.add("file_id", type="monitoring_b", manufacturer="garmin", time_created=when)
     writer.add("monitoring_info", timestamp=when, local_timestamp=when + timedelta(seconds=EDT))

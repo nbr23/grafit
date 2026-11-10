@@ -182,9 +182,8 @@ def test_transaction_rollback(db):
 def test_transaction_takes_the_write_lock_up_front(db):
     other = sqlite3.connect(db.path, timeout=0)
     try:
-        with db.transaction():
-            with pytest.raises(sqlite3.OperationalError, match="locked"):
-                other.execute("BEGIN IMMEDIATE")
+        with db.transaction(), pytest.raises(sqlite3.OperationalError, match="locked"):
+            other.execute("BEGIN IMMEDIATE")
     finally:
         other.close()
 

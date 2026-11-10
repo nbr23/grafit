@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fitparse import FitFile
 
 from grafit.demo.fitwrite import FitWriter, timestamp_16
 from grafit.importer import import_file
 
-T0 = datetime(2026, 3, 17, 4, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 3, 17, 4, 0, tzinfo=UTC)
 WALKING = {"activity_type": "walking", "intensity": 3}
 CYCLING = {"activity_type": "cycling", "intensity": 5}
 

@@ -1,16 +1,16 @@
 import sqlite3
 
 import pytest
+from fitparse.profile import MESSAGE_TYPES
 
 from grafit.schema import (
+    _collect_columns,
     generate_full_schema,
     generate_table_ddl,
     get_table_columns,
     message_table_column_specs,
     schema_fingerprint,
-    _collect_columns,
 )
-from fitparse.profile import MESSAGE_TYPES
 
 
 def test_generate_full_schema_is_valid_sql(tmp_path):

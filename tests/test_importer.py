@@ -1,4 +1,6 @@
 import random
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import fitparse
 import pytest
@@ -9,16 +11,14 @@ from grafit.db import Database
 from grafit.demo.fitwrite import FitWriter, timestamp_16
 from grafit.demo.generate import FILE_TYPE_LOCATIONS
 from grafit.importer import (
-    import_file,
-    import_directory,
-    file_hash,
     _convert_value,
     _generate_file_id,
+    file_hash,
+    import_directory,
+    import_file,
 )
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-T0 = datetime(2026, 3, 17, 4, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 3, 17, 4, 0, tzinfo=UTC)
 
 
 def _write(path, writer):
@@ -69,7 +69,7 @@ def test_convert_value_naive_datetime_is_utc():
 
 
 def test_convert_value_aware_datetime():
-    aware = datetime(2024, 1, 4, 13, 20, 43, tzinfo=timezone.utc)
+    aware = datetime(2024, 1, 4, 13, 20, 43, tzinfo=UTC)
     assert _convert_value(aware) == 1704374443
 
 

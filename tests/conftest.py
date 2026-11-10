@@ -1,8 +1,8 @@
 import importlib.util
 from datetime import date
+from pathlib import Path
 
 import pytest
-from pathlib import Path
 
 from grafit.db import Database
 from grafit.demo.generate import generate

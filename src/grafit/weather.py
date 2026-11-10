@@ -4,7 +4,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 logger = logging.getLogger(__name__)
 
@@ -25,11 +25,11 @@ def semicircles_to_degrees(semicircles):
 
 
 def _parse_iso_utc(s):
-    return int(datetime.fromisoformat(s).replace(tzinfo=timezone.utc).timestamp())
+    return int(datetime.fromisoformat(s).replace(tzinfo=UTC).timestamp())
 
 
 def _utc_date(unix_ts):
-    return datetime.fromtimestamp(unix_ts, tz=timezone.utc).strftime("%Y-%m-%d")
+    return datetime.fromtimestamp(unix_ts, tz=UTC).strftime("%Y-%m-%d")
 
 
 def _retry_delay(error, attempt):
@@ -129,7 +129,7 @@ def fetch_for_session(db, file_hash, start_lat_semi, start_lon_semi, start_unix_
     try:
         with db.transaction():
             db.conn.executemany(_UPSERT_SQL, rows)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.warning("Weather insert failed for %s: %s", file_hash[:12], e)
         return 0
     logger.info("Weather: %d rows for %s", len(rows), file_hash[:12])

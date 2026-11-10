@@ -1,7 +1,7 @@
 """Generates a short span, imports it, and asserts every table and view the dashboards
 read comes back populated and plausible."""
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 import pytest
@@ -199,7 +199,7 @@ def test_every_night_has_overnight_heart_rate(demo_db):
 
 
 def _local_time(timestamp):
-    when = datetime.fromtimestamp(timestamp, timezone.utc)
+    when = datetime.fromtimestamp(timestamp, UTC)
     return (when + timedelta(seconds=utc_offset(when))).time()
 
 
@@ -219,7 +219,7 @@ def test_step_counters_reset_at_local_midnight(demo_db):
 
 
 def _local_date(timestamp):
-    when = datetime.fromtimestamp(timestamp, timezone.utc)
+    when = datetime.fromtimestamp(timestamp, UTC)
     return (when + timedelta(seconds=utc_offset(when))).date().isoformat()
 
 
@@ -353,9 +353,9 @@ def test_synthetic_weather_fills_every_session(demo_db):
 
 
 def test_weather_model_follows_the_seasons():
-    winter = demo_weather.temperature_c(datetime(2026, 1, 15, 22, tzinfo=timezone.utc), -8 * 3600)
-    summer = demo_weather.temperature_c(datetime(2026, 7, 15, 23, tzinfo=timezone.utc), -7 * 3600)
-    night = demo_weather.temperature_c(datetime(2026, 7, 15, 12, tzinfo=timezone.utc), -7 * 3600)
+    winter = demo_weather.temperature_c(datetime(2026, 1, 15, 22, tzinfo=UTC), -8 * 3600)
+    summer = demo_weather.temperature_c(datetime(2026, 7, 15, 23, tzinfo=UTC), -7 * 3600)
+    night = demo_weather.temperature_c(datetime(2026, 7, 15, 12, tzinfo=UTC), -7 * 3600)
     assert winter < summer
     assert night < summer
 

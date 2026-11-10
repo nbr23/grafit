@@ -25,7 +25,7 @@ def _enum_values(field):
 
 
 class FieldSpec:
-    __slots__ = ("def_num", "base_type", "scale", "offset", "enum_values", "components")
+    __slots__ = ("base_type", "components", "def_num", "enum_values", "offset", "scale")
 
     def __init__(self, def_num, field, message_type):
         self.def_num = def_num
@@ -46,7 +46,7 @@ class FieldSpec:
                 value = enum_values[value]
             if component.scale or component.offset:
                 value = (value + (component.offset or 0)) * (component.scale or 1)
-            raw |= (int(round(value)) & ((1 << component.bits) - 1)) << component.bit_offset
+            raw |= (round(value) & ((1 << component.bits) - 1)) << component.bit_offset
         return raw
 
 
@@ -109,7 +109,7 @@ def _encode(base_type, value, *, scale=None, offset=None, enum_values=None, size
     else:
         if scale or offset:
             value = (value + (offset or 0)) * (scale or 1)
-        value = int(round(value))
+        value = round(value)
 
     return struct.pack("<" + fmt, value), struct.calcsize(fmt)
 

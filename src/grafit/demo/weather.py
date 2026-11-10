@@ -4,7 +4,7 @@ climate normals with per-day seeded noise."""
 
 import math
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from grafit import weather
 from grafit.demo.localtime import utc_offset
@@ -40,7 +40,7 @@ def temperature_c(when, tz_offset_seconds):
 
 def hourly_rows(date, tz_offset_seconds):
     """24 readings for a UTC date, shaped like weather.fetch_hourly()."""
-    midnight = datetime(date.year, date.month, date.day, tzinfo=timezone.utc)
+    midnight = datetime(date.year, date.month, date.day, tzinfo=UTC)
     _, humidity_offset = _day_offsets(date)
     rows = []
     for hour in range(24):
@@ -78,7 +78,7 @@ def fill(db, *, force=False):
         file_hash = row["file_hash"]
         if force:
             db.conn.execute("DELETE FROM weather_hourly WHERE file_hash = ?", (file_hash,))
-        start = datetime.fromtimestamp(row["ts"], tz=timezone.utc)
+        start = datetime.fromtimestamp(row["ts"], tz=UTC)
         rows = [
             {"file_hash": file_hash, **reading}
             for reading in hourly_rows(start.date(), utc_offset(start))

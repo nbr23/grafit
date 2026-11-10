@@ -51,21 +51,21 @@ def _summarize(samples, interval_s):
     ascent, descent = _climb(elevations)
 
     return {
-        "avg_heart_rate": int(round(_mean(heart_rates))),
+        "avg_heart_rate": round(_mean(heart_rates)),
         "max_heart_rate": max(heart_rates),
         "min_heart_rate": min(heart_rates),
         "enhanced_avg_speed": round(_mean(speeds), 3),
         "enhanced_max_speed": round(max(speeds), 3),
-        "avg_cadence": int(round(_mean(cadences))),
-        "max_cadence": int(round(max(cadences))),
-        "avg_power": int(round(_mean(powers))) if powers else None,
+        "avg_cadence": round(_mean(cadences)),
+        "max_cadence": round(max(cadences)),
+        "avg_power": round(_mean(powers)) if powers else None,
         "max_power": max(powers) if powers else None,
-        "total_ascent": int(round(ascent)),
-        "total_descent": int(round(descent)),
+        "total_ascent": round(ascent),
+        "total_descent": round(descent),
         "enhanced_avg_altitude": round(_mean(elevations), 2),
         "enhanced_max_altitude": round(max(elevations), 2),
         "enhanced_min_altitude": round(min(elevations), 2),
-        "avg_temperature": int(round(_mean([s["temperature"] for s in samples]))),
+        "avg_temperature": round(_mean([s["temperature"] for s in samples])),
         "max_temperature": max(s["temperature"] for s in samples),
         "total_elapsed_time": len(samples) * interval_s,
     }
@@ -191,7 +191,7 @@ def write(generator, plan, dest):
         swc_long=track.semicircles(min(s["lon"] for s in samples)),
         total_distance=round(total_distance, 2),
         total_timer_time=summary["total_elapsed_time"],
-        total_calories=int(round(distance_km * profile["calories_per_km"])),
+        total_calories=round(distance_km * profile["calories_per_km"]),
         total_training_effect=round(min(5.0, 0.6 + duration_h * hr_fraction * 3.0), 1),
         total_anaerobic_training_effect=round(
             min(5.0, max(0.0, (hr_fraction - 0.75) * 9.0 * duration_h)), 1

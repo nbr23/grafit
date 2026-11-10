@@ -9,8 +9,8 @@ from pathlib import Path
 
 from grafit import weather
 from grafit.db import Database, write_lock
-from grafit.schema import generate_full_schema
 from grafit.importer import import_directory
+from grafit.schema import generate_full_schema
 
 
 def get_version():

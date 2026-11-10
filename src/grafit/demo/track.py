@@ -1,5 +1,6 @@
 """Route geometry and sensor-stream synthesis for the demo activities."""
 
+import itertools
 import math
 from bisect import bisect_right
 
@@ -8,7 +9,7 @@ _EARTH_RADIUS_M = 6371008.8
 
 
 def semicircles(degrees):
-    return int(round(degrees * SEMICIRCLES_PER_DEGREE))
+    return round(degrees * SEMICIRCLES_PER_DEGREE)
 
 
 def distance_m(lat1, lon1, lat2, lon2):
@@ -27,7 +28,7 @@ _LAP_OFFSET_M = 2.0
 
 
 def _clamp(value, low, high):
-    return low if value < low else high if value > high else value
+    return max(low, min(value, high))
 
 
 def _spline(p0, p1, p2, p3, t, tension=0.25):
@@ -74,7 +75,7 @@ class Route:
         trace.append(self.points[-1])
 
         arc = [0.0]
-        for (lat1, lon1, _), (lat2, lon2, _) in zip(trace, trace[1:]):
+        for (lat1, lon1, _), (lat2, lon2, _) in itertools.pairwise(trace):
             arc.append(arc[-1] + distance_m(lat1, lon1, lat2, lon2))
         return trace, arc
 
@@ -174,18 +175,16 @@ def synthesize(route, target_distance_m, profile, rng, *, interval_s, max_hr, ai
             "altitude": elevation + drift_altitude,
             "distance": dist,
             "speed": speed,
-            "heart_rate": int(round(heart_rate)),
+            "heart_rate": round(heart_rate),
             "cadence": cadence,
             "grade": grade * 100.0,
-            "temperature": int(round(air_temp_c + 3.0 + rng.gauss(0.0, 0.5))),
+            "temperature": round(air_temp_c + 3.0 + rng.gauss(0.0, 0.5)),
         }
         if power_low is not None:
-            sample["power"] = int(
-                round(
-                    power_low
-                    + (power_high - power_low) * _clamp(effort - 0.5, 0.0, 1.0)
-                    + rng.gauss(0.0, 8.0)
-                )
+            sample["power"] = round(
+                power_low
+                + (power_high - power_low) * _clamp(effort - 0.5, 0.0, 1.0)
+                + rng.gauss(0.0, 8.0)
             )
         if route.sport in ("running", "walking"):
             sample["step_length"] = speed / (cadence * 2.0 / 60.0) * 1000.0

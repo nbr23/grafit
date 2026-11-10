@@ -7,7 +7,7 @@ previous day's totals are written.
 
 import json
 import random
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from importlib import resources
 from pathlib import Path
 
@@ -86,7 +86,7 @@ def _lerp(low, high, fraction):
 
 
 def _clamp(value, low, high):
-    return low if value < low else high if value > high else value
+    return max(low, min(value, high))
 
 
 def _progress(activity, when):
@@ -99,7 +99,7 @@ class DayPlan:
         self.day = day
         self.persona = generator.persona
         self.rng = random.Random(f"{generator.seed}:{day.isoformat()}")
-        self.start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+        self.start = datetime(day.year, day.month, day.day, tzinfo=UTC)
         self.end = self.start + timedelta(days=1)
         self.local_start = to_utc(datetime.combine(day, time()))
         self.local_end = to_utc(datetime.combine(day + timedelta(days=1), time()))
@@ -190,12 +190,10 @@ class DayPlan:
         daily = self.persona["daily"]
         resting_low, resting_high = physiology["resting_hr_range"]
         quality = self.sleep_scores["overall_sleep_score"] / 100.0
-        self.resting_hr = int(
-            round(
-                _lerp(resting_high, resting_low, self.fitness)
-                - 2.0 * (quality - 0.6)
-                + self.rng.uniform(-1.5, 1.5)
-            )
+        self.resting_hr = round(
+            _lerp(resting_high, resting_low, self.fitness)
+            - 2.0 * (quality - 0.6)
+            + self.rng.uniform(-1.5, 1.5)
         )
         hrv_low, hrv_high = physiology["hrv_range"]
         self.hrv = _lerp(hrv_low, hrv_high, _clamp(0.35 + 0.5 * quality + 0.2 * self.fitness, 0, 1))
@@ -281,7 +279,7 @@ class DayPlan:
                     95,
                 )
                 value = target if value < 0 else value + (target - value) * 0.35
-            self.stress.append((when, int(round(value))))
+            self.stress.append((when, round(value)))
             when += timedelta(seconds=STRESS_INTERVAL_S)
 
     def _plan_counters(self, rng):
@@ -373,7 +371,7 @@ class DemoDataGenerator:
         self.seed = seed
         self.persona = _load("persona.json")
         self.routes = {spec["name"]: Route(spec) for spec in _load("routes.json")["routes"]}
-        self.end_date = end_date or (datetime.now(timezone.utc).date() - timedelta(days=1))
+        self.end_date = end_date or (datetime.now(UTC).date() - timedelta(days=1))
         self.days = days
         self.start_date = self.end_date - timedelta(days=days - 1)
 
@@ -472,7 +470,7 @@ class DemoDataGenerator:
             stress = {
                 "stress_level_time": when,
                 "stress_level_value": value,
-                "body_battery": int(round(plan.battery(when))),
+                "body_battery": round(plan.battery(when)),
             }
             yield when, "stress_level", "stress_level", stress
 
@@ -547,7 +545,7 @@ class DemoDataGenerator:
         while when < plan.sleep_end:
             spo2 = {
                 "timestamp": when,
-                "reading_spo2": int(round(_clamp(plan.rng.gauss(high - 2, 1.8), low, high))),
+                "reading_spo2": round(_clamp(plan.rng.gauss(high - 2, 1.8), low, high)),
                 "reading_confidence": plan.rng.randint(70, 100),
                 "mode": "periodic",
             }

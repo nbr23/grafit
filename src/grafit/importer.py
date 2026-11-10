@@ -2,13 +2,13 @@ import hashlib
 import logging
 import re
 from collections import defaultdict
-from datetime import datetime, time, timezone
+from datetime import UTC, datetime, time
 from pathlib import Path
 
 import fitparse
 
 from grafit import monitoring, plane_spotting
-from grafit.models import ImportResult, BatchImportResult
+from grafit.models import BatchImportResult, ImportResult
 from grafit.schema import TZ_OFFSET_SOURCES
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ def _convert_value(val):
         return None
     if isinstance(val, datetime):
         if val.tzinfo is None:
-            val = val.replace(tzinfo=timezone.utc)
+            val = val.replace(tzinfo=UTC)
         return int(val.timestamp())
     if isinstance(val, time):
         return val.hour * 3600 + val.minute * 60 + val.second
@@ -134,7 +134,7 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
                 size,
                 msg_count,
             )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("Failed to import %s: %s", fit_path.name, e)
         return _record_failure(db, fit_path, fhash, file_id, size, str(e))
 
