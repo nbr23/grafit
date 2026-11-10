@@ -210,6 +210,7 @@ class Database:
         return self._conn
 
     def init_schema(self):
+        self._drop_older_grafit_leftovers()
         migrated = self._rekey_legacy() if self._legacy_tables() else None
         self._add_missing_columns(tracking_table_column_specs())
         added = self.reconcile_columns()
@@ -256,7 +257,47 @@ class Database:
             for (name,) in names.fetchall()
             if name not in ("_import_log", _ARCHIVED_IMPORT_LOG)
             and "file_hash" in self.table_columns(name)
+            and "import_id" not in self.table_columns(name)
         ]
+
+    # A file_hash-era grafit run against a migrated database re-adds an empty file_hash
+    # column to the tables whose DDL it writes by hand and recreates an empty
+    # _field_overflow, then fails on its first file_hash index before writing any row.
+    def _drop_older_grafit_leftovers(self):
+        if "import_id" not in self.table_columns("record"):
+            return
+        names = self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        dropped = []
+        with self.transaction():
+            for (table,) in names.fetchall():
+                columns = self.table_columns(table)
+                stray_column = "import_id" in columns
+                if (
+                    "file_hash" not in columns
+                    or not (stray_column or table == OVERFLOW_TABLE)
+                    or self.conn.execute(
+                        f'SELECT 1 FROM "{table}" WHERE file_hash IS NOT NULL LIMIT 1'
+                    ).fetchone()
+                ):
+                    continue
+                indexes = self.conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'index'"
+                    " AND tbl_name = ? AND sql LIKE '%file_hash%'",
+                    (table,),
+                )
+                for (index,) in indexes.fetchall():
+                    self.conn.execute(f'DROP INDEX "{index}"')
+                if stray_column:
+                    self.conn.execute(f'ALTER TABLE "{table}" DROP COLUMN file_hash')
+                else:
+                    self.conn.execute(f'DROP TABLE "{table}"')
+                self._column_cache.pop(table, None)
+                dropped.append(table)
+        if dropped:
+            logger.warning(
+                "Removed empty file_hash leftovers of an older grafit from %s",
+                ", ".join(dropped),
+            )
 
     def _rekey_legacy(self):
         created, indexes = schema_objects()

@@ -661,6 +661,36 @@ def test_a_failed_migration_leaves_the_database_as_it_was(tmp_path, monkeypatch)
         assert db._legacy_tables() == []
 
 
+def test_leftovers_of_an_older_grafit_on_a_migrated_database_are_dropped(db, caplog):
+    first = db.log_import("A", "/Activity/a.fit", "Activity_a", "Activity", 1, 1)
+    second = db.log_import("B", "/Activity/b.fit", "Activity_b", "Activity", 1, 1)
+    db.insert_rows(
+        "weather_hourly",
+        [
+            {"import_id": first, "hour_timestamp": 3600},
+            {"import_id": second, "hour_timestamp": 3600},
+        ],
+    )
+    db.conn.commit()
+    leftovers = ("weather_hourly", "plane_sighting", "_raw_message")
+    for table in leftovers:
+        db.conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "file_hash" TEXT')
+    db.conn.executescript(_LEGACY_OVERFLOW_DDL)
+    db._column_cache.clear()
+
+    with caplog.at_level(logging.INFO, logger="grafit.db"):
+        db.init_schema()
+
+    assert all("file_hash" not in db.table_columns(table) for table in leftovers)
+    assert not db.table_columns(OVERFLOW_TABLE)
+    assert _stored(db, "SELECT import_id, hour_timestamp FROM weather_hourly ORDER BY id") == [
+        (first, 3600),
+        (second, 3600),
+    ]
+    assert "leftovers of an older grafit" in caplog.text
+    assert "Migrated" not in caplog.text
+
+
 def test_superseding_a_migrated_file_archives_its_legacy_overflow(tmp_path):
     with _legacy_database(tmp_path / "old.db") as db:
         a, _ = _legacy_rows(db)
