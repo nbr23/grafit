@@ -1,9 +1,12 @@
+import ast
 import json
 import logging
 import math
+import re
 import sqlite3
 from collections import defaultdict
 from contextlib import contextmanager
+from itertools import groupby
 
 try:
     import fcntl
@@ -14,6 +17,7 @@ from fitparse.profile import MESSAGE_TYPES
 
 from grafit import package_version
 from grafit.schema import (
+    EXTRA_COLUMN,
     MIN_ABSOLUTE_TIMESTAMP,
     RESERVED_COLUMNS,
     TZ_OFFSET_REFRESH_SQL,
@@ -24,6 +28,7 @@ from grafit.schema import (
     generate_full_schema,
     newly_documented,
     schema_fingerprint,
+    schema_objects,
     string_columns,
     tracking_table_column_specs,
 )
@@ -40,9 +45,14 @@ PRAGMAS = [
 
 ARCHIVE_PREFIX = "_superseded_"
 RAW_MESSAGE_TABLE = "_raw_message"
-SET_ASIDE_SUFFIX = ":previous"
 _IMPORTED = "('success', 'partial')"
+SCHEMA_VERSION = "2.0.0"
 OVERFLOW_TABLE = "_field_overflow"
+LEGACY_OVERFLOW_TABLE = "_legacy_field_overflow"
+ARCHIVED_OVERFLOW_TABLE = ARCHIVE_PREFIX + "field_overflow"
+_ARCHIVED_IMPORT_LOG = ARCHIVE_PREFIX + "import_log"
+_UNKNOWN_FIELD = re.compile(r"unknown_(\d+)")
+MESSAGE_TABLES = frozenset(mt.name for mt in MESSAGE_TYPES.values())
 ENUM_VALUES_META = "enum_values"
 _LEGACY_ARRAY = "{col} LIKE '%,%' AND {col} NOT LIKE '[%'"
 _LEGACY_ALL_NULL = (
@@ -85,6 +95,71 @@ def _legacy_element(text):
 
 def _legacy_elements(value):
     return [_legacy_element(part) for part in value.split(",")]
+
+
+def _reject_constant(constant):
+    raise ValueError(constant)
+
+
+def _legacy_extra_value(text, is_string):
+    if text is None or is_string:
+        return text
+    try:
+        return json.loads(text, parse_constant=_reject_constant)
+    except ValueError:
+        pass
+    if text[:2] in ("b'", 'b"'):
+        try:
+            value = ast.literal_eval(text)
+        except (ValueError, SyntaxError):
+            return text
+        if isinstance(value, bytes):
+            return list(value)
+    return text
+
+
+def _legacy_extra_entry(row, strings):
+    name, value = row["field_name"], row["field_value"]
+    if row["field_type"] == "devfield":
+        return f"dev:{name}", [_legacy_extra_value(value, False), row["field_units"]]
+    unknown = _UNKNOWN_FIELD.fullmatch(name)
+    if unknown:
+        return unknown.group(1), _legacy_extra_value(value, False)
+    return name, _legacy_extra_value(value, name in strings)
+
+
+# Fields of one message are stored in definition order, so a repeated name always starts
+# the next message. Consecutive messages can still merge into one group, so groups only pair
+# with rows when there are exactly as many of each.
+def _split_messages(rows):
+    messages, seen = [], set()
+    for row in rows:
+        if not messages or row["field_name"] in seen:
+            messages.append([])
+            seen = set()
+        messages[-1].append(row)
+        seen.add(row["field_name"])
+    return messages
+
+
+def _archive_name(table):
+    if table == LEGACY_OVERFLOW_TABLE:
+        return ARCHIVED_OVERFLOW_TABLE
+    return ARCHIVE_PREFIX + table.lstrip("_")
+
+
+def _rekeyed_ddl(table, columns, archived, extra):
+    defs = []
+    for name, sqltype in columns:
+        if name == "id":
+            defs.append("id INTEGER" if archived else "id INTEGER PRIMARY KEY AUTOINCREMENT")
+        elif name == "file_hash":
+            defs.append("import_id INTEGER NOT NULL")
+        else:
+            defs.append(f'"{name}" {sqltype}'.rstrip())
+    if extra:
+        defs.append(f"{EXTRA_COLUMN} TEXT")
+    return f'CREATE TABLE "{table}" ({", ".join(defs)})'
 
 
 # Never unlink the lock file: a waiter would then hold a lock on the orphaned inode while
@@ -135,6 +210,7 @@ class Database:
         return self._conn
 
     def init_schema(self):
+        migrated = self._rekey_legacy() if self._legacy_tables() else None
         self._add_missing_columns(tracking_table_column_specs())
         added = self.reconcile_columns()
         self.conn.executescript(generate_full_schema())
@@ -142,7 +218,16 @@ class Database:
         self.refresh_tz_offsets()
         previous = self._get_meta("schema_fingerprint")
         current = schema_fingerprint()
-        if previous is not None and previous != current:
+        if migrated is not None:
+            logger.info(
+                "Migrated %d table(s) to integer file keys; folded %d overflow value(s) into"
+                " their rows, %d left in %s (run grafit import --reimport-stale)",
+                migrated["tables"],
+                migrated["folded"],
+                migrated["left"],
+                LEGACY_OVERFLOW_TABLE,
+            )
+        elif previous is not None and previous != current:
             logger.warning(
                 "Schema changed since last run (fitparse upgrade?). Added %d column(s) "
                 "across %d table(s). Existing rows are NULL for new columns — run "
@@ -156,10 +241,215 @@ class Database:
             if converted:
                 logger.info("Converted %d array value(s) to JSON", converted)
             self._set_meta("array_encoding", "json")
-        self._set_meta("schema_version", "1.0.0")
+        self._set_meta("schema_version", SCHEMA_VERSION)
         self._set_meta("schema_fingerprint", current)
         self.conn.commit()
+        if migrated is not None:
+            logger.info("Compacting the database after the migration...")
+            self.conn.execute("VACUUM")
         return added
+
+    def _legacy_tables(self):
+        names = self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        return [
+            name
+            for (name,) in names.fetchall()
+            if name not in ("_import_log", _ARCHIVED_IMPORT_LOG)
+            and "file_hash" in self.table_columns(name)
+        ]
+
+    def _rekey_legacy(self):
+        created, indexes = schema_objects()
+        with self.transaction():
+            for table in ("_import_log", "_schema_meta"):
+                if not self.table_columns(table):
+                    self.conn.execute(created[table])
+                    self._column_cache.pop(table, None)
+            if self._get_meta("array_encoding") != "json":
+                self._migrate_array_encoding()
+                self._set_meta("array_encoding", "json")
+            views = self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'")
+            for (view,) in views.fetchall():
+                self.conn.execute(f'DROP VIEW "{view}"')
+            # The array pass can create the overflow archive, so list the tables after it.
+            self._column_cache.clear()
+            tables = self._legacy_tables()
+            self._map_file_hashes(tables)
+            for table in tables:
+                self._rekey_table(table, created.get(table), indexes.get(table, ()))
+            folded = self._fold_legacy_overflow(OVERFLOW_TABLE, "")
+            folded += self._fold_legacy_overflow(ARCHIVED_OVERFLOW_TABLE, ARCHIVE_PREFIX)
+            left = self._keep_legacy_overflow()
+            self.conn.execute("DROP TABLE temp._hash_key")
+        self._column_cache.clear()
+        return {"tables": len(tables), "folded": folded, "left": left}
+
+    def _map_file_hashes(self, tables):
+        self.conn.execute(
+            "CREATE TEMP TABLE _hash_key"
+            " (file_hash TEXT PRIMARY KEY, live_id INTEGER, archived_id INTEGER)"
+        )
+        self.conn.execute(
+            "INSERT INTO _hash_key (file_hash, live_id) SELECT file_hash, id FROM _import_log"
+        )
+        if self.table_columns(_ARCHIVED_IMPORT_LOG):
+            self.conn.execute(
+                "INSERT INTO _hash_key (file_hash, archived_id)"
+                f" SELECT file_hash, MAX(id) FROM {_ARCHIVED_IMPORT_LOG} WHERE true GROUP BY file_hash"
+                " ON CONFLICT(file_hash) DO UPDATE SET archived_id = excluded.archived_id"
+            )
+        for table in tables:
+            orphans = self.conn.execute(
+                f'SELECT DISTINCT file_hash FROM "{table}" t'
+                " WHERE NOT EXISTS (SELECT 1 FROM _hash_key k WHERE k.file_hash = t.file_hash)"
+            ).fetchall()
+            for (file_hash,) in orphans:
+                self._log_orphan(file_hash)
+
+    # Rows whose file has no log row anywhere get an archived stub, so they keep a key
+    # and stay out of the views as before.
+    def _log_orphan(self, file_hash):
+        stub = self.conn.execute(
+            "INSERT INTO _import_log (file_hash, file_path, file_id, file_dir, status)"
+            " VALUES (?, '', '', '', 'orphaned') RETURNING id",
+            (file_hash,),
+        ).fetchone()[0]
+        self._archive("_import_log", "id = ?", (stub,))
+        self.conn.execute("DELETE FROM _import_log WHERE id = ?", (stub,))
+        self.conn.execute(
+            "INSERT INTO _hash_key (file_hash, archived_id) VALUES (?, ?)", (file_hash, stub)
+        )
+
+    def _rekey_table(self, table, create_sql, index_sql):
+        archived = table.startswith(ARCHIVE_PREFIX)
+        columns = [
+            (row["name"], row["type"])
+            for row in self.conn.execute(f'PRAGMA table_info("{table}")').fetchall()
+        ]
+        sequence = self.conn.execute(
+            "SELECT seq FROM sqlite_sequence WHERE name = ?", (table,)
+        ).fetchone()
+        legacy = f"{table}__file_hash"
+        self.conn.execute(f'ALTER TABLE "{table}" RENAME TO "{legacy}"')
+        if create_sql is None:
+            base = table[len(ARCHIVE_PREFIX) :] if archived else None
+            create_sql = _rekeyed_ddl(table, columns, archived, base in MESSAGE_TABLES)
+        self.conn.execute(create_sql)
+        self._column_cache.pop(table, None)
+        present = self.table_columns(table)
+        for name, sqltype in columns:
+            if name != "file_hash" and name not in present:
+                self.conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {sqltype}')
+        self._column_cache.pop(table, None)
+        names = [f'"{name}"' for name, _ in columns if name != "file_hash"]
+        key = "k.archived_id, k.live_id" if archived else "k.live_id, k.archived_id"
+        copied = self.conn.execute(
+            f'INSERT INTO "{table}" (import_id, {", ".join(names)})'
+            f' SELECT COALESCE({key}), {", ".join("o." + n for n in names)}'
+            f' FROM "{legacy}" o JOIN _hash_key k ON k.file_hash = o.file_hash'
+        ).rowcount
+        expected = self.conn.execute(f'SELECT COUNT(*) FROM "{legacy}"').fetchone()[0]
+        if copied != expected:
+            raise RuntimeError(f"Rekeying {table} copied {copied} of {expected} rows")
+        self.conn.execute(f'DROP TABLE "{legacy}"')
+        if sequence is not None:
+            self.conn.execute(
+                "UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = ?",
+                (sequence[0], table),
+            )
+            self.conn.execute(
+                "INSERT INTO sqlite_sequence (name, seq) SELECT ?, ?"
+                " WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?)",
+                (table, sequence[0], table),
+            )
+        for sql in index_sql:
+            self.conn.execute(sql)
+
+    def _fold_legacy_overflow(self, source, prefix):
+        if not self.table_columns(source):
+            return 0
+        self.conn.execute(
+            f'CREATE INDEX "_fold_{source}" ON "{source}" (import_id, message_type, id)'
+        )
+        types = self.conn.execute(f'SELECT DISTINCT message_type FROM "{source}"').fetchall()
+        lookups = []
+        for (message_type,) in types:
+            target = prefix + message_type
+            if prefix and EXTRA_COLUMN in self.table_columns(target):
+                key = (
+                    "import_id, timestamp"
+                    if "timestamp" in self.table_columns(target)
+                    else "import_id"
+                )
+                self.conn.execute(f'CREATE INDEX "_fold_{target}_key" ON "{target}" ({key})')
+                self.conn.execute(f'CREATE INDEX "_fold_{target}_id" ON "{target}" (id)')
+                lookups += [f"_fold_{target}_key", f"_fold_{target}_id"]
+        self.conn.execute("CREATE TEMP TABLE _folded (id INTEGER PRIMARY KEY)")
+        strings = string_columns()
+        rows = self.conn.execute(
+            "SELECT id, import_id, message_type, timestamp, field_name, field_value,"
+            f' field_units, field_type FROM "{source}" ORDER BY import_id, message_type, id'
+        )
+        folded = 0
+        for (import_id, message_type), group in groupby(
+            rows, key=lambda row: (row["import_id"], row["message_type"])
+        ):
+            target = prefix + message_type
+            columns = self.table_columns(target)
+            if EXTRA_COLUMN not in columns:
+                continue
+            pairs = self._attribute_overflow(target, columns, import_id, list(group))
+            names = strings.get(message_type, set())
+            updates = []
+            for row_id, fields in pairs.items():
+                extra = dict(_legacy_extra_entry(field, names) for field in fields)
+                updates.append((json.dumps(extra, separators=(",", ":"), allow_nan=False), row_id))
+                self.conn.executemany(
+                    "INSERT OR IGNORE INTO _folded (id) VALUES (?)",
+                    [(field["id"],) for field in fields],
+                )
+                folded += len(fields)
+            self.conn.executemany(f'UPDATE "{target}" SET {EXTRA_COLUMN} = ? WHERE id = ?', updates)
+        self.conn.execute(f'DELETE FROM "{source}" WHERE id IN (SELECT id FROM temp._folded)')
+        self.conn.execute("DROP TABLE temp._folded")
+        for index in [f"_fold_{source}", *lookups]:
+            self.conn.execute(f'DROP INDEX "{index}"')
+        return folded
+
+    def _attribute_overflow(self, target, columns, import_id, rows):
+        timed = "timestamp" in columns
+        candidates = defaultdict(list)
+        stored = self.conn.execute(
+            f'SELECT id, {"timestamp" if timed else "NULL"} FROM "{target}"'
+            " WHERE import_id = ? ORDER BY id",
+            (import_id,),
+        )
+        for row_id, timestamp in stored:
+            candidates[timestamp].append(row_id)
+        buckets = defaultdict(list)
+        for row in rows:
+            buckets[row["timestamp"] if timed else None].append(row)
+        pairs = {}
+        for timestamp, bucket in buckets.items():
+            messages = _split_messages(bucket)
+            ids = candidates.get(timestamp, ())
+            if len(messages) == len(ids):
+                pairs.update(zip(ids, messages))
+        return pairs
+
+    def _keep_legacy_overflow(self):
+        if not self.table_columns(OVERFLOW_TABLE):
+            return 0
+        left = self.conn.execute(f"SELECT COUNT(*) FROM {OVERFLOW_TABLE}").fetchone()[0]
+        if left:
+            self.conn.execute(f"ALTER TABLE {OVERFLOW_TABLE} RENAME TO {LEGACY_OVERFLOW_TABLE}")
+            self.conn.execute(
+                f"CREATE INDEX idx_{LEGACY_OVERFLOW_TABLE}_import_id"
+                f" ON {LEGACY_OVERFLOW_TABLE} (import_id)"
+            )
+        else:
+            self.conn.execute(f"DROP TABLE {OVERFLOW_TABLE}")
+        return left
 
     def _refresh_enum_values(self):
         stored = self._get_meta(ENUM_VALUES_META)
@@ -213,15 +503,17 @@ class Database:
         strings = string_columns()
         converted = 0
         for mt in MESSAGE_TYPES.values():
-            skip = RESERVED_COLUMNS | strings.get(mt.name, set())
+            skip = RESERVED_COLUMNS | {EXTRA_COLUMN} | strings.get(mt.name, set())
             for table in (mt.name, ARCHIVE_PREFIX + mt.name):
                 columns = sorted(self.table_columns(table) - skip)
                 if columns:
                     converted += self._migrate_table_arrays(table, columns)
-        converted += self._migrate_overflow_arrays(OVERFLOW_TABLE, strings, archive=True)
-        archived_overflow = ARCHIVE_PREFIX + OVERFLOW_TABLE.lstrip("_")
-        if self.table_columns(archived_overflow):
-            converted += self._migrate_overflow_arrays(archived_overflow, strings, archive=False)
+        if self.table_columns(OVERFLOW_TABLE):
+            converted += self._migrate_overflow_arrays(OVERFLOW_TABLE, strings, archive=True)
+        if self.table_columns(ARCHIVED_OVERFLOW_TABLE):
+            converted += self._migrate_overflow_arrays(
+                ARCHIVED_OVERFLOW_TABLE, strings, archive=False
+            )
         return converted
 
     def _migrate_table_arrays(self, table, columns):
@@ -351,48 +643,49 @@ class Database:
 
     def previous_imports(self, file_path, file_hash):
         cursor = self.conn.execute(
-            "SELECT file_hash FROM _import_log WHERE file_path = ? AND file_hash != ?"
-            " ORDER BY id DESC",
+            "SELECT id FROM _import_log WHERE file_path = ? AND file_hash != ? ORDER BY id DESC",
             (file_path, file_hash),
         )
-        return [row["file_hash"] for row in cursor.fetchall()]
+        return [row["id"] for row in cursor.fetchall()]
 
-    def set_aside(self, file_hash):
-        staged = file_hash + SET_ASIDE_SUFFIX
-        for table in [*self._tables_holding(file_hash), "_field_overflow", RAW_MESSAGE_TABLE]:
+    # Same-hash rows wait under the negated key while the file's new rows go in; weather
+    # stays put so it survives a re-import.
+    def set_aside(self, import_id):
+        staged = -import_id
+        for table in [*self._tables_holding(import_id), RAW_MESSAGE_TABLE]:
             if table != "weather_hourly":
                 self.conn.execute(
-                    f'UPDATE "{table}" SET file_hash = ? WHERE file_hash = ?', (staged, file_hash)
+                    f'UPDATE "{table}" SET import_id = ? WHERE import_id = ?', (staged, import_id)
                 )
+        if self.table_columns(LEGACY_OVERFLOW_TABLE):
+            self.conn.execute(
+                f"DELETE FROM {LEGACY_OVERFLOW_TABLE} WHERE import_id = ?", (import_id,)
+            )
         return staged
 
-    def supersede(self, old_hash, new_hash, archive=True, partial=False):
+    def supersede(self, old_id, new_id, archive=True, partial=False):
         # Only rows older than everything in the new version stay live: history rotated
         # off the front of the file. A row that merely changed inside the new version's
         # span (a session whose end time moved) would otherwise live on as a duplicate.
-        start = self._earliest_timestamp(new_hash)
+        start = self._earliest_timestamp(new_id)
         # A truncated new version ends early, so what the old one has past its cut is kept too.
-        end = self._timestamp_bound(new_hash, "MAX") if partial else None
-        # Must precede the message-table fold: once those rows move to new_hash, their
-        # overflow rows would look covered and be archived instead of kept.
-        folded = self._fold_overflow(old_hash, new_hash, start, end)
-        folded += self._fold_raw(old_hash, new_hash, start, end)
+        end = self._timestamp_bound(new_id, "MAX") if partial else None
+        folded = self._fold_raw(old_id, new_id, start, end)
         retired = 0
-        for table in self._tables_holding(old_hash):
+        for table in self._tables_holding(old_id):
             if "timestamp" in self.table_columns(table):
-                folded += self._fold(table, old_hash, new_hash, start, end)
-            retired += self._retire(table, old_hash, archive)
-        retired += self._retire("_field_overflow", old_hash, archive)
-        retired += self._retire(RAW_MESSAGE_TABLE, old_hash, archive)
-        self._retire("_import_log", old_hash, archive)
+                folded += self._fold(table, old_id, new_id, start, end)
+            retired += self._retire(table, old_id, archive)
+        retired += self._retire(RAW_MESSAGE_TABLE, old_id, archive)
+        retired += self._retire(LEGACY_OVERFLOW_TABLE, old_id, archive)
+        self._retire("_import_log", old_id, archive, key="id")
         return folded, retired
 
     def supersede_stale_imports(self):
         folded = retired = 0
         with self.transaction():
             stale = self.conn.execute(
-                "SELECT old.file_hash AS old_hash, latest.file_hash AS new_hash,"
-                " latest.status AS new_status"
+                "SELECT old.id AS old_id, latest.id AS new_id, latest.status AS new_status"
                 " FROM _import_log old JOIN _import_log latest"
                 " ON latest.file_path = old.file_path AND latest.id > old.id"
                 " WHERE latest.id = (SELECT MAX(id) FROM _import_log"
@@ -401,7 +694,7 @@ class Database:
             ).fetchall()
             for row in stale:
                 row_folded, row_retired = self.supersede(
-                    row["old_hash"], row["new_hash"], partial=row["new_status"] == "partial"
+                    row["old_id"], row["new_id"], partial=row["new_status"] == "partial"
                 )
                 folded += row_folded
                 retired += row_retired
@@ -409,28 +702,26 @@ class Database:
                 self.refresh_tz_offsets()
         return len(stale), folded, retired
 
-    def _holds(self, table, file_hash):
-        cursor = self.conn.execute(
-            f'SELECT 1 FROM "{table}" WHERE file_hash = ? LIMIT 1', (file_hash,)
-        )
+    def _holds(self, table, import_id, key="import_id"):
+        cursor = self.conn.execute(f'SELECT 1 FROM "{table}" WHERE {key} = ? LIMIT 1', (import_id,))
         return cursor.fetchone() is not None
 
-    def _tables_holding(self, file_hash):
+    def _tables_holding(self, import_id):
         return [
             table
             for table in self._get_all_data_tables()
-            if "file_hash" in self.table_columns(table) and self._holds(table, file_hash)
+            if "import_id" in self.table_columns(table) and self._holds(table, import_id)
         ]
 
-    def _earliest_timestamp(self, file_hash):
-        return self._timestamp_bound(file_hash, "MIN")
+    def _earliest_timestamp(self, import_id):
+        return self._timestamp_bound(import_id, "MIN")
 
-    def _timestamp_bound(self, file_hash, aggregate):
+    def _timestamp_bound(self, import_id, aggregate):
         bounds = [
             self.conn.execute(
-                f'SELECT {aggregate}(timestamp) FROM "{table}" WHERE file_hash = ?', (file_hash,)
+                f'SELECT {aggregate}(timestamp) FROM "{table}" WHERE import_id = ?', (import_id,)
             ).fetchone()[0]
-            for table in [*self._tables_holding(file_hash), RAW_MESSAGE_TABLE]
+            for table in [*self._tables_holding(import_id), RAW_MESSAGE_TABLE]
             if "timestamp" in self.table_columns(table)
         ]
         pick = min if aggregate == "MIN" else max
@@ -438,68 +729,41 @@ class Database:
 
     # `id IN (...)` evaluates the whole set before any row is re-keyed, so a folded row
     # can't hide another old row that shares its timestamp.
-    def _fold(self, table, old_hash, new_hash, start, end):
+    def _fold(self, table, old_id, new_id, start, end):
         cursor = self.conn.execute(
-            f'UPDATE "{table}" SET file_hash = :new WHERE id IN ('
+            f'UPDATE "{table}" SET import_id = :new WHERE id IN ('
             f'SELECT o.id FROM "{table}" o'
-            " WHERE o.file_hash = :old AND o.timestamp IS NOT NULL"
+            " WHERE o.import_id = :old AND o.timestamp IS NOT NULL"
             " AND (:start IS NULL OR o.timestamp < :start OR o.timestamp > :end)"
             f' AND NOT EXISTS (SELECT 1 FROM "{table}" n'
-            " WHERE n.file_hash = :new AND n.timestamp = o.timestamp))",
-            {"old": old_hash, "new": new_hash, "start": start, "end": end},
+            " WHERE n.import_id = :new AND n.timestamp = o.timestamp))",
+            {"old": old_id, "new": new_id, "start": start, "end": end},
         )
         return cursor.rowcount
 
-    def _fold_overflow(self, old_hash, new_hash, start, end):
-        message_types = self.conn.execute(
-            "SELECT DISTINCT message_type FROM _field_overflow"
-            " WHERE file_hash = ? AND timestamp IS NOT NULL",
-            (old_hash,),
-        ).fetchall()
-        folded = 0
-        for (message_type,) in message_types:
-            if "timestamp" not in self.table_columns(message_type):
-                continue
-            cursor = self.conn.execute(
-                "UPDATE _field_overflow SET file_hash = :new WHERE id IN ("
-                "SELECT o.id FROM _field_overflow o"
-                " WHERE o.file_hash = :old AND o.message_type = :type"
-                " AND o.timestamp IS NOT NULL"
-                " AND (:start IS NULL OR o.timestamp < :start OR o.timestamp > :end)"
-                f' AND NOT EXISTS (SELECT 1 FROM "{message_type}" n'
-                " WHERE n.file_hash = :new AND n.timestamp = o.timestamp))",
-                {
-                    "old": old_hash,
-                    "new": new_hash,
-                    "type": message_type,
-                    "start": start,
-                    "end": end,
-                },
-            )
-            folded += cursor.rowcount
-        return folded
-
-    def _fold_raw(self, old_hash, new_hash, start, end):
+    def _fold_raw(self, old_id, new_id, start, end):
         cursor = self.conn.execute(
-            f"UPDATE {RAW_MESSAGE_TABLE} SET file_hash = :new WHERE id IN ("
+            f"UPDATE {RAW_MESSAGE_TABLE} SET import_id = :new WHERE id IN ("
             f"SELECT o.id FROM {RAW_MESSAGE_TABLE} o"
-            " WHERE o.file_hash = :old AND o.timestamp IS NOT NULL"
+            " WHERE o.import_id = :old AND o.timestamp IS NOT NULL"
             " AND (:start IS NULL OR o.timestamp < :start OR o.timestamp > :end)"
             f" AND NOT EXISTS (SELECT 1 FROM {RAW_MESSAGE_TABLE} n"
-            " WHERE n.file_hash = :new AND n.mesg_num = o.mesg_num"
+            " WHERE n.import_id = :new AND n.mesg_num = o.mesg_num"
             " AND n.timestamp = o.timestamp))",
-            {"old": old_hash, "new": new_hash, "start": start, "end": end},
+            {"old": old_id, "new": new_id, "start": start, "end": end},
         )
         return cursor.rowcount
 
-    def _retire(self, table, file_hash, archive):
-        if archive and self._holds(table, file_hash):
-            self._archive(table, "file_hash = ?", (file_hash,))
-        cursor = self.conn.execute(f'DELETE FROM "{table}" WHERE file_hash = ?', (file_hash,))
+    def _retire(self, table, import_id, archive, key="import_id"):
+        if not self.table_columns(table):
+            return 0
+        if archive and self._holds(table, import_id, key):
+            self._archive(table, f"{key} = ?", (import_id,))
+        cursor = self.conn.execute(f'DELETE FROM "{table}" WHERE {key} = ?', (import_id,))
         return cursor.rowcount
 
     def _archive(self, table, where, params=()):
-        archive = ARCHIVE_PREFIX + table.lstrip("_")
+        archive = _archive_name(table)
         columns = {
             row["name"]: row["type"]
             for row in self.conn.execute(f'PRAGMA table_info("{table}")').fetchall()
@@ -532,13 +796,30 @@ class Database:
         unknown_message_count=None,
         undecoded=None,
     ):
-        self.conn.execute(
-            """INSERT OR REPLACE INTO _import_log
+        return self.conn.execute(
+            """INSERT INTO _import_log
             (file_hash, file_path, file_id, file_dir, file_size, message_count, status,
              error_message, unknown_message_count, undecoded, grafit_version,
              fitparse_version, schema_fingerprint)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                (SELECT value FROM _schema_meta WHERE key = 'schema_fingerprint'))""",
+                (SELECT value FROM _schema_meta WHERE key = 'schema_fingerprint'))
+            ON CONFLICT(file_hash) DO UPDATE SET
+                file_path = excluded.file_path,
+                file_id = excluded.file_id,
+                file_dir = excluded.file_dir,
+                file_size = excluded.file_size,
+                imported_at = strftime('%Y-%m-%dT%H:%M:%S','now'),
+                message_count = excluded.message_count,
+                status = excluded.status,
+                error_message = excluded.error_message,
+                unknown_message_count = excluded.unknown_message_count,
+                last_error = NULL,
+                last_error_at = NULL,
+                grafit_version = excluded.grafit_version,
+                fitparse_version = excluded.fitparse_version,
+                schema_fingerprint = excluded.schema_fingerprint,
+                undecoded = excluded.undecoded
+            RETURNING id""",
             (
                 file_hash,
                 file_path,
@@ -553,7 +834,7 @@ class Database:
                 package_version("grafit"),
                 package_version("python-fitparse"),
             ),
-        )
+        ).fetchone()[0]
 
     def note_failed_reimport(self, file_hash, message):
         self.conn.execute(
@@ -563,22 +844,28 @@ class Database:
             (message, file_hash),
         )
 
+    # The log row stays, marked purged, so a re-import of the same file reuses its key and
+    # finds the weather already fetched for it.
     def purge_file(self, file_hash):
-        tables = self._get_all_data_tables()
+        row = self.conn.execute(
+            "SELECT id FROM _import_log WHERE file_hash = ?", (file_hash,)
+        ).fetchone()
+        if row is None:
+            return 0
+        import_id = row["id"]
         count = 0
         with self.transaction():
-            for table in tables:
-                if table == "weather_hourly":
-                    continue
-                cols = self.table_columns(table)
-                if "file_hash" in cols:
+            for table in [
+                *self._tables_holding(import_id),
+                RAW_MESSAGE_TABLE,
+                LEGACY_OVERFLOW_TABLE,
+            ]:
+                if table != "weather_hourly" and self.table_columns(table):
                     cursor = self.conn.execute(
-                        f'DELETE FROM "{table}" WHERE file_hash = ?', (file_hash,)
+                        f'DELETE FROM "{table}" WHERE import_id = ?', (import_id,)
                     )
                     count += cursor.rowcount
-            self.conn.execute("DELETE FROM _import_log WHERE file_hash = ?", (file_hash,))
-            self.conn.execute("DELETE FROM _field_overflow WHERE file_hash = ?", (file_hash,))
-            self.conn.execute(f"DELETE FROM {RAW_MESSAGE_TABLE} WHERE file_hash = ?", (file_hash,))
+            self.conn.execute("UPDATE _import_log SET status = 'purged' WHERE id = ?", (import_id,))
             self.refresh_tz_offsets()
         return count
 
@@ -586,16 +873,16 @@ class Database:
     # resolve it; only samples after one are left over from an older decode.
     def monitoring_files_missing_timestamp(self):
         cursor = self.conn.execute(
-            "SELECT DISTINCT m.file_hash FROM monitoring m"
+            "SELECT DISTINCT m.import_id FROM monitoring m"
             " WHERE m.timestamp IS NULL AND m.timestamp_16 IS NOT NULL"
-            " AND EXISTS (SELECT 1 FROM monitoring a WHERE a.file_hash = m.file_hash"
+            " AND EXISTS (SELECT 1 FROM monitoring a WHERE a.import_id = m.import_id"
             " AND a.timestamp IS NOT NULL AND a.id < m.id)"
         )
         return {row[0] for row in cursor.fetchall()}
 
     def files_with_relative_times(self):
         selects = [
-            f'SELECT file_hash FROM "{table}" WHERE "{column}" < {MIN_ABSOLUTE_TIMESTAMP}'
+            f'SELECT import_id FROM "{table}" WHERE "{column}" < {MIN_ABSOLUTE_TIMESTAMP}'
             for table, columns in date_time_columns().items()
             for column in columns
             if column in self.table_columns(table)
@@ -605,9 +892,15 @@ class Database:
         cursor = self.conn.execute(" UNION ".join(selects))
         return {row[0] for row in cursor.fetchall()}
 
+    def files_with_legacy_overflow(self):
+        if not self.table_columns(LEGACY_OVERFLOW_TABLE):
+            return set()
+        cursor = self.conn.execute(f"SELECT DISTINCT import_id FROM {LEGACY_OVERFLOW_TABLE}")
+        return {row[0] for row in cursor.fetchall()}
+
     def stale_imports(self):
         logged = self.conn.execute(
-            f"SELECT file_hash, undecoded FROM _import_log WHERE status IN {_IMPORTED}"
+            f"SELECT id, file_hash, undecoded FROM _import_log WHERE status IN {_IMPORTED}"
         ).fetchall()
         stale = defaultdict(set)
         for row in logged:
@@ -615,14 +908,15 @@ class Database:
                 stale[row["file_hash"]].add("unrecorded")
             elif newly_documented(json.loads(row["undecoded"])):
                 stale[row["file_hash"]].add("profile")
-        imported = {row["file_hash"] for row in logged}
+        hashes = {row["id"]: row["file_hash"] for row in logged}
         detected = {
             "monitoring": self.monitoring_files_missing_timestamp(),
             "clock": self.files_with_relative_times(),
+            "overflow": self.files_with_legacy_overflow(),
         }
-        for reason, hashes in detected.items():
-            for fhash in hashes & imported:
-                stale[fhash].add(reason)
+        for reason, import_ids in detected.items():
+            for import_id in import_ids & hashes.keys():
+                stale[hashes[import_id]].add(reason)
         return dict(stale)
 
     def import_locations(self):
@@ -633,7 +927,7 @@ class Database:
 
     def raw_message_stats(self):
         cursor = self.conn.execute(
-            f"SELECT mesg_num, COUNT(*) AS messages, COUNT(DISTINCT file_hash) AS files"
+            f"SELECT mesg_num, COUNT(*) AS messages, COUNT(DISTINCT import_id) AS files"
             f" FROM {RAW_MESSAGE_TABLE} GROUP BY mesg_num ORDER BY messages DESC, mesg_num"
         )
         return [tuple(row) for row in cursor.fetchall()]

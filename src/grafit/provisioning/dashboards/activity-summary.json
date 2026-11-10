@@ -1489,9 +1489,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  wh.hour_timestamp as time,\n  wh.temperature_c as temperature\nFROM weather_hourly wh\nJOIN session s ON s.file_hash = wh.file_hash\nJOIN _import_log il ON il.file_hash = s.file_hash\nWHERE il.file_id = '$activity'\nORDER BY wh.hour_timestamp;",
+          "queryText": "SELECT \n  wh.hour_timestamp as time,\n  wh.temperature_c as temperature\nFROM weather_hourly wh\nJOIN session s ON s.import_id = wh.import_id\nJOIN _import_log il ON il.id = s.import_id\nWHERE il.file_id = '$activity'\nORDER BY wh.hour_timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  wh.hour_timestamp as time,\n  wh.temperature_c as temperature\nFROM weather_hourly wh\nJOIN session s ON s.file_hash = wh.file_hash\nJOIN _import_log il ON il.file_hash = s.file_hash\nWHERE il.file_id = '$activity'\nORDER BY wh.hour_timestamp;",
+          "rawQueryText": "SELECT \n  wh.hour_timestamp as time,\n  wh.temperature_c as temperature\nFROM weather_hourly wh\nJOIN session s ON s.import_id = wh.import_id\nJOIN _import_log il ON il.id = s.import_id\nWHERE il.file_id = '$activity'\nORDER BY wh.hour_timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1726,9 +1726,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN _import_log il ON il.file_hash = t.file_hash\nJOIN json_each(CASE json_type(t.time_in_hr_zone) WHEN 'array' THEN t.time_in_hr_zone ELSE json_array(t.time_in_hr_zone) END) je\nWHERE il.file_id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.time_in_hr_zone IS NOT NULL;",
+          "queryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN _import_log il ON il.id = t.import_id\nJOIN json_each(CASE json_type(t.time_in_hr_zone) WHEN 'array' THEN t.time_in_hr_zone ELSE json_array(t.time_in_hr_zone) END) je\nWHERE il.file_id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.time_in_hr_zone IS NOT NULL;",
           "queryType": "",
-          "rawQueryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN _import_log il ON il.file_hash = t.file_hash\nJOIN json_each(CASE json_type(t.time_in_hr_zone) WHEN 'array' THEN t.time_in_hr_zone ELSE json_array(t.time_in_hr_zone) END) je\nWHERE il.file_id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.time_in_hr_zone IS NOT NULL;",
+          "rawQueryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN _import_log il ON il.id = t.import_id\nJOIN json_each(CASE json_type(t.time_in_hr_zone) WHEN 'array' THEN t.time_in_hr_zone ELSE json_array(t.time_in_hr_zone) END) je\nWHERE il.file_id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.time_in_hr_zone IS NOT NULL;",
           "refId": "A",
           "timeColumns": [
             "time",

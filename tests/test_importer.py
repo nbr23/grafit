@@ -48,8 +48,23 @@ def _write_locations(path, names):
     return _write(path, writer)
 
 
+def _logs(db):
+    archived = "_superseded_import_log"
+    union = f" UNION ALL SELECT id, file_hash FROM {archived}" if db.table_columns(archived) else ""
+    return f"(SELECT id, file_hash FROM _import_log{union})"
+
+
+def _key(db, fhash):
+    row = db.conn.execute(f"SELECT id FROM {_logs(db)} WHERE file_hash = ?", (fhash,)).fetchone()
+    return None if row is None else row[0]
+
+
 def _count(db, table):
-    rows = db.conn.execute(f'SELECT file_hash, COUNT(*) FROM "{table}" GROUP BY file_hash')
+    key = "import_id" if "import_id" in db.table_columns(table) else "id"
+    rows = db.conn.execute(
+        f'SELECT f.file_hash, COUNT(*) FROM "{table}" t'
+        f" LEFT JOIN {_logs(db)} f ON f.id = t.{key} GROUP BY t.{key}"
+    )
     return {row[0]: row[1] for row in rows}
 
 
@@ -138,18 +153,20 @@ def test_an_import_records_its_provenance(db, sample_fit):
     assert logged["schema_fingerprint"] == schema_fingerprint()
 
     raw = db.conn.execute(
-        "SELECT DISTINCT mesg_num FROM _raw_message WHERE file_hash = ? ORDER BY 1",
-        (result.file_hash,),
+        "SELECT DISTINCT mesg_num FROM _raw_message WHERE import_id = ? ORDER BY 1",
+        (result.import_id,),
     )
     mesg_nums = {mt.name: num for num, mt in MESSAGE_TYPES.items()}
-    overflow = db.conn.execute(
-        "SELECT DISTINCT message_type, field_name FROM _field_overflow"
-        " WHERE file_hash = ? AND field_name LIKE 'unknown\\_%' ESCAPE '\\'",
-        (result.file_hash,),
-    )
     fields = {}
-    for message_type, field_name in overflow:
-        fields.setdefault(str(mesg_nums[message_type]), []).append(int(field_name[8:]))
+    for table in result.tables_affected:
+        keys = db.conn.execute(
+            f'SELECT DISTINCT e.key FROM "{table}" t, json_each(t._extra) e'
+            " WHERE t.import_id = ?",
+            (result.import_id,),
+        )
+        for (key,) in keys:
+            if key.isdigit():
+                fields.setdefault(str(mesg_nums[table]), []).append(int(key))
     undecoded = json.loads(logged["undecoded"])
     assert undecoded["messages"] == [row[0] for row in raw]
     assert undecoded["fields"] == {m: sorted(nums) for m, nums in fields.items()}
@@ -174,13 +191,13 @@ def _hide_hrv(monkeypatch):
         pytest.param(
             _hide_record_heart_rate,
             lambda w: w.add("record", timestamp=T0, heart_rate=150),
-            ("SELECT heart_rate FROM record WHERE file_hash = ?", 150),
+            ("SELECT heart_rate FROM record WHERE import_id = ?", 150),
             id="field",
         ),
         pytest.param(
             _hide_hrv,
             lambda w: w.add("hrv", time=[0.5, 0.75]),
-            ("SELECT time FROM hrv WHERE file_hash = ?", "[0.5,0.75]"),
+            ("SELECT time FROM hrv WHERE import_id = ?", "[0.5,0.75]"),
             id="message",
         ),
     ],
@@ -212,8 +229,11 @@ def test_a_profile_that_documents_more_makes_only_the_affected_files_stale(
 
         assert [r.status for r in result.results] == ["success", "skipped"]
         sql, value = decoded
-        assert db.conn.execute(sql, (affected_hash,)).fetchone()[0] == value
-        assert _count(db, "_field_overflow").get(affected_hash) is None
+        affected_key = _key(db, affected_hash)
+        assert db.conn.execute(sql, (affected_key,)).fetchone()[0] == value
+        assert not db.conn.execute(
+            "SELECT 1 FROM record WHERE import_id = ? AND _extra IS NOT NULL", (affected_key,)
+        ).fetchone()
         assert _count(db, "_raw_message").get(affected_hash) is None
         assert db.stale_imports() == {}
 
@@ -228,8 +248,8 @@ def _activity_bytes(records):
 
 def _records(db, fhash):
     rows = db.conn.execute(
-        "SELECT timestamp, heart_rate FROM record WHERE file_hash = ? ORDER BY timestamp",
-        (fhash,),
+        "SELECT timestamp, heart_rate FROM record WHERE import_id = ? ORDER BY timestamp",
+        (_key(db, fhash),),
     )
     return [tuple(row) for row in rows]
 
@@ -354,7 +374,7 @@ def test_import_stores_correct_types(db, sample_fit):
 
 def test_import_session_data(db, sample_fit):
     import_file(db, sample_fit)
-    cursor = db.conn.execute("SELECT sport, file_hash FROM session LIMIT 1")
+    cursor = db.conn.execute("SELECT sport, import_id FROM session LIMIT 1")
     row = cursor.fetchone()
     assert row is not None
     assert row["sport"] is not None
@@ -435,12 +455,12 @@ def test_rewritten_state_file_archives_what_it_dropped(db, tmp_path):
     second = import_file(db, _write_locations(path, ["2 May 9:00"]))
 
     assert _logged(db, path) == [(second.file_hash, "success")]
-    live = db.conn.execute("SELECT file_hash, name FROM location")
-    assert [tuple(row) for row in live] == [(second.file_hash, "2 May 9:00")]
-    archived = db.conn.execute("SELECT file_hash, name FROM _superseded_location ORDER BY name")
+    live = db.conn.execute("SELECT import_id, name FROM location")
+    assert [tuple(row) for row in live] == [(second.import_id, "2 May 9:00")]
+    archived = db.conn.execute("SELECT import_id, name FROM _superseded_location ORDER BY name")
     assert [tuple(row) for row in archived] == [
-        (first.file_hash, "2 May 9:00"),
-        (first.file_hash, "3 May 10:00"),
+        (first.import_id, "2 May 9:00"),
+        (first.import_id, "3 May 10:00"),
     ]
     assert _count(db, "_superseded_import_log") == {first.file_hash: 1}
 
@@ -449,14 +469,14 @@ def test_force_resolves_a_stale_import_at_the_same_path(db, tmp_path):
     path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
     current = import_file(db, path)
     earlier = int((T0 - timedelta(hours=1)).timestamp())
+    stale = db.log_import("stale", str(path), "Monitor_M1", "Monitor", 10, 2)
     db.insert_rows(
         "monitoring",
         [
-            {"file_hash": "stale", "timestamp": None, "timestamp_16": 1234, "heart_rate": 70},
-            {"file_hash": "stale", "timestamp": earlier, "timestamp_16": None, "heart_rate": 71},
+            {"import_id": stale, "timestamp": None, "timestamp_16": 1234, "heart_rate": 70},
+            {"import_id": stale, "timestamp": earlier, "timestamp_16": None, "heart_rate": 71},
         ],
     )
-    db.log_import("stale", str(path), "Monitor_M1", "Monitor", 10, 2)
     db.conn.commit()
 
     result = import_directory(db, path.parent, force=True)
@@ -484,7 +504,7 @@ def test_force_keeps_rows_folded_from_an_earlier_version(db, tmp_path):
 def test_force_replaces_rows_and_keeps_weather(db, sample_fit):
     first = import_file(db, sample_fit)
     records = _count(db, "record")
-    db.insert_rows("weather_hourly", [{"file_hash": first.file_hash, "hour_timestamp": 3600}])
+    db.insert_rows("weather_hourly", [{"import_id": first.import_id, "hour_timestamp": 3600}])
     db.conn.commit()
 
     assert import_file(db, sample_fit, force=True).status == "success"
@@ -575,7 +595,7 @@ def test_unparseable_new_version_keeps_the_previous_one(db, tmp_path):
 
 def _rows(db, table, fhash):
     return db.conn.execute(
-        f'SELECT COUNT(*) FROM "{table}" WHERE file_hash = ?', (fhash,)
+        f'SELECT COUNT(*) FROM "{table}" WHERE import_id = ?', (_key(db, fhash),)
     ).fetchone()[0]
 
 
@@ -705,8 +725,8 @@ def _write_with_undocumented(path, start, samples, every=timedelta(minutes=1)):
 
 def _raw_messages(db, fhash, table="_raw_message"):
     rows = db.conn.execute(
-        f'SELECT mesg_num, seq, timestamp, fields FROM "{table}" WHERE file_hash = ? ORDER BY seq',
-        (fhash,),
+        f'SELECT mesg_num, seq, timestamp, fields FROM "{table}" WHERE import_id = ? ORDER BY seq',
+        (_key(db, fhash),),
     )
     return [(row[0], row[1], row[2], json.loads(row[3])) for row in rows]
 
@@ -812,13 +832,17 @@ def _write_with_dev_field(path, name, records, native_field_num=None, scale=None
     return _write(path, writer)
 
 
-def _dev_overflow(db, fhash):
+def _dev_extras(db, fhash):
     rows = db.conn.execute(
-        "SELECT field_name, field_value FROM _field_overflow"
-        " WHERE file_hash = ? AND field_type = 'devfield' ORDER BY id",
-        (fhash,),
+        "SELECT _extra FROM record WHERE import_id = ? AND _extra IS NOT NULL ORDER BY id",
+        (_key(db, fhash),),
     )
-    return [tuple(row) for row in rows]
+    return [
+        (key.removeprefix("dev:"), value)
+        for (extra,) in rows
+        for key, value in json.loads(extra).items()
+        if key.startswith("dev:")
+    ]
 
 
 def test_a_developer_field_does_not_overwrite_the_native_field(db, tmp_path):
@@ -828,7 +852,7 @@ def test_a_developer_field_does_not_overwrite_the_native_field(db, tmp_path):
     result = import_file(db, path)
 
     assert db.conn.execute("SELECT power FROM record").fetchone()[0] == 200
-    assert _dev_overflow(db, result.file_hash) == [("power", "999")]
+    assert _dev_extras(db, result.file_hash) == [("power", [999, None])]
 
 
 def test_a_developer_field_declaring_a_native_field_fills_it_when_absent(db, tmp_path):
@@ -842,7 +866,7 @@ def test_a_developer_field_declaring_a_native_field_fills_it_when_absent(db, tmp
 
     powers = db.conn.execute("SELECT power FROM record ORDER BY timestamp").fetchall()
     assert [row[0] for row in powers] == [200, 321]
-    assert _dev_overflow(db, result.file_hash) == [("power", "999"), ("power", "321")]
+    assert _dev_extras(db, result.file_hash) == [("power", [999, None]), ("power", [321, None])]
 
 
 def test_a_scaled_developer_field_fills_its_native_field_in_physical_units(db, tmp_path):
@@ -852,34 +876,33 @@ def test_a_scaled_developer_field_fills_its_native_field_in_physical_units(db, t
     result = import_file(db, path)
 
     assert db.conn.execute("SELECT power FROM record").fetchone()[0] == 210.5
-    assert _dev_overflow(db, result.file_hash) == [("power", "210.5")]
+    assert _dev_extras(db, result.file_hash) == [("power", [210.5, None])]
 
 
-def test_a_developer_field_named_like_a_native_one_stays_in_overflow(db, tmp_path):
+def test_a_developer_field_named_like_a_native_one_stays_extra(db, tmp_path):
     path = _write_with_dev_field(tmp_path / "Activity" / "a.fit", "distance", [(0, {}, 1234)])
     result = import_file(db, path)
 
     assert db.conn.execute("SELECT distance FROM record").fetchone()[0] is None
-    assert _dev_overflow(db, result.file_hash) == [("distance", "1234")]
+    assert _dev_extras(db, result.file_hash) == [("distance", [1234, None])]
 
 
 def test_a_fit_field_named_id_does_not_become_the_row_id(db, tmp_path):
-    hashes = []
+    keys = []
     for name in ("a.fit", "b.fit"):
         writer = FitWriter()
         writer.add("file_id", type="settings", manufacturer="garmin", time_created=T0)
         writer.add("bike_profile", name=name, id=7)
         result = import_file(db, _write(tmp_path / "Settings" / name, writer))
-        hashes.append(result.file_hash)
+        keys.append(result.import_id)
 
     assert [status for _, status in _logged(db, tmp_path / "Settings" / "b.fit")] == ["success"]
-    ids = [row[0] for row in db.conn.execute("SELECT id FROM bike_profile ORDER BY id")]
-    assert len(ids) == 2 and 7 not in ids
-    overflow = db.conn.execute(
-        "SELECT file_hash, field_value FROM _field_overflow"
-        " WHERE message_type = 'bike_profile' AND field_name = 'id' ORDER BY id"
-    ).fetchall()
-    assert [tuple(row) for row in overflow] == [(hashes[0], "7"), (hashes[1], "7")]
+    rows = db.conn.execute("SELECT id, import_id, _extra FROM bike_profile ORDER BY id").fetchall()
+    assert len(rows) == 2 and 7 not in [row["id"] for row in rows]
+    assert [(row["import_id"], row["_extra"]) for row in rows] == [
+        (keys[0], '{"id":7}'),
+        (keys[1], '{"id":7}'),
+    ]
 
 
 def test_a_timestamp_field_outside_def_253_fills_the_timestamp_column(db, tmp_path):
@@ -890,10 +913,7 @@ def test_a_timestamp_field_outside_def_253_fills_the_timestamp_column(db, tmp_pa
 
     stored = db.conn.execute("SELECT timestamp FROM course_point").fetchone()[0]
     assert stored == int(T0.timestamp())
-    overflow = db.conn.execute(
-        "SELECT COUNT(*) FROM _field_overflow WHERE field_name = 'timestamp'"
-    ).fetchone()[0]
-    assert overflow == 0
+    assert db.conn.execute("SELECT _extra FROM course_point").fetchone()[0] is None
 
 
 def _write_pre_sync_activity(path):
@@ -915,18 +935,20 @@ def test_a_relative_timestamp_is_not_stored_as_a_date(db, tmp_path):
     assert tuple(session) == (None, None, "running")
     activity = db.conn.execute("SELECT timestamp, local_timestamp FROM activity").fetchone()
     assert tuple(activity) == (None, None)
-    overflow = db.conn.execute(
-        "SELECT message_type, timestamp, field_name, field_value FROM _field_overflow"
-        " WHERE file_hash = ? ORDER BY id",
-        (result.file_hash,),
-    )
-    assert [tuple(row) for row in overflow] == [
-        ("record", None, "timestamp", "1234"),
-        ("session", None, "start_time", "1200"),
-        ("session", None, "timestamp", "1300"),
-        ("activity", None, "local_timestamp", "1400"),
-        ("activity", None, "timestamp", "1300"),
-    ]
+    extras = {
+        table: [
+            json.loads(row[0]) if row[0] else None
+            for row in db.conn.execute(
+                f"SELECT _extra FROM {table} WHERE import_id = ? ORDER BY id", (result.import_id,)
+            )
+        ]
+        for table in ("record", "session", "activity")
+    }
+    assert extras == {
+        "record": [{"timestamp": 1234}, None],
+        "session": [{"start_time": 1200, "timestamp": 1300}],
+        "activity": [{"local_timestamp": 1400, "timestamp": 1300}],
+    }
     assert db.files_with_relative_times() == set()
 
 
@@ -946,7 +968,7 @@ def test_a_relative_compressed_timestamp_on_an_undocumented_message_is_not_a_dat
         )
     )
 
-    assert importer._raw_row(message, "h", 1)["timestamp"] is None
+    assert importer._raw_row(message, 1)["timestamp"] is None
 
 
 def test_timestamp_correlation_keeps_its_system_time(db, tmp_path):
@@ -960,10 +982,11 @@ def test_timestamp_correlation_keeps_its_system_time(db, tmp_path):
 
 
 def test_files_imported_with_relative_times_are_reported(db):
-    db.insert_rows("session", [{"file_hash": "old", "timestamp": 1234}])
-    db.insert_rows("lap", [{"file_hash": "old", "start_time": 1200}])
-    db.insert_rows("activity", [{"file_hash": "older", "local_timestamp": 631066834}])
-    db.insert_rows("session", [{"file_hash": "new", "timestamp": int(T0.timestamp())}])
-    db.insert_rows("timestamp_correlation", [{"file_hash": "sys", "system_timestamp": 4321}])
+    old, older, new, system = 1, 2, 3, 4
+    db.insert_rows("session", [{"import_id": old, "timestamp": 1234}])
+    db.insert_rows("lap", [{"import_id": old, "start_time": 1200}])
+    db.insert_rows("activity", [{"import_id": older, "local_timestamp": 631066834}])
+    db.insert_rows("session", [{"import_id": new, "timestamp": int(T0.timestamp())}])
+    db.insert_rows("timestamp_correlation", [{"import_id": system, "system_timestamp": 4321}])
 
-    assert db.files_with_relative_times() == {"old", "older"}
+    assert db.files_with_relative_times() == {old, older}

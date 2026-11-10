@@ -49,7 +49,8 @@ def _sqlite_type_for_field(field):
 
 
 _STRING_BASE_TYPE = 0x07
-RESERVED_COLUMNS = frozenset({"id", "file_hash", "timestamp"})
+RESERVED_COLUMNS = frozenset({"id", "import_id", "timestamp"})
+EXTRA_COLUMN = "_extra"
 
 # fitparse's own threshold: smaller date_time values count seconds since power-on.
 MIN_ABSOLUTE_FIT_TIME = 0x10000000
@@ -93,7 +94,7 @@ def generate_table_ddl(message_name, message_type):
     lines = [
         f"CREATE TABLE IF NOT EXISTS {table} (",
         "    id INTEGER PRIMARY KEY AUTOINCREMENT,",
-        "    file_hash TEXT NOT NULL,",
+        "    import_id INTEGER NOT NULL,",
     ]
 
     has_ts = _has_timestamp(message_type)
@@ -103,8 +104,7 @@ def generate_table_ddl(message_name, message_type):
     for col_name, col_type in _collect_columns(message_type):
         lines.append(f"    {_quote(col_name)} {col_type},")
 
-    last = lines[-1]
-    lines[-1] = last.rstrip(",")
+    lines.append(f"    {EXTRA_COLUMN} TEXT")
     lines.append(");")
 
     stmts = ["\n".join(lines)]
@@ -112,12 +112,11 @@ def generate_table_ddl(message_name, message_type):
     if has_ts:
         stmts.append(f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_timestamp ON {table}(timestamp);")
         stmts.append(
-            f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_file_hash_timestamp "
-            f"ON {table}(file_hash, timestamp);"
+            f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_import_id_timestamp "
+            f"ON {table}(import_id, timestamp);"
         )
-        stmts.append(f"DROP INDEX IF EXISTS idx_{raw_name}_file_hash;")
     else:
-        stmts.append(f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_file_hash ON {table}(file_hash);")
+        stmts.append(f"CREATE INDEX IF NOT EXISTS idx_{raw_name}_import_id ON {table}(import_id);")
 
     if raw_name == "session":
         stmts.append(f"CREATE INDEX IF NOT EXISTS idx_session_sport ON {table}(sport);")
@@ -158,28 +157,15 @@ CREATE TABLE IF NOT EXISTS _schema_meta (
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S','now'))
 );
 
-CREATE TABLE IF NOT EXISTS _field_overflow (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    file_hash TEXT NOT NULL,
-    message_type TEXT NOT NULL,
-    timestamp INTEGER,
-    field_name TEXT NOT NULL,
-    field_value TEXT,
-    field_units TEXT,
-    field_type TEXT
-);
-CREATE INDEX IF NOT EXISTS idx__field_overflow_file_hash ON _field_overflow(file_hash);
-CREATE INDEX IF NOT EXISTS idx__field_overflow_message_type ON _field_overflow(message_type);
-
 CREATE TABLE IF NOT EXISTS _raw_message (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    file_hash TEXT NOT NULL,
+    import_id INTEGER NOT NULL,
     mesg_num INTEGER NOT NULL,
     seq INTEGER NOT NULL,
     timestamp INTEGER,
     fields TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx__raw_message_file ON _raw_message(file_hash, mesg_num, timestamp);
+CREATE INDEX IF NOT EXISTS idx__raw_message_file ON _raw_message(import_id, mesg_num, timestamp);
 
 CREATE TABLE IF NOT EXISTS _tz_offset (
     start_ts INTEGER PRIMARY KEY,
@@ -255,10 +241,10 @@ def _local_noon(day):
 
 # The watch can log one night twice, a partial file and then the full one: keep the longest.
 def _longest_recording_of_night(start, end):
-    return f"""(n.local_day IS NULL OR n.file_hash IN (
-  SELECT file_hash FROM (
-    SELECT file_hash, ROW_NUMBER() OVER (
-      PARTITION BY local_day ORDER BY {end} - {start} DESC, file_hash DESC
+    return f"""(n.local_day IS NULL OR n.import_id IN (
+  SELECT import_id FROM (
+    SELECT import_id, ROW_NUMBER() OVER (
+      PARTITION BY local_day ORDER BY {end} - {start} DESC, import_id DESC
     ) AS night_rank
     FROM nights
   )
@@ -269,20 +255,19 @@ def _longest_recording_of_night(start, end):
 def generate_extension_tables():
     return """CREATE TABLE IF NOT EXISTS weather_hourly (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    file_hash TEXT NOT NULL,
+    import_id INTEGER NOT NULL,
     hour_timestamp INTEGER NOT NULL,
     temperature_c REAL,
     apparent_temperature_c REAL,
     relativehumidity_pct REAL,
     fetched_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S','now')),
-    UNIQUE(file_hash, hour_timestamp)
+    UNIQUE(import_id, hour_timestamp)
 );
-DROP INDEX IF EXISTS idx_weather_hourly_file_hash;
 CREATE INDEX IF NOT EXISTS idx_weather_hourly_hour ON weather_hourly(hour_timestamp);
 
 CREATE TABLE IF NOT EXISTS plane_sighting (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    file_hash TEXT NOT NULL,
+    import_id INTEGER NOT NULL,
     timestamp INTEGER,
     message_index INTEGER,
     lap_trigger TEXT,
@@ -309,8 +294,7 @@ CREATE TABLE IF NOT EXISTS plane_sighting (
     squawk TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_plane_sighting_timestamp ON plane_sighting(timestamp);
-CREATE INDEX IF NOT EXISTS idx_plane_sighting_file_hash_timestamp ON plane_sighting(file_hash, timestamp);
-DROP INDEX IF EXISTS idx_plane_sighting_file_hash;
+CREATE INDEX IF NOT EXISTS idx_plane_sighting_import_id_timestamp ON plane_sighting(import_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_plane_sighting_icao24 ON plane_sighting(icao24);"""
 
 
@@ -318,27 +302,27 @@ def generate_views():
     session_start = "COALESCE(s.start_time, s.timestamp)"
     session_offset = f"""COALESCE(
     (SELECT a.local_timestamp - a.timestamp FROM activity a
-     WHERE a.file_hash = s.file_hash
+     WHERE a.import_id = s.import_id
        AND a.local_timestamp IS NOT NULL
        AND a.timestamp IS NOT NULL
      LIMIT 1),
     {_utc_offset(session_start)})"""
     sighting_offset = f"""COALESCE(
     (SELECT a.local_timestamp - a.timestamp FROM activity a
-     WHERE a.file_hash = ps.file_hash
+     WHERE a.import_id = ps.import_id
        AND a.local_timestamp IS NOT NULL
        AND a.timestamp IS NOT NULL
      LIMIT 1),
     {_utc_offset("ps.timestamp")})"""
     nap_start_offset = f"COALESCE(ne.start_timezone_offset * 60, {_utc_offset('ne.start_time')})"
     nap_end_offset = f"COALESCE(ne.end_timezone_offset * 60, {_utc_offset('ne.end_time')})"
-    sleep_transitions = """SELECT sl.file_hash, sl.timestamp, sl.sleep_level,
-    LEAD(sl.timestamp) OVER (PARTITION BY sl.file_hash ORDER BY sl.timestamp) AS next_ts
+    sleep_transitions = """SELECT sl.import_id, sl.timestamp, sl.sleep_level,
+    LEAD(sl.timestamp) OVER (PARTITION BY sl.import_id ORDER BY sl.timestamp) AS next_ts
   FROM sleep_level sl"""
     return f"""DROP VIEW IF EXISTS record_v;
 CREATE VIEW record_v AS
 SELECT r.*, il.file_id FROM record r
-JOIN _import_log il ON r.file_hash = il.file_hash;
+JOIN _import_log il ON r.import_id = il.id;
 
 DROP VIEW IF EXISTS session_v;
 CREATE VIEW session_v AS
@@ -354,7 +338,7 @@ SELECT s.*, il.file_id,
        - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
      ), 0)
    FROM weather_hourly wh
-   WHERE wh.file_hash = s.file_hash
+   WHERE wh.import_id = s.import_id
      AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
      AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
      AND wh.temperature_c IS NOT NULL
@@ -367,7 +351,7 @@ SELECT s.*, il.file_id,
        - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
      ), 0)
    FROM weather_hourly wh
-   WHERE wh.file_hash = s.file_hash
+   WHERE wh.import_id = s.import_id
      AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
      AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
      AND wh.apparent_temperature_c IS NOT NULL
@@ -380,18 +364,18 @@ SELECT s.*, il.file_id,
        - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)
      ), 0)
    FROM weather_hourly wh
-   WHERE wh.file_hash = s.file_hash
+   WHERE wh.import_id = s.import_id
      AND wh.hour_timestamp + 3600 > COALESCE(s.start_time, s.timestamp)
      AND wh.hour_timestamp < COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1)
      AND wh.relativehumidity_pct IS NOT NULL
   ) AS weather_relativehumidity_pct
 FROM session s
-JOIN _import_log il ON s.file_hash = il.file_hash;
+JOIN _import_log il ON s.import_id = il.id;
 
 DROP VIEW IF EXISTS lap_v;
 CREATE VIEW lap_v AS
 SELECT l.*, il.file_id FROM lap l
-JOIN _import_log il ON l.file_hash = il.file_hash;
+JOIN _import_log il ON l.import_id = il.id;
 
 DROP VIEW IF EXISTS sleep_assessment_v;
 CREATE VIEW sleep_assessment_v AS
@@ -399,10 +383,10 @@ WITH transitions AS (
   {sleep_transitions}
 ),
 asleep AS (
-  SELECT file_hash, SUM(next_ts - timestamp) / 3600.0 AS hours
+  SELECT import_id, SUM(next_ts - timestamp) / 3600.0 AS hours
   FROM transitions
   WHERE next_ts IS NOT NULL AND sleep_level IN ('light', 'deep', 'rem')
-  GROUP BY file_hash
+  GROUP BY import_id
 ),
 base AS (
   SELECT sa.*, il.file_id,
@@ -410,9 +394,9 @@ base AS (
     MAX(sl.timestamp) AS sleep_end,
     a.hours AS sleep_hours
   FROM sleep_assessment sa
-  JOIN _import_log il ON sa.file_hash = il.file_hash
-  LEFT JOIN asleep a ON sa.file_hash = a.file_hash
-  LEFT JOIN sleep_level sl ON sa.file_hash = sl.file_hash
+  JOIN _import_log il ON sa.import_id = il.id
+  LEFT JOIN asleep a ON sa.import_id = a.import_id
+  LEFT JOIN sleep_level sl ON sa.import_id = sl.import_id
   GROUP BY sa.id
 ),
 nights AS (
@@ -516,7 +500,7 @@ SELECT ne.*, il.file_id,
   ne.end_time + {nap_end_offset} AS local_end_time,
   date(ne.start_time + {nap_start_offset}, 'unixepoch') AS local_day
 FROM nap_event ne
-JOIN _import_log il ON ne.file_hash = il.file_hash
+JOIN _import_log il ON ne.import_id = il.id
 WHERE ne.start_time IS NOT NULL AND ne.end_time IS NOT NULL;
 
 DROP VIEW IF EXISTS sleep_stage_totals_v;
@@ -525,7 +509,7 @@ WITH transitions AS (
   {sleep_transitions}
 ),
 totals AS (
-  SELECT t.file_hash, il.file_id,
+  SELECT t.import_id, il.file_id,
     MIN(t.timestamp) AS sleep_start,
     MAX(t.timestamp) AS sleep_end,
     SUM(CASE WHEN t.sleep_level='deep'  THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS deep_minutes,
@@ -533,29 +517,29 @@ totals AS (
     SUM(CASE WHEN t.sleep_level='rem'   THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS rem_minutes,
     SUM(CASE WHEN t.sleep_level='awake' THEN (t.next_ts - t.timestamp)/60.0 ELSE 0 END) AS awake_minutes
   FROM transitions t
-  JOIN _import_log il ON t.file_hash = il.file_hash
+  JOIN _import_log il ON t.import_id = il.id
   WHERE t.next_ts IS NOT NULL
-  GROUP BY t.file_hash, il.file_id
+  GROUP BY t.import_id, il.file_id
 ),
 nights AS (
   SELECT totals.*, woke.at AS woke_at, {_local_date("woke.at")} AS local_day
   FROM totals
   JOIN (
-    SELECT file_hash, MAX(timestamp) AS at FROM sleep_level GROUP BY file_hash
-  ) woke ON woke.file_hash = totals.file_hash
+    SELECT import_id, MAX(timestamp) AS at FROM sleep_level GROUP BY import_id
+  ) woke ON woke.import_id = totals.import_id
 )
-SELECT n.file_hash, n.file_id, n.sleep_start, n.sleep_end,
+SELECT n.import_id, n.file_id, n.sleep_start, n.sleep_end,
   n.deep_minutes, n.light_minutes, n.rem_minutes, n.awake_minutes, n.local_day
 FROM nights n
 WHERE {_longest_recording_of_night("sleep_start", "woke_at")};
 
 DROP VIEW IF EXISTS body_battery_v;
 CREATE VIEW body_battery_v AS
-SELECT sl.file_hash, il.file_id,
+SELECT sl.import_id, il.file_id,
   sl.stress_level_time AS timestamp,
   sl.body_battery AS level
 FROM stress_level sl
-JOIN _import_log il ON sl.file_hash = il.file_hash
+JOIN _import_log il ON sl.import_id = il.id
 WHERE sl.stress_level_time IS NOT NULL AND sl.body_battery IS NOT NULL;
 
 DROP VIEW IF EXISTS daily_body_battery_v;
@@ -600,7 +584,7 @@ SELECT ps.*, il.file_id,
   {sighting_offset} AS tz_offset_seconds,
   ps.timestamp + {sighting_offset} AS local_timestamp
 FROM plane_sighting ps
-JOIN _import_log il ON ps.file_hash = il.file_hash;"""
+JOIN _import_log il ON ps.import_id = il.id;"""
 
 
 def generate_full_schema():
@@ -619,7 +603,7 @@ def generate_full_schema():
 def get_table_columns(message_name):
     for mt in MESSAGE_TYPES.values():
         if mt.name == message_name:
-            cols = {"id", "file_hash", "timestamp"}
+            cols = {*RESERVED_COLUMNS, EXTRA_COLUMN}
             for name, _ in _collect_columns(mt):
                 cols.add(name)
             return cols
@@ -713,6 +697,24 @@ def _ddl_column_specs(ddl):
         return specs
     finally:
         conn.close()
+
+
+def schema_objects():
+    conn = sqlite3.connect(":memory:")
+    try:
+        conn.executescript(generate_full_schema())
+        rows = conn.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master"
+            " WHERE type IN ('table', 'index') AND sql IS NOT NULL"
+        ).fetchall()
+    finally:
+        conn.close()
+    tables = {name: sql for kind, name, _, sql in rows if kind == "table"}
+    indexes = {}
+    for kind, _, table, sql in rows:
+        if kind == "index":
+            indexes.setdefault(table, []).append(sql)
+    return tables, indexes
 
 
 def extension_table_column_specs():

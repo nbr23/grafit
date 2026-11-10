@@ -85,10 +85,10 @@ def fetch_hourly(lat_deg, lon_deg, start_date, end_date, *, timeout=10):
 
 _UPSERT_SQL = """
 INSERT INTO weather_hourly
-    (file_hash, hour_timestamp, temperature_c, apparent_temperature_c, relativehumidity_pct)
-VALUES (:file_hash, :hour_timestamp, :temperature_c, :apparent_temperature_c,
+    (import_id, hour_timestamp, temperature_c, apparent_temperature_c, relativehumidity_pct)
+VALUES (:import_id, :hour_timestamp, :temperature_c, :apparent_temperature_c,
         :relativehumidity_pct)
-ON CONFLICT(file_hash, hour_timestamp) DO UPDATE SET
+ON CONFLICT(import_id, hour_timestamp) DO UPDATE SET
     temperature_c = excluded.temperature_c,
     apparent_temperature_c = excluded.apparent_temperature_c,
     relativehumidity_pct = excluded.relativehumidity_pct,
@@ -98,7 +98,9 @@ ON CONFLICT(file_hash, hour_timestamp) DO UPDATE SET
 _READING_COLUMNS = ("temperature_c", "apparent_temperature_c", "relativehumidity_pct")
 
 
-def fetch_for_session(db, file_hash, start_lat_semi, start_lon_semi, start_unix_ts, end_unix_ts):
+def fetch_for_session(
+    db, import_id, label, start_lat_semi, start_lon_semi, start_unix_ts, end_unix_ts
+):
     if start_lat_semi is None or start_lon_semi is None or start_unix_ts is None:
         return 0
 
@@ -110,16 +112,16 @@ def fetch_for_session(db, file_hash, start_lat_semi, start_lon_semi, start_unix_
     try:
         readings = fetch_hourly(lat, lon, start_date, end_date)
     except urllib.error.HTTPError as e:
-        logger.warning("Weather API HTTP %d for %s: %s", e.code, file_hash[:12], e.reason)
+        logger.warning("Weather API HTTP %d for %s: %s", e.code, label, e.reason)
         return 0
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as e:
-        logger.warning("Weather fetch failed for %s: %s", file_hash[:12], e)
+        logger.warning("Weather fetch failed for %s: %s", label, e)
         return 0
 
     # The archive lags a few days and returns nulls for hours it doesn't have yet; storing
     # them would mark the session as covered and it would never be fetched again.
     rows = [
-        {"file_hash": file_hash, **r}
+        {"import_id": import_id, **r}
         for r in readings
         if any(r[c] is not None for c in _READING_COLUMNS)
     ]
@@ -130,9 +132,9 @@ def fetch_for_session(db, file_hash, start_lat_semi, start_lon_semi, start_unix_
         with db.transaction():
             db.conn.executemany(_UPSERT_SQL, rows)
     except Exception as e:  # noqa: BLE001
-        logger.warning("Weather insert failed for %s: %s", file_hash[:12], e)
+        logger.warning("Weather insert failed for %s: %s", label, e)
         return 0
-    logger.info("Weather: %d rows for %s", len(rows), file_hash[:12])
+    logger.info("Weather: %d rows for %s", len(rows), label)
     return len(rows)
 
 
@@ -141,11 +143,12 @@ def sessions_missing_weather(db, *, force=False):
     readings (all of them when `force`)."""
     sql = """
     WITH spans AS (
-      SELECT s.file_hash, s.start_position_lat, s.start_position_long,
+      SELECT s.import_id, il.file_id, s.start_position_lat, s.start_position_long,
              COALESCE(s.start_time, s.timestamp) AS ts,
              COALESCE(s.start_time, s.timestamp)
                + MAX(COALESCE(s.total_elapsed_time, 0), 1) AS end_ts
       FROM session s
+      JOIN _import_log il ON il.id = s.import_id
       WHERE s.start_position_lat IS NOT NULL
         AND s.start_position_long IS NOT NULL
         AND COALESCE(s.start_time, s.timestamp) IS NOT NULL
@@ -155,7 +158,7 @@ def sessions_missing_weather(db, *, force=False):
     if not force:
         sql += """
     WHERE (SELECT COUNT(*) FROM weather_hourly wh
-           WHERE wh.file_hash = spans.file_hash
+           WHERE wh.import_id = spans.import_id
              AND wh.hour_timestamp + 3600 > spans.ts
              AND wh.hour_timestamp < spans.end_ts
              AND COALESCE(wh.temperature_c, wh.apparent_temperature_c,
@@ -176,14 +179,15 @@ def backfill(db, *, force=False):
     fetched = 0
     warnings = 0
     for i, row in enumerate(sessions, 1):
-        fhash = row["file_hash"]
+        label = row["file_id"]
         if force:
-            db.conn.execute("DELETE FROM weather_hourly WHERE file_hash = ?", (fhash,))
+            db.conn.execute("DELETE FROM weather_hourly WHERE import_id = ?", (row["import_id"],))
             db.conn.commit()
         try:
             count = fetch_for_session(
                 db,
-                fhash,
+                row["import_id"],
+                label,
                 row["start_position_lat"],
                 row["start_position_long"],
                 row["ts"],
@@ -193,7 +197,7 @@ def backfill(db, *, force=False):
             remaining = total - i + 1
             warnings += remaining
             print(
-                f"  [{i}/{total}] {fhash[:12]} rate limited; stopping, "
+                f"  [{i}/{total}] {label} rate limited; stopping, "
                 f"{remaining} session(s) left for the next run"
             )
             break
@@ -201,7 +205,7 @@ def backfill(db, *, force=False):
             fetched += 1
         else:
             warnings += 1
-        print(f"  [{i}/{total}] {fhash[:12]} {'OK' if count > 0 else 'skipped'}")
+        print(f"  [{i}/{total}] {label} {'OK' if count > 0 else 'skipped'}")
 
     print(f"Done: {fetched} fetched, {warnings} skipped/failed.")
     return fetched, warnings

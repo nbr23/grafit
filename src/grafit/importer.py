@@ -15,6 +15,7 @@ from grafit.db import RAW_MESSAGE_TABLE, encode_array
 from grafit.models import BatchImportResult, ImportResult
 from grafit.schema import (
     DATE_TIME_TYPES,
+    EXTRA_COLUMN,
     MIN_ABSOLUTE_FIT_TIME,
     RESERVED_COLUMNS,
     SYSTEM_TIME_FIELDS,
@@ -96,8 +97,8 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
 
     try:
         messages, is_plane_spotting, truncated = _decode(fit_path)
-        batches, overflow_rows, tables_affected, msg_count, undecoded = _collect_rows(
-            db, messages, fhash, is_plane_spotting
+        batches, tables_affected, msg_count, undecoded = _collect_rows(
+            messages, db.table_columns, is_plane_spotting
         )
         unknown_count = len(batches[RAW_MESSAGE_TABLE])
     except Exception as e:
@@ -117,27 +118,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
                 )
             previous = db.previous_imports(str(fit_path), fhash)
             reimport = db.is_logged(fhash)
-            staged = db.set_aside(fhash) if reimport else None
-
-            for table_name, rows in batches.items():
-                _normalize_batch(rows)
-                db.insert_rows(table_name, rows)
-
-            if overflow_rows:
-                db.insert_rows("_field_overflow", overflow_rows)
-
-            kept = _supersede_previous(db, fhash, staged, previous, status == "partial")
-            if kept:
-                logger.info(
-                    "Kept %d row(s) from earlier versions of %s that it no longer contains",
-                    kept,
-                    fit_path.name,
-                )
-
-            if staged or previous or batches.keys() & TZ_OFFSET_SOURCES:
-                db.refresh_tz_offsets()
-
-            db.log_import(
+            import_id = db.log_import(
                 fhash,
                 str(fit_path),
                 file_id,
@@ -149,6 +130,24 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
                 unknown_message_count=unknown_count,
                 undecoded=undecoded,
             )
+            staged = db.set_aside(import_id) if reimport else None
+
+            for table_name, rows in batches.items():
+                for row in rows:
+                    row["import_id"] = import_id
+                _normalize_batch(rows)
+                db.insert_rows(table_name, rows)
+
+            kept = _supersede_previous(db, import_id, staged, previous, status == "partial")
+            if kept:
+                logger.info(
+                    "Kept %d row(s) from earlier versions of %s that it no longer contains",
+                    kept,
+                    fit_path.name,
+                )
+
+            if staged or previous or batches.keys() & TZ_OFFSET_SOURCES:
+                db.refresh_tz_offsets()
     except Exception as e:  # noqa: BLE001
         logger.error("Failed to import %s: %s", fit_path.name, e)
         return _record_failure(db, fit_path, fhash, file_id, size, str(e))
@@ -157,6 +156,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
         file_path=str(fit_path),
         file_hash=fhash,
         file_id=file_id,
+        import_id=import_id,
         status=status,
         error_message=truncated,
         message_count=msg_count,
@@ -184,9 +184,8 @@ def _decode(fit_path):
     return messages, is_plane_spotting, _describe(fit.truncated)
 
 
-def _collect_rows(db, messages, fhash, is_plane_spotting):
+def _collect_rows(messages, table_columns, is_plane_spotting):
     batches = defaultdict(list)
-    overflow_rows = []
     tables_affected = set()
     msg_count = 0
     timestamps = monitoring.Timestamp16()
@@ -195,13 +194,14 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
 
     for seq, message in enumerate(messages):
         msg_name = message.name
-        known_cols = db.table_columns(msg_name)
+        known_cols = table_columns(msg_name)
         if not known_cols:
-            batches[RAW_MESSAGE_TABLE].append(_raw_row(message, fhash, seq))
+            batches[RAW_MESSAGE_TABLE].append(_raw_row(message, seq))
             unknown_messages.add(message.mesg_num)
             continue
 
-        row = {"file_hash": fhash}
+        row = {}
+        extra = {}
         msg_count += 1
 
         msg_timestamp = None
@@ -227,36 +227,34 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
             if val is None:
                 continue
 
-            if field_data.field is None and field_data.field_def is not None:
+            undocumented = field_data.field is None and field_data.field_def is not None
+            if undocumented:
                 unknown_fields[message.mesg_num].add(field_data.field_def.def_num)
 
             if _relative_time(msg_name, field_data):
-                overflow_rows.append(
-                    _overflow_row(
-                        fhash, msg_name, msg_timestamp, name, field_data.raw_value, field_data
-                    )
-                )
+                extra[name] = field_data.raw_value
             elif field_data.field_type == "devfield":
-                overflow_rows.append(
-                    _overflow_row(fhash, msg_name, msg_timestamp, name, val, field_data)
-                )
+                extra[f"dev:{name}"] = [_json_value(field_data.value), field_data.units]
                 native = _native_column(message, field_data, known_cols)
                 if native is not None:
                     dev_fallbacks.setdefault(native, val)
             elif name == "timestamp":
                 continue
+            elif undocumented:
+                extra[str(field_data.field_def.def_num)] = _raw_json(field_data.raw_value)
             elif name in known_cols and name not in RESERVED_COLUMNS:
                 row[name] = val
             else:
-                overflow_rows.append(
-                    _overflow_row(fhash, msg_name, msg_timestamp, name, val, field_data)
-                )
+                extra[name] = _json_value(field_data.value)
 
         for name, val in dev_fallbacks.items():
             row.setdefault(name, val)
 
+        if extra:
+            row[EXTRA_COLUMN] = json.dumps(extra, separators=(",", ":"), allow_nan=False)
+
         if is_plane_spotting and msg_name == "lap":
-            sighting = plane_spotting.extract_sighting(message, fhash, msg_timestamp)
+            sighting = plane_spotting.extract_sighting(message, msg_timestamp)
             if sighting is not None:
                 batches["plane_sighting"].append(sighting)
                 tables_affected.add("plane_sighting")
@@ -265,7 +263,7 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
         tables_affected.add(msg_name)
 
     undecoded = _undecoded_summary(unknown_messages, unknown_fields)
-    return batches, overflow_rows, tables_affected, msg_count, undecoded
+    return batches, tables_affected, msg_count, undecoded
 
 
 def _undecoded_summary(unknown_messages, unknown_fields):
@@ -278,16 +276,10 @@ def _undecoded_summary(unknown_messages, unknown_fields):
     )
 
 
-def _overflow_row(fhash, msg_name, timestamp, name, val, field_data):
-    return {
-        "file_hash": fhash,
-        "message_type": msg_name,
-        "timestamp": timestamp,
-        "field_name": name,
-        "field_value": str(val) if not isinstance(val, str) else val,
-        "field_units": field_data.units,
-        "field_type": field_data.field_type,
-    }
+def _json_value(value):
+    if isinstance(value, (tuple, list)):
+        return [_json_value(v) for v in value]
+    return _raw_json(_convert_value(value))
 
 
 def _relative_time(msg_name, field_data):
@@ -312,7 +304,7 @@ def _native_column(message, field_data, known_cols):
 _FIT_TIMESTAMP = 253
 
 
-def _raw_row(message, fhash, seq):
+def _raw_row(message, seq):
     fields = {}
     timestamp = None
     for field_data in message.fields:
@@ -325,7 +317,6 @@ def _raw_row(message, fhash, seq):
         if field_def.def_num == _FIT_TIMESTAMP and timestamp is None:
             timestamp = _raw_timestamp(field_data.raw_value)
     return {
-        "file_hash": fhash,
         "mesg_num": message.mesg_num,
         "seq": seq,
         "timestamp": timestamp,
@@ -387,12 +378,12 @@ def _record_failure(db, fit_path, fhash, file_id, size, message):
 
 # The staged rows came from this same file, which is still on disk, so what the new rows
 # cover can be dropped rather than archived.
-def _supersede_previous(db, fhash, staged, previous, partial):
+def _supersede_previous(db, import_id, staged, previous, partial):
     kept = 0
     if staged:
-        kept += db.supersede(staged, fhash, archive=False, partial=partial)[0]
-    for old_hash in previous:
-        kept += db.supersede(old_hash, fhash, partial=partial)[0]
+        kept += db.supersede(staged, import_id, archive=False, partial=partial)[0]
+    for old_id in previous:
+        kept += db.supersede(old_id, import_id, partial=partial)[0]
     return kept
 
 

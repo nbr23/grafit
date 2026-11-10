@@ -137,7 +137,7 @@ def is_sighting_dev_field(field_data):
     )
 
 
-def extract_sighting(message, file_hash, timestamp):
+def extract_sighting(message, timestamp):
     """Return a plane_sighting row for a sighting lap, or None for an ordinary lap."""
     dev = {
         fd.name: fd.value
@@ -153,7 +153,6 @@ def extract_sighting(message, file_hash, timestamp):
     aircraft_lat, aircraft_lon = _coord_pair(dev.get("aircraft_lat"), dev.get("aircraft_lon"))
 
     return {
-        "file_hash": file_hash,
         "timestamp": timestamp,
         "message_index": message.get_value("message_index"),
         "lap_trigger": message.get_value("lap_trigger"),

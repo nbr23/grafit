@@ -219,7 +219,7 @@ def test_every_night_has_skin_temperature_samples(demo_db):
 def test_activity_records_carry_the_patched_fields(demo_db):
     records = demo_db.conn.execute("""
         SELECT r.*, r.timestamp - s.start_time AS elapsed
-        FROM record r JOIN session s ON s.file_hash = r.file_hash
+        FROM record r JOIN session s ON s.import_id = r.import_id
         WHERE r.heart_rate IS NOT NULL
         """).fetchall()
     assert records
@@ -280,7 +280,7 @@ def test_sleep_and_sessions_fall_on_the_local_day(demo_db):
 
     sessions = demo_db.conn.execute("""
         SELECT s.local_day, il.file_path FROM session_v s
-        JOIN _import_log il ON il.file_hash = s.file_hash
+        JOIN _import_log il ON il.id = s.import_id
         """).fetchall()
     assert sessions
     for session in sessions:
@@ -308,7 +308,7 @@ def test_plane_sightings_decode_through_the_dev_field_path(demo_db):
     assert all(row["lap_trigger"] == "manual" for row in rows)
 
     outings = demo_db.conn.execute(
-        "SELECT COUNT(DISTINCT file_hash) FROM plane_sighting"
+        "SELECT COUNT(DISTINCT import_id) FROM plane_sighting"
     ).fetchone()[0]
     auto_close = demo_db.conn.execute(
         "SELECT COUNT(*) FROM plane_sighting_v WHERE lap_trigger = 'session_end'"
@@ -369,7 +369,7 @@ def test_saved_locations_carry_their_name(demo_db):
     assert all(":" in row["name"] for row in rows)
     assert [row["message_index"] for row in rows] == list(range(len(rows)))
     overflow = demo_db.conn.execute(
-        "SELECT COUNT(*) FROM _field_overflow WHERE message_type = 'location'"
+        "SELECT COUNT(*) FROM location WHERE _extra IS NOT NULL"
     ).fetchone()[0]
     assert overflow == 0
 

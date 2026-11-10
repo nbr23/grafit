@@ -62,49 +62,52 @@ def _rate_limit(retry_after=None):
     return urllib.error.HTTPError("u", 429, "Too Many Requests", headers, None)
 
 
-def _log_file(db, file_hash):
-    db.conn.execute(
+def _log_file(db, name):
+    return db.conn.execute(
         "INSERT INTO _import_log (file_hash, file_path, file_id, file_dir) "
-        "VALUES (?, '/x', ?, 'dir')",
-        (file_hash, f"fid-{file_hash}"),
-    )
+        "VALUES (?, '/x', ?, 'dir') RETURNING id",
+        (f"hash-{name}", name),
+    ).fetchone()[0]
 
 
-def _add_session(db, file_hash, start=NOON, elapsed=1800):
-    _log_file(db, file_hash)
+def _add_session(db, name, start=NOON, elapsed=1800):
+    import_id = _log_file(db, name)
     db.conn.execute(
-        "INSERT INTO session (file_hash, timestamp, start_time, total_elapsed_time, "
+        "INSERT INTO session (import_id, timestamp, start_time, total_elapsed_time, "
         "start_position_lat, start_position_long) VALUES (?, ?, ?, ?, ?, ?)",
-        (file_hash, start + elapsed, start, elapsed, 580000000, 27000000),
+        (import_id, start + elapsed, start, elapsed, 580000000, 27000000),
     )
     db.conn.commit()
+    return import_id
 
 
 def _missing(db):
-    return {row["file_hash"] for row in weather.sessions_missing_weather(db)}
+    return {row["file_id"] for row in weather.sessions_missing_weather(db)}
 
 
 def test_fetch_for_session_inserts_rows(db):
-    _log_file(db, "h1")
+    h1 = _log_file(db, "h1")
     with patch("urllib.request.urlopen") as m:
         m.return_value.__enter__.return_value = _mock_response(SAMPLE_PAYLOAD)
-        n = weather.fetch_for_session(db, "h1", 580000000, 27000000, NOON, NOON + 1800)
+        n = weather.fetch_for_session(db, h1, "h1", 580000000, 27000000, NOON, NOON + 1800)
     assert n == 24
-    cnt = db.conn.execute("SELECT COUNT(*) FROM weather_hourly WHERE file_hash='h1'").fetchone()[0]
+    cnt = db.conn.execute(
+        "SELECT COUNT(*) FROM weather_hourly WHERE import_id = ?", (h1,)
+    ).fetchone()[0]
     assert cnt == 24
 
 
 def test_fetch_for_session_short_circuits_without_coords(db):
     with patch("urllib.request.urlopen") as m:
-        n = weather.fetch_for_session(db, "h1", None, None, NOON, NOON + 1800)
+        n = weather.fetch_for_session(db, 1, "h1", None, None, NOON, NOON + 1800)
         assert n == 0
         assert m.call_count == 0
 
 
 def test_fetch_for_session_swallows_url_error(db):
-    _log_file(db, "h2")
+    h2 = _log_file(db, "h2")
     with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("no network")):
-        n = weather.fetch_for_session(db, "h2", 580000000, 27000000, NOON, NOON + 1800)
+        n = weather.fetch_for_session(db, h2, "h2", 580000000, 27000000, NOON, NOON + 1800)
     assert n == 0
     cnt = db.conn.execute("SELECT COUNT(*) FROM weather_hourly").fetchone()[0]
     assert cnt == 0
@@ -112,7 +115,7 @@ def test_fetch_for_session_swallows_url_error(db):
 
 def test_session_across_utc_midnight_fetches_both_days(db):
     start = int(datetime.fromisoformat("2024-04-19T23:00:00+00:00").timestamp())
-    _add_session(db, "late", start=start, elapsed=7200)
+    late = _add_session(db, "late", start=start, elapsed=7200)
     urls = []
 
     def respond(url, **kw):
@@ -128,7 +131,7 @@ def test_session_across_utc_midnight_fetches_both_days(db):
     stored = {
         r[0]
         for r in db.conn.execute(
-            "SELECT hour_timestamp FROM weather_hourly WHERE file_hash = 'late'"
+            "SELECT hour_timestamp FROM weather_hourly WHERE import_id = ?", (late,)
         ).fetchall()
     }
     assert {start, start + 3600} <= stored
@@ -148,9 +151,9 @@ def test_null_readings_are_not_stored_and_retried(db):
 
 
 def test_stored_null_rows_are_refetched_and_overwritten(db):
-    _add_session(db, "stale")
+    stale = _add_session(db, "stale")
     db.conn.execute(
-        "INSERT INTO weather_hourly (file_hash, hour_timestamp) VALUES ('stale', ?)", (NOON,)
+        "INSERT INTO weather_hourly (import_id, hour_timestamp) VALUES (?, ?)", (stale, NOON)
     )
     db.conn.commit()
     assert _missing(db) == {"stale"}
@@ -162,28 +165,28 @@ def test_stored_null_rows_are_refetched_and_overwritten(db):
     assert _missing(db) == set()
     assert (
         db.conn.execute(
-            "SELECT temperature_c FROM weather_hourly WHERE file_hash = 'stale' "
+            "SELECT temperature_c FROM weather_hourly WHERE import_id = ? "
             "AND hour_timestamp = ?",
-            (NOON,),
+            (stale, NOON),
         ).fetchone()[0]
         == 12.0
     )
 
 
 def test_partially_covered_session_is_missing(db):
-    _add_session(db, "partial", elapsed=2 * 3600)
+    partial = _add_session(db, "partial", elapsed=2 * 3600)
     db.conn.execute(
-        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) "
-        "VALUES ('partial', ?, 10.0)",
-        (NOON,),
+        "INSERT INTO weather_hourly (import_id, hour_timestamp, temperature_c) "
+        "VALUES (?, ?, 10.0)",
+        (partial, NOON),
     )
     db.conn.commit()
     assert _missing(db) == {"partial"}
 
     db.conn.execute(
-        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) "
-        "VALUES ('partial', ?, 11.0)",
-        (NOON + 3600,),
+        "INSERT INTO weather_hourly (import_id, hour_timestamp, temperature_c) "
+        "VALUES (?, ?, 11.0)",
+        (partial, NOON + 3600),
     )
     db.conn.commit()
     assert _missing(db) == set()
@@ -241,13 +244,13 @@ def test_backfill_stops_on_persistent_rate_limit(db):
 
 
 def test_session_v_ignores_null_hours(db):
-    _add_session(db, "gap", elapsed=2 * 3600)
+    gap = _add_session(db, "gap", elapsed=2 * 3600)
     db.conn.executemany(
-        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
-        [("gap", NOON, 20.0), ("gap", NOON + 3600, None)],
+        "INSERT INTO weather_hourly (import_id, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
+        [(gap, NOON, 20.0), (gap, NOON + 3600, None)],
     )
     db.conn.commit()
     temp = db.conn.execute(
-        "SELECT weather_temperature_c FROM session_v WHERE file_hash = 'gap'"
+        "SELECT weather_temperature_c FROM session_v WHERE import_id = ?", (gap,)
     ).fetchone()[0]
     assert temp == 20.0

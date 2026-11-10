@@ -75,12 +75,12 @@ def fill(db, *, force=False):
 
     filled = 0
     for row in sessions:
-        file_hash = row["file_hash"]
+        import_id = row["import_id"]
         if force:
-            db.conn.execute("DELETE FROM weather_hourly WHERE file_hash = ?", (file_hash,))
+            db.conn.execute("DELETE FROM weather_hourly WHERE import_id = ?", (import_id,))
         start = datetime.fromtimestamp(row["ts"], tz=UTC)
         rows = [
-            {"file_hash": file_hash, **reading}
+            {"import_id": import_id, **reading}
             for reading in hourly_rows(start.date(), utc_offset(start))
         ]
         with db.transaction():

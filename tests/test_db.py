@@ -6,10 +6,16 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fitparse.profile import FIELD_TYPES
 
-from grafit.db import ENUM_VALUES_META, Database, write_lock
+from grafit.db import (
+    ENUM_VALUES_META,
+    LEGACY_OVERFLOW_TABLE,
+    OVERFLOW_TABLE,
+    Database,
+    write_lock,
+)
 from grafit.demo.fitwrite import FitWriter
 from grafit.importer import import_file
-from grafit.schema import schema_fingerprint
+from grafit.schema import generate_full_schema, schema_fingerprint
 
 
 def test_pragmas(db):
@@ -25,7 +31,8 @@ def test_pragmas(db):
 
 def test_table_columns_returns_columns(db):
     cols = db.table_columns("record")
-    assert "file_hash" in cols
+    assert "import_id" in cols
+    assert "_extra" in cols
     assert "timestamp" in cols
     assert "heart_rate" in cols
 
@@ -37,8 +44,8 @@ def test_table_columns_unknown_table(db):
 
 def test_insert_rows(db):
     rows = [
-        {"file_hash": "abc123", "timestamp": 1000, "heart_rate": 120},
-        {"file_hash": "abc123", "timestamp": 1001, "heart_rate": 125},
+        {"import_id": 1, "timestamp": 1000, "heart_rate": 120},
+        {"import_id": 1, "timestamp": 1001, "heart_rate": 125},
     ]
     db.insert_rows("record", rows)
     db.conn.commit()
@@ -48,16 +55,16 @@ def test_insert_rows(db):
 
 def test_monitoring_files_missing_timestamp(db):
     rows = [
-        {"file_hash": "abc", "timestamp": None, "timestamp_16": 34240, "heart_rate": 62},
-        {"file_hash": "abc", "timestamp": 1000, "timestamp_16": None, "heart_rate": None},
-        {"file_hash": "abc", "timestamp": None, "timestamp_16": 34300, "heart_rate": 61},
-        {"file_hash": "abc", "timestamp": 1060, "timestamp_16": 34360, "heart_rate": 59},
-        {"file_hash": "abc", "timestamp": None, "timestamp_16": None, "heart_rate": None},
-        {"file_hash": "def", "timestamp": None, "timestamp_16": 34420, "heart_rate": 60},
+        {"import_id": 1, "timestamp": None, "timestamp_16": 34240, "heart_rate": 62},
+        {"import_id": 1, "timestamp": 1000, "timestamp_16": None, "heart_rate": None},
+        {"import_id": 1, "timestamp": None, "timestamp_16": 34300, "heart_rate": 61},
+        {"import_id": 1, "timestamp": 1060, "timestamp_16": 34360, "heart_rate": 59},
+        {"import_id": 1, "timestamp": None, "timestamp_16": None, "heart_rate": None},
+        {"import_id": 2, "timestamp": None, "timestamp_16": 34420, "heart_rate": 60},
     ]
     db.insert_rows("monitoring", rows)
     db.conn.commit()
-    assert db.monitoring_files_missing_timestamp() == {"abc"}
+    assert db.monitoring_files_missing_timestamp() == {1}
 
 
 def test_is_imported(db):
@@ -68,104 +75,118 @@ def test_is_imported(db):
 
 
 def test_purge_file(db):
-    db.insert_rows("record", [{"file_hash": "abc", "timestamp": 1000}])
-    db.log_import("abc", "/a.fit", "fid", "Activity", 100, 1)
+    import_id = db.log_import("abc", "/a.fit", "fid", "Activity", 100, 1)
+    db.insert_rows("record", [{"import_id": import_id, "timestamp": 1000}])
     db.conn.commit()
     count = db.purge_file("abc")
     assert count >= 1
     assert not db.is_imported("abc")
 
 
-def test_purge_file_keeps_weather(db):
-    db.insert_rows("record", [{"file_hash": "abc", "timestamp": 1000}])
+def test_purge_file_of_an_unknown_hash_removes_nothing(db):
+    db.insert_rows("record", [{"import_id": 1, "timestamp": 1000}])
+    assert db.purge_file("nonexistent") == 0
+    assert db.conn.execute("SELECT COUNT(*) FROM record").fetchone()[0] == 1
+
+
+def test_purge_file_keeps_weather_for_the_next_import(db):
+    import_id = db.log_import("abc", "/a.fit", "fid", "Activity", 100, 1)
+    db.insert_rows("record", [{"import_id": import_id, "timestamp": 1000}])
     db.insert_rows(
         "weather_hourly",
-        [{"file_hash": "abc", "hour_timestamp": 3600, "temperature_c": 10.0}],
+        [{"import_id": import_id, "hour_timestamp": 3600, "temperature_c": 10.0}],
     )
-    db.log_import("abc", "/a.fit", "fid", "Activity", 100, 1)
     db.conn.commit()
     db.purge_file("abc")
     cursor = db.conn.execute("SELECT COUNT(*) as cnt FROM weather_hourly")
     assert cursor.fetchone()["cnt"] == 1
     cursor = db.conn.execute("SELECT COUNT(*) as cnt FROM record")
     assert cursor.fetchone()["cnt"] == 0
+    assert db.log_import("abc", "/a.fit", "fid", "Activity", 100, 1) == import_id
 
 
-def _hashes(db, table):
+def test_log_import_keeps_the_key_of_a_relogged_file(db):
+    first = db.log_import("abc", "/a.fit", "fid", "Activity", 100, 0, "error", "boom")
+    again = db.log_import("abc", "/a.fit", "fid", "Activity", 100, 1)
+    db.note_failed_reimport("abc", "disk full")
+    third = db.log_import("abc", "/a.fit", "fid", "Activity", 100, 1)
+    other = db.log_import("def", "/b.fit", "fid2", "Activity", 100, 1)
+    row = db.conn.execute(
+        "SELECT status, error_message, last_error FROM _import_log WHERE id = ?", (first,)
+    )
+    assert first == again == third != other
+    assert tuple(row.fetchone()) == ("success", None, None)
+
+
+def _keys(db, table):
     rows = db.conn.execute(
-        f'SELECT file_hash, timestamp FROM "{table}" ORDER BY file_hash, timestamp'
+        f'SELECT import_id, timestamp FROM "{table}" ORDER BY import_id, timestamp'
     )
     return [tuple(row) for row in rows]
 
 
 def test_supersede_stale_imports_folds_uncovered_rows_and_archives_the_rest(db):
     path = "/garmin/Monitor/M1.FIT"
+    a = db.log_import("A", path, "Monitor_M1", "Monitor", 100, 3)
+    b = db.log_import("B", path, "Monitor_M1", "Monitor", 200, 2)
+    db.log_import("C", path, "Monitor_M1", "Monitor", 300, 0, "error", "boom")
+    loc = db.log_import("L", "/garmin/Location/Lctns.fit", "Location_Lctns", "Location", 50, 1)
     db.insert_rows(
         "monitoring",
         [
-            {"file_hash": "A", "timestamp": 100, "heart_rate": 60},
-            {"file_hash": "A", "timestamp": 200, "heart_rate": 61},
-            {"file_hash": "A", "timestamp": 250, "heart_rate": 64},
-            {"file_hash": "A", "timestamp": None, "heart_rate": 62},
-            {"file_hash": "B", "timestamp": 200, "heart_rate": 61},
-            {"file_hash": "B", "timestamp": 300, "heart_rate": 63},
+            {"import_id": a, "timestamp": 100, "heart_rate": 60, "_extra": '{"7":1}'},
+            {"import_id": a, "timestamp": 200, "heart_rate": 61, "_extra": '{"7":2}'},
+            {"import_id": a, "timestamp": 250, "heart_rate": 64, "_extra": None},
+            {"import_id": a, "timestamp": None, "heart_rate": 62, "_extra": None},
+            {"import_id": b, "timestamp": 200, "heart_rate": 61, "_extra": None},
+            {"import_id": b, "timestamp": 300, "heart_rate": 63, "_extra": None},
         ],
     )
-    db.insert_rows(
-        "_field_overflow",
-        [
-            {"file_hash": "A", "message_type": "monitoring", "timestamp": 100, "field_name": "x"},
-            {"file_hash": "A", "message_type": "monitoring", "timestamp": 200, "field_name": "x"},
-        ],
-    )
-    db.insert_rows("weather_hourly", [{"file_hash": "A", "hour_timestamp": 3600}])
-    db.insert_rows("location", [{"file_hash": "L", "name": "2 May 9:00"}])
-    db.log_import("A", path, "Monitor_M1", "Monitor", 100, 3)
-    db.log_import("B", path, "Monitor_M1", "Monitor", 200, 2)
-    db.log_import("C", path, "Monitor_M1", "Monitor", 300, 0, "error", "boom")
-    db.log_import("L", "/garmin/Location/Lctns.fit", "Location_Lctns", "Location", 50, 1)
+    db.insert_rows("weather_hourly", [{"import_id": a, "hour_timestamp": 3600}])
+    db.insert_rows("location", [{"import_id": loc, "name": "2 May 9:00"}])
     db.conn.commit()
 
-    assert db.supersede_stale_imports() == (1, 2, 5)
+    assert db.supersede_stale_imports() == (1, 1, 4)
 
     logged = db.conn.execute("SELECT file_hash FROM _import_log ORDER BY id").fetchall()
     assert [row["file_hash"] for row in logged] == ["B", "C", "L"]
-    assert _hashes(db, "monitoring") == [("B", 100), ("B", 200), ("B", 300)]
-    assert _hashes(db, "_superseded_monitoring") == [("A", None), ("A", 200), ("A", 250)]
-    assert _hashes(db, "_field_overflow") == [("B", 100)]
-    assert _hashes(db, "_superseded_field_overflow") == [("A", 200)]
-    assert (
-        db.conn.execute("SELECT file_hash FROM _superseded_weather_hourly").fetchall()[0][0] == "A"
-    )
-    assert db.conn.execute("SELECT file_hash FROM _superseded_import_log").fetchall()[0][0] == "A"
-    assert db.conn.execute("SELECT file_hash FROM location").fetchall()[0][0] == "L"
+    assert _keys(db, "monitoring") == [(b, 100), (b, 200), (b, 300)]
+    assert _keys(db, "_superseded_monitoring") == [(a, None), (a, 200), (a, 250)]
+    extras = "SELECT timestamp, _extra FROM {} WHERE _extra IS NOT NULL"
+    assert _stored(db, extras.format("monitoring")) == [(100, '{"7":1}')]
+    assert _stored(db, extras.format("_superseded_monitoring")) == [(200, '{"7":2}')]
+    assert db.conn.execute("SELECT import_id FROM _superseded_weather_hourly").fetchone()[0] == a
+    archived_log = db.conn.execute("SELECT id, file_hash FROM _superseded_import_log").fetchone()
+    assert tuple(archived_log) == (a, "A")
+    assert db.conn.execute("SELECT import_id FROM location").fetchone()[0] == loc
 
     assert db.supersede_stale_imports() == (0, 0, 0)
 
 
 def test_supersede_keeps_a_success_older_than_a_failing_version(db):
-    db.insert_rows("monitoring", [{"file_hash": "A", "timestamp": 100, "heart_rate": 60}])
-    db.log_import("A", "/m.fit", "Monitor_m", "Monitor", 100, 1)
+    a = db.log_import("A", "/m.fit", "Monitor_m", "Monitor", 100, 1)
     db.log_import("B", "/m.fit", "Monitor_m", "Monitor", 200, 0, "error", "boom")
+    db.insert_rows("monitoring", [{"import_id": a, "timestamp": 100, "heart_rate": 60}])
     db.conn.commit()
 
     assert db.supersede_stale_imports() == (0, 0, 0)
-    assert _hashes(db, "monitoring") == [("A", 100)]
+    assert _keys(db, "monitoring") == [(a, 100)]
 
 
 def test_archive_gains_columns_it_lacks(db):
-    db.conn.execute('CREATE TABLE "_superseded_record" (id INTEGER, file_hash TEXT)')
-    db.insert_rows("record", [{"file_hash": "old", "heart_rate": 120}])
-    db.log_import("old", "/a.fit", "fid", "Activity", 100, 1)
+    db.conn.execute('CREATE TABLE "_superseded_record" (id INTEGER, import_id INTEGER)')
+    old = db.log_import("old", "/a.fit", "fid", "Activity", 100, 1)
+    new = db.log_import("new", "/a.fit", "fid", "Activity", 100, 0)
+    db.insert_rows("record", [{"import_id": old, "heart_rate": 120}])
 
-    assert db.supersede("old", "new") == (0, 1)
+    assert db.supersede(old, new) == (0, 1)
 
-    row = db.conn.execute("SELECT file_hash, heart_rate FROM _superseded_record").fetchone()
-    assert tuple(row) == ("old", 120)
+    row = db.conn.execute("SELECT import_id, heart_rate FROM _superseded_record").fetchone()
+    assert tuple(row) == (old, 120)
 
 
 def test_get_stats(db):
-    db.insert_rows("record", [{"file_hash": "abc", "timestamp": 1000}])
+    db.insert_rows("record", [{"import_id": 1, "timestamp": 1000}])
     db.conn.commit()
     stats = db.get_stats()
     assert "record" in stats
@@ -175,7 +196,7 @@ def test_get_stats(db):
 def test_transaction_rollback(db):
     try:
         with db.transaction():
-            db.insert_rows("record", [{"file_hash": "abc", "timestamp": 1000}])
+            db.insert_rows("record", [{"import_id": 1, "timestamp": 1000}])
             raise ValueError("test error")
     except ValueError:
         pass
@@ -193,9 +214,9 @@ def test_transaction_takes_the_write_lock_up_front(db):
 
 
 def test_transaction_joins_an_open_implicit_transaction(db):
-    db.insert_rows("record", [{"file_hash": "abc", "timestamp": 1000}])
+    db.insert_rows("record", [{"import_id": 1, "timestamp": 1000}])
     with db.transaction():
-        db.insert_rows("record", [{"file_hash": "abc", "timestamp": 2000}])
+        db.insert_rows("record", [{"import_id": 1, "timestamp": 2000}])
     assert not db.conn.in_transaction
     assert db.conn.execute("SELECT COUNT(*) FROM record").fetchone()[0] == 2
 
@@ -227,11 +248,11 @@ def test_body_battery_views_exist(db):
 
 
 def test_body_battery_view_maps_stress_level(db):
+    import_id = db.log_import("abc", "/path/Monitor/x.fit", "Monitor_x", "Monitor", 1024, 1)
     db.insert_rows(
         "stress_level",
-        [{"file_hash": "abc", "stress_level_time": 1000, "body_battery": 73}],
+        [{"import_id": import_id, "stress_level_time": 1000, "body_battery": 73}],
     )
-    db.log_import("abc", "/path/Monitor/x.fit", "Monitor_x", "Monitor", 1024, 1)
     db.conn.commit()
 
     row = db.conn.execute("SELECT timestamp, level, file_id FROM body_battery_v").fetchone()
@@ -255,7 +276,7 @@ def test_reconcile_adds_missing_column(db):
     db.conn.execute(
         "CREATE TABLE stress_level ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-        "file_hash TEXT NOT NULL, "
+        "import_id INTEGER NOT NULL, "
         "stress_level_value INTEGER, "
         "stress_level_time INTEGER)"
     )
@@ -274,7 +295,7 @@ def test_init_schema_adds_column_before_creating_index(tmp_path):
     path = tmp_path / "fit.db"
     with sqlite3.connect(path) as conn:
         conn.execute(
-            "CREATE TABLE split (id INTEGER PRIMARY KEY AUTOINCREMENT, file_hash TEXT NOT NULL)"
+            "CREATE TABLE split (id INTEGER PRIMARY KEY AUTOINCREMENT, import_id INTEGER NOT NULL)"
         )
 
     with Database(path) as db:
@@ -288,36 +309,6 @@ def test_init_schema_adds_column_before_creating_index(tmp_path):
 
 def test_reconcile_noop_on_current_schema(db):
     assert db.reconcile_columns() == []
-
-
-def test_init_schema_removes_redundant_file_hash_indexes(db):
-    tables = ("record", "monitoring", "plane_sighting", "weather_hourly")
-    preserved = ("idx_location_file_hash", "idx__field_overflow_file_hash")
-    before = {}
-    for table in tables:
-        db.conn.execute(f'CREATE INDEX "idx_{table}_file_hash" ON "{table}"(file_hash)')
-        time_column = "hour_timestamp" if table == "weather_hourly" else "timestamp"
-        db.insert_rows(table, [{"file_hash": "abc", time_column: 3600}])
-        before[table] = db.conn.execute(f'SELECT * FROM "{table}"').fetchall()
-    db.conn.commit()
-
-    for _ in range(2):
-        assert db.init_schema() == []
-        names = {
-            row["name"]
-            for row in db.conn.execute("SELECT name FROM sqlite_master WHERE type='index'")
-        }
-        assert set(preserved) <= names
-        for table in tables:
-            assert f"idx_{table}_file_hash" not in names
-            assert db.conn.execute(f'SELECT * FROM "{table}"').fetchall() == before[table]
-            indexes = db.conn.execute(f'PRAGMA index_list("{table}")').fetchall()
-            columns = [
-                [col["name"] for col in db.conn.execute(f'PRAGMA index_info("{idx["name"]}")')]
-                for idx in indexes
-            ]
-            time_column = "hour_timestamp" if table == "weather_hourly" else "timestamp"
-            assert ["file_hash", time_column] in columns
 
 
 def test_init_schema_warns_on_drift(db, caplog):
@@ -339,11 +330,11 @@ def test_init_schema_no_warn_when_unchanged(db, caplog):
 
 
 def test_purge_file_removes_raw_messages(db):
+    import_id = db.log_import("abc", "/a.fit", "fid", "Activity", 100, 0, unknown_message_count=1)
     db.insert_rows(
         "_raw_message",
-        [{"file_hash": "abc", "mesg_num": 325, "seq": 0, "timestamp": 1000, "fields": "{}"}],
+        [{"import_id": import_id, "mesg_num": 325, "seq": 0, "timestamp": 1000, "fields": "{}"}],
     )
-    db.log_import("abc", "/a.fit", "fid", "Activity", 100, 0, unknown_message_count=1)
     db.conn.commit()
 
     db.purge_file("abc")
@@ -400,7 +391,50 @@ def test_only_successes_imported_without_provenance_are_unrecorded(db):
     assert db.stale_imports() == {"legacy": {"unrecorded"}}
 
 
-def _legacy_db(db):
+_LEGACY_OVERFLOW_DDL = """CREATE TABLE _field_overflow (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_hash TEXT NOT NULL,
+    message_type TEXT NOT NULL,
+    timestamp INTEGER,
+    field_name TEXT NOT NULL,
+    field_value TEXT,
+    field_units TEXT,
+    field_type TEXT
+);
+CREATE INDEX idx__field_overflow_file_hash ON _field_overflow(file_hash);
+CREATE INDEX idx__field_overflow_message_type ON _field_overflow(message_type);"""
+
+
+def _legacy_database(path):
+    tables = generate_full_schema().split("DROP VIEW IF EXISTS")[0]
+    legacy = (
+        tables.replace(",\n    _extra TEXT\n", "\n")
+        .replace("import_id INTEGER NOT NULL", "file_hash TEXT NOT NULL")
+        .replace("import_id", "file_hash")
+    )
+    with sqlite3.connect(path) as conn:
+        conn.executescript(legacy + _LEGACY_OVERFLOW_DDL)
+        conn.execute(
+            "INSERT INTO _schema_meta (key, value)"
+            " VALUES ('schema_version', '1.0.0'), ('array_encoding', 'json')"
+        )
+    conn.close()
+    return Database(path)
+
+
+def _overflow(file_hash, message_type, timestamp, name, value, field_type="field", units=None):
+    return {
+        "file_hash": file_hash,
+        "message_type": message_type,
+        "timestamp": timestamp,
+        "field_name": name,
+        "field_value": value,
+        "field_units": units,
+        "field_type": field_type,
+    }
+
+
+def _legacy_arrays(db):
     db.insert_rows(
         "session",
         [
@@ -412,24 +446,9 @@ def _legacy_db(db):
     db.insert_rows(
         "_field_overflow",
         [
-            {
-                "file_hash": "h",
-                "message_type": "monitoring_info",
-                "field_name": "unknown_7",
-                "field_value": "10020,10020",
-            },
-            {
-                "file_hash": "h",
-                "message_type": "split",
-                "field_name": "unknown_51",
-                "field_value": "None,None",
-            },
-            {
-                "file_hash": "h",
-                "message_type": "workout",
-                "field_name": "unknown_99",
-                "field_value": "Tabata, round two",
-            },
+            _overflow("h", "monitoring_info", None, "unknown_7", "10020,10020"),
+            _overflow("h", "split", None, "unknown_51", "None,None"),
+            _overflow("h", "workout", None, "unknown_99", "Tabata, round two"),
         ],
     )
     db._archive("session", "file_hash = ?", ("h",))
@@ -442,29 +461,171 @@ def _values(db, table, column):
     return [row[0] for row in rows]
 
 
-def test_init_schema_converts_legacy_arrays_to_json(db):
-    _legacy_db(db)
-    db.init_schema()
+def test_init_schema_converts_legacy_arrays_to_json(tmp_path):
+    with _legacy_database(tmp_path / "old.db") as db:
+        _legacy_arrays(db)
+        db.init_schema()
 
-    assert _values(db, "session", "avg_left_power_phase") == ["[12.5,null,null,180.0]", None]
-    assert _values(db, "_superseded_session", "avg_left_power_phase") == [
-        "[12.5,null,null,180.0]",
-        None,
-    ]
-    assert _values(db, "workout", "wkt_name") == ["Squats, Sit-Ups"]
-    assert _values(db, "_field_overflow", "field_value") == ["[10020,10020]", "Tabata, round two"]
-    assert _values(db, "_superseded_field_overflow", "field_name") == ["unknown_51"]
-    assert db._get_meta("array_encoding") == "json"
+        assert _values(db, "session", "avg_left_power_phase") == ["[12.5,null,null,180.0]", None]
+        assert _values(db, "_superseded_session", "avg_left_power_phase") == [
+            "[12.5,null,null,180.0]",
+            None,
+        ]
+        assert _values(db, "workout", "wkt_name") == ["Squats, Sit-Ups"]
+        assert _values(db, "workout", "_extra") == ['{"99":"Tabata, round two"}']
+        assert _values(db, LEGACY_OVERFLOW_TABLE, "field_value") == ["[10020,10020]"]
+        assert _values(db, "_superseded_field_overflow", "field_name") == ["unknown_51"]
+        assert db._get_meta("array_encoding") == "json"
 
 
-def test_array_migration_runs_once(db):
-    _legacy_db(db)
-    db.init_schema()
-    db.insert_rows("session", [{"file_hash": "h2", "avg_left_power_phase": "1.0,None"}])
+def test_array_migration_runs_once(tmp_path):
+    with _legacy_database(tmp_path / "old.db") as db:
+        _legacy_arrays(db)
+        db.init_schema()
+        db.insert_rows("session", [{"import_id": 1, "avg_left_power_phase": "1.0,None"}])
+        db.conn.commit()
+        db.init_schema()
+
+        assert _values(db, "session", "avg_left_power_phase")[-1] == "1.0,None"
+
+
+BASE_TS = 1_700_000_000
+
+
+def _legacy_rows(db):
+    db.conn.execute("ALTER TABLE record ADD COLUMN retired_field INTEGER")
+    db._column_cache.clear()
+    a = db.log_import("A", "/Activity/a.fit", "Activity_a", "Activity", 1, 1)
+    db.log_import("Z", "/Activity/z.fit", "Activity_z", "Activity", 1, 1)
+    db.insert_rows("record", [{"file_hash": "Z", "timestamp": BASE_TS + 50, "heart_rate": 70}])
+    db.insert_rows("_field_overflow", [_overflow("Z", "record", BASE_TS + 50, "unknown_9", "3")])
+    for table in ("record", "_field_overflow", "_import_log"):
+        db._archive(table, "file_hash = 'Z'")
+        db.conn.execute(f"DELETE FROM {table} WHERE file_hash = 'Z'")
+    db.insert_rows(
+        "record",
+        [
+            {"file_hash": "A", "timestamp": BASE_TS + 100, "heart_rate": 90, "retired_field": 7},
+            {"file_hash": "A", "timestamp": BASE_TS + 101, "heart_rate": 91},
+            {"file_hash": "A", "timestamp": BASE_TS + 102, "heart_rate": 92},
+            {"file_hash": "A", "timestamp": BASE_TS + 102, "heart_rate": 93},
+            {"file_hash": "A", "timestamp": BASE_TS + 103, "heart_rate": 94},
+            {"file_hash": "A", "timestamp": BASE_TS + 103, "heart_rate": 95},
+            {"file_hash": "O", "timestamp": BASE_TS + 100, "heart_rate": 80},
+            {"file_hash": "A", "timestamp": BASE_TS + 999, "heart_rate": 1},
+        ],
+    )
+    deleted = db.conn.execute("SELECT MAX(id) FROM record").fetchone()[0]
+    db.conn.execute("DELETE FROM record WHERE id = ?", (deleted,))
+    db.insert_rows(
+        "stress_level",
+        [{"file_hash": "A", "stress_level_time": BASE_TS + ts} for ts in (10, 20, 30)],
+    )
+    db.insert_rows("device_settings", [{"file_hash": "A", "active_time_zone": 0}])
+    db.insert_rows("sport", [{"file_hash": "A", "name": "Run"}, {"file_hash": "A", "name": "Bike"}])
+    db.insert_rows("weather_hourly", [{"file_hash": "A", "hour_timestamp": 3600}])
+    db.insert_rows(
+        "_raw_message",
+        [{"file_hash": "A", "mesg_num": 233, "seq": 0, "timestamp": None, "fields": "{}"}],
+    )
+    db.insert_rows(
+        "_field_overflow",
+        [
+            _overflow("A", "record", BASE_TS + 100, "unknown_107", "5"),
+            _overflow("A", "record", BASE_TS + 100, "power2", "250", "devfield", "W"),
+            _overflow("A", "record", BASE_TS + 101, "unknown_107", "6"),
+            _overflow("A", "record", BASE_TS + 102, "unknown_107", "7"),
+            _overflow("A", "record", BASE_TS + 103, "unknown_107", "8"),
+            _overflow("A", "record", BASE_TS + 103, "unknown_107", "9"),
+            *(
+                _overflow("A", "stress_level", None, f"unknown_{num}", str(value))
+                for pair in ((40, 1), (41, 2), (42, 3))
+                for num, value in zip((3, 4), pair)
+            ),
+            _overflow("A", "device_settings", None, "unknown_90", "b'\\x01\\x02'"),
+            _overflow("A", "device_settings", None, "unknown_91", "[1,2]"),
+            _overflow("A", "sport", None, "unknown_1", "9"),
+        ],
+    )
     db.conn.commit()
-    db.init_schema()
+    return a, deleted
 
-    assert _values(db, "session", "avg_left_power_phase")[-1] == "1.0,None"
+
+def test_a_legacy_database_is_rekeyed_without_losing_a_row(tmp_path):
+    with _legacy_database(tmp_path / "old.db") as db:
+        a, deleted = _legacy_rows(db)
+        db.init_schema()
+
+        assert db._legacy_tables() == []
+        assert not db.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index'"
+            " AND (sql LIKE '%file_hash%' OR name LIKE '\\_fold%' ESCAPE '\\')"
+        ).fetchall()
+        assert not db.table_columns(OVERFLOW_TABLE)
+        z, orphan = (
+            db.conn.execute(
+                "SELECT id FROM _superseded_import_log WHERE file_hash = ? AND status = ?",
+                (file_hash, status),
+            ).fetchone()[0]
+            for file_hash, status in (("Z", "success"), ("O", "orphaned"))
+        )
+
+        records = (
+            "SELECT import_id, timestamp, heart_rate, retired_field, _extra FROM {} ORDER BY id"
+        )
+        assert _stored(db, records.format("record")) == [
+            (a, BASE_TS + 100, 90, 7, '{"107":5,"dev:power2":[250,"W"]}'),
+            (a, BASE_TS + 101, 91, None, '{"107":6}'),
+            (a, BASE_TS + 102, 92, None, None),
+            (a, BASE_TS + 102, 93, None, None),
+            (a, BASE_TS + 103, 94, None, '{"107":8}'),
+            (a, BASE_TS + 103, 95, None, '{"107":9}'),
+            (orphan, BASE_TS + 100, 80, None, None),
+        ]
+        assert _stored(db, records.format("_superseded_record")) == [
+            (z, BASE_TS + 50, 70, None, '{"9":3}')
+        ]
+        assert _values(db, "stress_level", "_extra") == [
+            '{"3":40,"4":1}',
+            '{"3":41,"4":2}',
+            '{"3":42,"4":3}',
+        ]
+        assert _values(db, "device_settings", "_extra") == ['{"90":[1,2],"91":[1,2]}']
+        assert _values(db, "sport", "_extra") == [None, None]
+        assert _stored(
+            db,
+            "SELECT import_id, message_type, timestamp, field_name"
+            f" FROM {LEGACY_OVERFLOW_TABLE} ORDER BY id",
+        ) == [(a, "record", BASE_TS + 102, "unknown_107"), (a, "sport", None, "unknown_1")]
+        assert _values(db, "_superseded_field_overflow", "id") == []
+        assert _values(db, "weather_hourly", "import_id") == [a]
+        assert _values(db, "_raw_message", "import_id") == [a]
+        assert db.conn.execute("SELECT COUNT(*) FROM record_v").fetchone()[0] == 6
+        assert db.stale_imports() == {"A": {"unrecorded", "overflow"}}
+        assert db._get_meta("schema_version") == "2.0.0"
+        db.insert_rows("record", [{"import_id": a, "timestamp": BASE_TS + 200}])
+        assert db.conn.execute("SELECT MAX(id) FROM record").fetchone()[0] > deleted
+
+        before = _stored(db, records.format("record"))
+        db.init_schema()
+        assert _stored(db, records.format("record")) == before
+
+        db.set_aside(a)
+        assert db.files_with_legacy_overflow() == set()
+
+
+def test_superseding_a_migrated_file_archives_its_legacy_overflow(tmp_path):
+    with _legacy_database(tmp_path / "old.db") as db:
+        a, _ = _legacy_rows(db)
+        db.init_schema()
+        b = db.log_import("B", "/Activity/a.fit", "Activity_a", "Activity", 1, 1)
+
+        db.supersede(a, b)
+
+        assert _values(db, LEGACY_OVERFLOW_TABLE, "id") == []
+        assert _stored(
+            db, "SELECT import_id, field_name FROM _superseded_field_overflow ORDER BY id"
+        ) == [(a, "unknown_107"), (a, "unknown_1")]
 
 
 T0 = datetime(2026, 3, 17, 4, 0, tzinfo=UTC)

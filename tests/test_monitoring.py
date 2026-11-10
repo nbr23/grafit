@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 from grafit.demo.fitwrite import FitWriter, timestamp_16
@@ -86,7 +87,7 @@ def test_component_activity_type_resolves_cycles_to_steps_and_strokes(db, tmp_pa
     assert (cycling["strokes"], cycling["cycles"]) == (420, None)
 
 
-def test_overflow_rows_get_the_resolved_timestamp(db, tmp_path):
+def test_undocumented_fields_stay_on_the_resolved_sample(db, tmp_path):
     sample = T0 + timedelta(minutes=5)
     _import(
         db,
@@ -94,7 +95,7 @@ def test_overflow_rows_get_the_resolved_timestamp(db, tmp_path):
         [("monitoring", {"timestamp_16": timestamp_16(sample), "_raw": {35: ("uint16", 7)}})],
     )
     row = db.conn.execute(
-        "SELECT timestamp FROM _field_overflow "
-        "WHERE message_type = 'monitoring' AND field_name = 'unknown_35'"
+        "SELECT timestamp, _extra FROM monitoring WHERE _extra IS NOT NULL"
     ).fetchone()
     assert row["timestamp"] == _unix(sample)
+    assert json.loads(row["_extra"]) == {"35": 7}

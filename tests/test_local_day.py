@@ -15,7 +15,7 @@ def _utc(*args):
 
 
 def _observe(db, table, ts, offset):
-    db.insert_rows(table, [{"file_hash": "obs", "timestamp": ts, "local_timestamp": ts + offset}])
+    db.insert_rows(table, [{"import_id": 1, "timestamp": ts, "local_timestamp": ts + offset}])
 
 
 def _refresh(db):
@@ -31,10 +31,7 @@ def _offsets(db):
 def _stress(db, *timestamps):
     db.insert_rows(
         "stress_level",
-        [
-            {"file_hash": "s", "stress_level_time": ts, "stress_level_value": 30}
-            for ts in timestamps
-        ],
+        [{"import_id": 1, "stress_level_time": ts, "stress_level_value": 30} for ts in timestamps],
     )
 
 
@@ -62,7 +59,7 @@ def test_daily_steps_credit_midnight_totals_to_the_day_they_close(db):
     db.insert_rows(
         "monitoring",
         [
-            {"file_hash": "m", "timestamp": ts, "activity_type": kind, "steps": steps}
+            {"import_id": 1, "timestamp": ts, "activity_type": kind, "steps": steps}
             for ts, kind, steps in counters
         ],
     )
@@ -98,13 +95,13 @@ def test_sleep_is_dated_by_the_local_wake_day(db):
     tokyo = 9 * HOUR
     _observe(db, "monitoring_info", _utc(2026, 4, 19), tokyo)
     _refresh(db)
-    db.log_import("sleep", "/Sleep/s.fit", "Sleep_s", "Sleep", 1, 1)
-    db.insert_rows("sleep_assessment", [{"file_hash": "sleep", "overall_sleep_score": 80}])
+    sleep = db.log_import("sleep", "/Sleep/s.fit", "Sleep_s", "Sleep", 1, 1)
+    db.insert_rows("sleep_assessment", [{"import_id": sleep, "overall_sleep_score": 80}])
     db.insert_rows(
         "sleep_level",
         [
-            {"file_hash": "sleep", "timestamp": _utc(2026, 4, 19, 14, 30), "sleep_level": "light"},
-            {"file_hash": "sleep", "timestamp": _utc(2026, 4, 19, 22, 30), "sleep_level": "awake"},
+            {"import_id": sleep, "timestamp": _utc(2026, 4, 19, 14, 30), "sleep_level": "light"},
+            {"import_id": sleep, "timestamp": _utc(2026, 4, 19, 22, 30), "sleep_level": "awake"},
         ],
     )
     night = db.conn.execute(
@@ -123,25 +120,25 @@ def test_a_night_recorded_twice_keeps_the_longer_recording(db):
         ("partial", _utc(2024, 1, 20, 12, 39)),
         ("full", _utc(2024, 1, 20, 15, 27)),
     ):
-        db.log_import(file_hash, f"/Sleep/{file_hash}.fit", file_hash, "Sleep", 1, 1)
-        db.insert_rows("sleep_assessment", [{"file_hash": file_hash, "overall_sleep_score": 80}])
+        import_id = db.log_import(file_hash, f"/Sleep/{file_hash}.fit", file_hash, "Sleep", 1, 1)
+        db.insert_rows("sleep_assessment", [{"import_id": import_id, "overall_sleep_score": 80}])
         db.insert_rows(
             "sleep_level",
             [
-                {"file_hash": file_hash, "timestamp": start, "sleep_level": "light"},
-                {"file_hash": file_hash, "timestamp": wake - 600, "sleep_level": "deep"},
-                {"file_hash": file_hash, "timestamp": wake, "sleep_level": "awake"},
+                {"import_id": import_id, "timestamp": start, "sleep_level": "light"},
+                {"import_id": import_id, "timestamp": wake - 600, "sleep_level": "deep"},
+                {"import_id": import_id, "timestamp": wake, "sleep_level": "awake"},
             ],
         )
     for view in ("sleep_assessment_v", "sleep_stage_totals_v"):
-        rows = db.conn.execute(f"SELECT local_day, file_hash FROM {view}").fetchall()
+        rows = db.conn.execute(f"SELECT local_day, file_id FROM {view}").fetchall()
         assert [tuple(row) for row in rows] == [("2024-01-20", "full")]
 
 
 def test_naps_prefer_their_own_timezone_offset(db):
     _observe(db, "monitoring_info", _utc(2026, 4, 1), EDT)
     _refresh(db)
-    db.log_import("nap", "/Sleep/n.fit", "Sleep_n", "Sleep", 1, 1)
+    nap_file = db.log_import("nap", "/Sleep/n.fit", "Sleep_n", "Sleep", 1, 1)
     start = _utc(2026, 4, 12, 1, 15)
     naps = [
         {"start_time": start, "start_timezone_offset": 60, "end_timezone_offset": 60},
@@ -149,7 +146,7 @@ def test_naps_prefer_their_own_timezone_offset(db):
     ]
     db.insert_rows(
         "nap_event",
-        [dict(nap, file_hash="nap", end_time=nap["start_time"] + 1800) for nap in naps],
+        [dict(nap, import_id=nap_file, end_time=nap["start_time"] + 1800) for nap in naps],
     )
     rows = db.conn.execute(
         "SELECT local_start_time - start_time, local_day FROM nap_event_v ORDER BY start_time"
@@ -170,8 +167,8 @@ def test_local_days_have_their_true_length(db):
 
 
 def test_local_days_ignore_pre_sync_timestamps(db):
-    db.insert_rows("session", [{"file_hash": "pre-sync", "timestamp": 1234}])
-    db.insert_rows("monitoring", [{"file_hash": "pre-sync", "timestamp": 0}])
+    db.insert_rows("session", [{"import_id": 1, "timestamp": 1234}])
+    db.insert_rows("monitoring", [{"import_id": 1, "timestamp": 0}])
     _stress(db, _utc(2026, 3, 7, 12), _utc(2026, 3, 8, 12))
     rows = db.conn.execute("SELECT day FROM local_day_v ORDER BY day")
     assert [row["day"] for row in rows] == ["2026-03-07", "2026-03-08"]

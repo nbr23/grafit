@@ -6,6 +6,7 @@ class ImportResult:
     file_path: str
     file_hash: str
     file_id: str = ""
+    import_id: int | None = None
     status: str = "success"
     message_count: int = 0
     unknown_message_count: int = 0

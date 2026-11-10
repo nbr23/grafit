@@ -223,9 +223,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
+          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
           "refId": "A"
         }
       ],
@@ -420,9 +420,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'cycling' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
+          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'cycling' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'cycling' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'cycling' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
           "refId": "A"
         }
       ],
@@ -669,9 +669,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 50;",
+          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 50;",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 50;",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 50;",
           "refId": "A"
         }
       ],
@@ -706,9 +706,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 100;",
+          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 100;",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 100;",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 100;",
           "refId": "A"
         }
       ],
@@ -743,9 +743,9 @@
       "targets": [
         {
           "datasource": { "type": "frser-sqlite-datasource", "uid": "sqlite-datasource" },
-          "queryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 211;",
+          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 211;",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.file_hash, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.file_hash = r.file_hash\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.file_hash, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.file_hash = a.file_hash AND b.m = a.m + 211;",
+          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  JOIN session_v s ON s.import_id = r.import_id\n  WHERE s.sport = 'running' AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 211;",
           "refId": "A"
         }
       ],

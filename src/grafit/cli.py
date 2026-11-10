@@ -20,6 +20,7 @@ STALE_REASONS = {
     "profile": "hold messages or fields the current profile now documents",
     "monitoring": "have Monitor samples an older grafit left without a timestamp",
     "clock": "store pre-sync times as 1970 dates (older grafit)",
+    "overflow": "have overflow fields an older grafit stored apart from their message",
 }
 
 

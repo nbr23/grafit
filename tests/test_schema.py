@@ -22,7 +22,7 @@ def test_generate_full_schema_is_valid_sql(tmp_path):
     table_names = {t[0] for t in tables}
     assert "_import_log" in table_names
     assert "_schema_meta" in table_names
-    assert "_field_overflow" in table_names
+    assert "_field_overflow" not in table_names
     assert "record" in table_names
     assert "session" in table_names
     assert "lap" in table_names
@@ -32,7 +32,8 @@ def test_generate_full_schema_is_valid_sql(tmp_path):
 def test_record_table_has_expected_columns():
     cols = get_table_columns("record")
     assert cols is not None
-    assert "file_hash" in cols
+    assert "import_id" in cols
+    assert "_extra" in cols
     assert "timestamp" in cols
     assert "position_lat" in cols
     assert "position_long" in cols
@@ -60,7 +61,8 @@ def test_message_table_column_specs_includes_body_battery():
     assert "body_battery" in cols
     assert "stress_level_time" in cols
     assert "id" not in cols
-    assert "file_hash" not in cols
+    assert "import_id" not in cols
+    assert "_extra" not in cols
 
 
 def test_schema_fingerprint_deterministic():
@@ -82,44 +84,41 @@ def test_session_table_has_sport_index():
     assert "idx_session_sport" in ddl
 
 
-def test_file_hash_indexes(db):
+def test_import_id_indexes(db):
     names = {
         row["name"] for row in db.conn.execute("SELECT name FROM sqlite_master WHERE type='index'")
     }
     for mt in MESSAGE_TYPES.values():
         has_timestamp = any(f.name.lower() == "timestamp" for f in mt.fields.values())
-        assert (f"idx_{mt.name}_file_hash" in names) == (not has_timestamp)
+        assert (f"idx_{mt.name}_import_id" in names) == (not has_timestamp)
         if has_timestamp:
             assert f"idx_{mt.name}_timestamp" in names
-            assert f"idx_{mt.name}_file_hash_timestamp" in names
+            assert f"idx_{mt.name}_import_id_timestamp" in names
 
-    assert "idx__field_overflow_file_hash" in names
-    assert "idx_plane_sighting_file_hash" not in names
     assert "idx_plane_sighting_timestamp" in names
-    assert "idx_plane_sighting_file_hash_timestamp" in names
-    assert "idx_weather_hourly_file_hash" not in names
+    assert "idx_plane_sighting_import_id_timestamp" in names
     assert "idx_weather_hourly_hour" in names
 
 
 @pytest.mark.parametrize(
     "table, index",
     [
-        ("record", "idx_record_file_hash_timestamp"),
-        ("plane_sighting", "idx_plane_sighting_file_hash_timestamp"),
+        ("record", "idx_record_import_id_timestamp"),
+        ("plane_sighting", "idx_plane_sighting_import_id_timestamp"),
         ("weather_hourly", "sqlite_autoindex_weather_hourly_1"),
     ],
 )
-def test_file_hash_lookup_uses_composite_index(db, table, index):
+def test_import_id_lookup_uses_composite_index(db, table, index):
     plan = db.conn.execute(
-        f'EXPLAIN QUERY PLAN SELECT * FROM "{table}" WHERE file_hash = ?', ("abc",)
+        f'EXPLAIN QUERY PLAN SELECT * FROM "{table}" WHERE import_id = ?', (1,)
     ).fetchall()
-    assert any(f"USING INDEX {index} (file_hash=?)" in row["detail"] for row in plan)
+    assert any(f"USING INDEX {index} (import_id=?)" in row["detail"] for row in plan)
 
 
 def test_weather_hourly_unique_constraint(db):
-    db.insert_rows("weather_hourly", [{"file_hash": "abc", "hour_timestamp": 3600}])
+    db.insert_rows("weather_hourly", [{"import_id": 1, "hour_timestamp": 3600}])
     with pytest.raises(sqlite3.IntegrityError):
-        db.insert_rows("weather_hourly", [{"file_hash": "abc", "hour_timestamp": 3600}])
+        db.insert_rows("weather_hourly", [{"import_id": 1, "hour_timestamp": 3600}])
 
 
 def test_no_duplicate_id_column():
@@ -163,7 +162,7 @@ def test_weather_hourly_table_and_view_columns(tmp_path):
 
     wh_cols = {r[1] for r in conn.execute("PRAGMA table_info(weather_hourly)").fetchall()}
     assert {
-        "file_hash",
+        "import_id",
         "hour_timestamp",
         "temperature_c",
         "apparent_temperature_c",
@@ -190,7 +189,7 @@ def test_daily_steps_v_sums_activity_types(db):
         "monitoring",
         [
             {
-                "file_hash": "m1",
+                "import_id": 1,
                 "timestamp": 1000,
                 "activity_type": "walking",
                 "distance": 100.0,
@@ -198,7 +197,7 @@ def test_daily_steps_v_sums_activity_types(db):
                 "active_calories": 5,
             },
             {
-                "file_hash": "m1",
+                "import_id": 1,
                 "timestamp": 2000,
                 "activity_type": "walking",
                 "distance": 500.0,
@@ -206,7 +205,7 @@ def test_daily_steps_v_sums_activity_types(db):
                 "active_calories": 20,
             },
             {
-                "file_hash": "m1",
+                "import_id": 1,
                 "timestamp": 1500,
                 "activity_type": "running",
                 "distance": 300.0,
@@ -225,16 +224,16 @@ def test_daily_steps_v_sums_activity_types(db):
 
 
 def test_sleep_assessment_v_tz_offset(db):
-    db.insert_rows("sleep_assessment", [{"file_hash": "s1", "overall_sleep_score": 80}])
+    s1 = db.log_import("s1", "/Sleep/x.fit", "Sleep_x", "Sleep", 10, 1)
+    db.insert_rows("sleep_assessment", [{"import_id": s1, "overall_sleep_score": 80}])
     db.insert_rows(
         "sleep_level",
-        [{"file_hash": "s1", "timestamp": 100000}, {"file_hash": "s1", "timestamp": 130000}],
+        [{"import_id": s1, "timestamp": 100000}, {"import_id": s1, "timestamp": 130000}],
     )
     db.insert_rows(
         "monitoring_info",
-        [{"file_hash": "s1", "timestamp": 120000, "local_timestamp": 120000 - 14400}],
+        [{"import_id": s1, "timestamp": 120000, "local_timestamp": 120000 - 14400}],
     )
-    db.log_import("s1", "/Sleep/x.fit", "Sleep_x", "Sleep", 10, 1)
     db.refresh_tz_offsets()
     db.conn.commit()
     row = db.conn.execute(
@@ -246,12 +245,12 @@ def test_sleep_assessment_v_tz_offset(db):
 
 
 def test_sleep_hours_exclude_time_awake(db):
-    db.log_import("s1", "/Sleep/x.fit", "Sleep_x", "Sleep", 10, 1)
-    db.insert_rows("sleep_assessment", [{"file_hash": "s1", "overall_sleep_score": 80}])
+    s1 = db.log_import("s1", "/Sleep/x.fit", "Sleep_x", "Sleep", 10, 1)
+    db.insert_rows("sleep_assessment", [{"import_id": s1, "overall_sleep_score": 80}])
     levels = [(0, "light"), (3600, "awake"), (5400, "deep"), (9000, "rem"), (12600, "awake")]
     db.insert_rows(
         "sleep_level",
-        [{"file_hash": "s1", "timestamp": ts, "sleep_level": level} for ts, level in levels],
+        [{"import_id": s1, "timestamp": ts, "sleep_level": level} for ts, level in levels],
     )
     db.conn.commit()
     row = db.conn.execute("SELECT sleep_hours FROM sleep_assessment_v").fetchone()
@@ -265,21 +264,21 @@ def test_session_v_weather_join_matches_hour(tmp_path):
     conn.executescript(schema)
 
     conn.execute(
-        "INSERT INTO _import_log (file_hash, file_path, file_id, file_dir) "
-        "VALUES ('h1', '/x', 'fid1', 'dir')"
+        "INSERT INTO _import_log (id, file_hash, file_path, file_id, file_dir) "
+        "VALUES (1, 'h1', '/x', 'fid1', 'dir')"
     )
     conn.execute(
-        "INSERT INTO session (file_hash, timestamp, start_time, total_elapsed_time) "
+        "INSERT INTO session (import_id, timestamp, start_time, total_elapsed_time) "
         "VALUES (?, ?, ?, ?)",
-        ("h1", 1700003600, 1700001900, 600),
+        (1, 1700003600, 1700001900, 600),
     )
     conn.execute(
-        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
-        ("h1", 1700001900 // 3600 * 3600, 13.5),
+        "INSERT INTO weather_hourly (import_id, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
+        (1, 1700001900 // 3600 * 3600, 13.5),
     )
     conn.execute(
-        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
-        ("h1", (1700001900 // 3600 + 1) * 3600, 99.0),
+        "INSERT INTO weather_hourly (import_id, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
+        (1, (1700001900 // 3600 + 1) * 3600, 99.0),
     )
 
     row = conn.execute(
@@ -296,26 +295,26 @@ def test_session_v_weather_averages_over_activity_duration(tmp_path):
     conn.executescript(schema)
 
     conn.execute(
-        "INSERT INTO _import_log (file_hash, file_path, file_id, file_dir) "
-        "VALUES ('h2', '/y', 'fid2', 'dir')"
+        "INSERT INTO _import_log (id, file_hash, file_path, file_id, file_dir) "
+        "VALUES (2, 'h2', '/y', 'fid2', 'dir')"
     )
     start = 1700001900
     duration = 3 * 3600 + 1200
     conn.execute(
-        "INSERT INTO session (file_hash, timestamp, start_time, total_elapsed_time) "
+        "INSERT INTO session (import_id, timestamp, start_time, total_elapsed_time) "
         "VALUES (?, ?, ?, ?)",
-        ("h2", start + duration, start, duration),
+        (2, start + duration, start, duration),
     )
     base_hour = start // 3600 * 3600
     for i, temp in enumerate([10.0, 12.0, 14.0, 16.0]):
         conn.execute(
-            "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c, "
+            "INSERT INTO weather_hourly (import_id, hour_timestamp, temperature_c, "
             "apparent_temperature_c, relativehumidity_pct) VALUES (?, ?, ?, ?, ?)",
-            ("h2", base_hour + i * 3600, temp, temp + 1, 50.0 + i),
+            (2, base_hour + i * 3600, temp, temp + 1, 50.0 + i),
         )
     conn.execute(
-        "INSERT INTO weather_hourly (file_hash, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
-        ("h2", base_hour + 5 * 3600, 99.0),
+        "INSERT INTO weather_hourly (import_id, hour_timestamp, temperature_c) VALUES (?, ?, ?)",
+        (2, base_hour + 5 * 3600, 99.0),
     )
 
     row = conn.execute(

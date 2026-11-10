@@ -46,7 +46,6 @@ def test_zero_sentinels_nulled():
                 "altitude": 0.0,
             }
         ),
-        "hash",
         123,
     )
     assert row["user_lat"] is None and row["user_lon"] is None
@@ -58,7 +57,6 @@ def test_zero_sentinels_nulled():
 def test_zero_on_single_axis_kept():
     row = plane_spotting.extract_sighting(
         _FakeLap({"icao24": "39d2b2", "aircraft_lat": 0.0, "aircraft_lon": 6.5}),
-        "hash",
         123,
     )
     assert row["aircraft_lat"] == 0.0
@@ -113,8 +111,8 @@ def test_session_end_duplicate_kept(db, plane_spotting_fit):
 def test_dev_fields_not_in_overflow(db, plane_spotting_fit):
     import_file(db, plane_spotting_fit)
     overflow = db.conn.execute(
-        "SELECT COUNT(*) FROM _field_overflow "
-        "WHERE field_name IN ('callsign', 'icao24', 'telemetry', 'aircraft_lat')"
+        "SELECT COUNT(*) FROM lap, json_each(lap._extra) WHERE json_each.key IN"
+        " ('dev:callsign', 'dev:icao24', 'dev:telemetry', 'dev:aircraft_lat')"
     ).fetchone()[0]
     assert overflow == 0
 
@@ -138,9 +136,7 @@ def test_force_reimport_replaces_sightings(db, plane_spotting_fit):
 
 def test_heartbeat_field_not_stored(db, plane_spotting_fit):
     import_file(db, plane_spotting_fit)
-    active = db.conn.execute(
-        "SELECT COUNT(*) FROM _field_overflow WHERE field_name = 'active'"
-    ).fetchone()[0]
+    active = db.conn.execute("SELECT COUNT(*) FROM record WHERE _extra IS NOT NULL").fetchone()[0]
     assert active == 0  # the RECORD heartbeat must not leak into overflow
     assert db.conn.execute("SELECT COUNT(*) FROM plane_sighting").fetchone()[0] == 3
 
@@ -170,8 +166,5 @@ def test_injection_decodes_non_self_describing_file(db, plane_spotting_raw_fit):
     assert abs(rows[0]["aircraft_lat"] - 40.7792) < 1e-3
     assert rows[0]["squawk"] == "0727"
     assert (
-        db.conn.execute(
-            "SELECT COUNT(*) FROM _field_overflow WHERE field_name = 'active'"
-        ).fetchone()[0]
-        == 0
+        db.conn.execute("SELECT COUNT(*) FROM record WHERE _extra IS NOT NULL").fetchone()[0] == 0
     )
