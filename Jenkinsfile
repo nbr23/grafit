@@ -7,7 +7,6 @@ pipeline {
 	}
 
 	environment {
-		PYPI_TOKEN = credentials('pypi_token')
 		UV_IMAGE = 'ghcr.io/astral-sh/uv:python3.13-trixie-slim'
 	}
 
@@ -85,6 +84,9 @@ pipeline {
 		}
 		stage('Publish pypi package') {
 			when { branch 'master' }
+			environment {
+				UV_PUBLISH_TOKEN = credentials('pypi_token')
+			}
 			steps {
 				sh '''
 				# If we are within docker, we need to hack around to get the volume mount path on the host system for our docker runs down below
@@ -93,7 +95,7 @@ pipeline {
 				else
 					REAL_PWD=$PWD
 				fi
-				docker run --rm -v $REAL_PWD:/app -w /app $UV_IMAGE bash -c "uv publish --check-url https://pypi.org/simple/ --token $PYPI_TOKEN"
+				docker run --rm -v $REAL_PWD:/app -w /app -e UV_PUBLISH_TOKEN $UV_IMAGE bash -c "uv publish --check-url https://pypi.org/simple/"
 				'''
 			}
 		}
