@@ -25,6 +25,7 @@ MARKER_INTERVAL_S = 3600
 STRESS_INTERVAL_S = 180
 SPO2_INTERVAL_S = 180
 HRV_INTERVAL_S = 300
+SKIN_TEMP_INTERVAL_S = 60
 RESPIRATION_ASLEEP_INTERVAL_S = 120
 RESPIRATION_AWAKE_INTERVAL_S = 600
 
@@ -652,9 +653,23 @@ class DemoDataGenerator:
                 self.persona["physiology"]["skin_temp_c"] + plan.skin_temp_deviation, 3
             ),
         )
+        for when, deviation in self._skin_temp_samples(plan):
+            writer.add("skin_temp_sample", timestamp=when, deviation=deviation)
         path = dest / "SkinTemp" / f"{plan.day.isoformat()}.fit"
         _write(path, writer)
         return path
+
+    def _skin_temp_samples(self, plan):
+        rng = random.Random(f"{self.seed}:skintemp:{plan.day.isoformat()}")
+        asleep = plan.skin_temp_deviation - 1.0
+        wobble = 0.0
+        when = plan.sleep_end - timedelta(days=1)
+        while when < plan.sleep_end:
+            settled = _clamp((when - plan.sleep_start) / timedelta(minutes=45), 0.0, 1.0)
+            spread = _lerp(1.2, 0.25, settled)
+            wobble += -0.08 * wobble + rng.gauss(0.0, spread * 0.4)
+            yield when, round(_lerp(-4.0, asleep, settled) + wobble, 4)
+            when += timedelta(seconds=SKIN_TEMP_INTERVAL_S)
 
     def write_locations(self, dest):
         """The device names a saved location after the local time it was saved."""

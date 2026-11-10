@@ -698,7 +698,7 @@ def _write_with_undocumented(path, start, samples, every=timedelta(minutes=1)):
     for sample in range(samples):
         when = start + sample * every
         writer.add("record", timestamp=when, heart_rate=100 + sample)
-        writer.add("unknown_397", _raw={253: ("uint32", when), 1: ("float32", sample / 2 - 1)})
+        writer.add("unknown_325", _raw={253: ("uint32", when), 1: ("float32", sample / 2 - 1)})
         writer.add("unknown_233", _raw={2: ("byte", [128, 0, 1, sample])})
     return _write(path, writer)
 
@@ -727,24 +727,24 @@ def test_undocumented_messages_are_kept_raw(db, tmp_path):
     assert result.unknown_message_count == 4
     assert "_raw_message" not in result.tables_affected
     assert _raw_messages(db, result.file_hash) == [
-        (397, 2, int(T0.timestamp()), {"253": ["uint32", fit_time], "1": ["float32", -1.0]}),
+        (325, 2, int(T0.timestamp()), {"253": ["uint32", fit_time], "1": ["float32", -1.0]}),
         (233, 3, None, {"2": ["byte", [128, 0, 1, 0]]}),
-        (397, 5, second, {"253": ["uint32", fit_time + 60], "1": ["float32", -0.5]}),
+        (325, 5, second, {"253": ["uint32", fit_time + 60], "1": ["float32", -0.5]}),
         (233, 6, None, {"2": ["byte", [128, 0, 1, 1]]}),
     ]
     assert _unknown_count(db, result.file_hash) == 4
     assert db.stale_imports() == {}
-    assert db.raw_message_stats() == [(233, 2, 1), (397, 2, 1)]
+    assert db.raw_message_stats() == [(233, 2, 1), (325, 2, 1)]
 
 
 def test_a_relative_timestamp_on_an_undocumented_message_is_not_a_date(db, tmp_path):
     writer = FitWriter()
     writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
-    writer.add("unknown_397", _raw={253: ("uint32", 1234), 1: ("float32", 1.5)})
+    writer.add("unknown_325", _raw={253: ("uint32", 1234), 1: ("float32", 1.5)})
     result = import_file(db, _write(tmp_path / "Activity" / "a.fit", writer))
 
     assert _raw_messages(db, result.file_hash) == [
-        (397, 1, None, {"253": ["uint32", 1234], "1": ["float32", 1.5]})
+        (325, 1, None, {"253": ["uint32", 1234], "1": ["float32", 1.5]})
     ]
 
 
@@ -775,15 +775,15 @@ def test_a_new_version_archives_the_undocumented_messages_it_covers(db, tmp_path
     t0 = int(T0.timestamp())
     live = [(m, ts) for m, _seq, ts, _f in _raw_messages(db, second.file_hash)]
     assert sorted(live, key=str) == sorted(
-        [(397, t0), (397, t0 + 60), (397, t0 + 120), (397, t0 + 180), *[(233, None)] * 3],
+        [(325, t0), (325, t0 + 60), (325, t0 + 120), (325, t0 + 180), *[(233, None)] * 3],
         key=str,
     )
     archived = _raw_messages(db, first.file_hash, "_superseded_raw_message")
     assert [(m, ts) for m, _seq, ts, _f in archived] == [
         (233, None),
-        (397, t0 + 60),
+        (325, t0 + 60),
         (233, None),
-        (397, t0 + 120),
+        (325, t0 + 120),
         (233, None),
     ]
     assert _count(db, "_raw_message") == {second.file_hash: 7}
@@ -933,9 +933,9 @@ def test_a_relative_timestamp_is_not_stored_as_a_date(db, tmp_path):
 def test_a_relative_compressed_timestamp_on_an_undocumented_message_is_not_a_date(tmp_path):
     writer = FitWriter()
     writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
-    writer.add("unknown_397", _raw={1: ("float32", 1.5)})
+    writer.add("unknown_325", _raw={1: ("float32", 1.5)})
     path = _write(tmp_path / "Activity" / "a.fit", writer)
-    message = next(m for m in fitparse.FitFile(str(path)).get_messages() if m.mesg_num == 397)
+    message = next(m for m in fitparse.FitFile(str(path)).get_messages() if m.mesg_num == 325)
     message.fields.append(
         FieldData(
             field_def=None,

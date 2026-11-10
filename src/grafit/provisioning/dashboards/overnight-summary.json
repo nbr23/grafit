@@ -1888,6 +1888,91 @@
       ],
       "title": "Body Battery",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "dark-orange"
+          },
+          "custom": {
+            "axisLabel": "Deviation (\u00b0C)",
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 3,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "celsius",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 41
+      },
+      "id": 24,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "min",
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT timestamp AS time, deviation AS \"Skin Temp\"\nFROM skin_temp_sample\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "SELECT timestamp AS time, deviation AS \"Skin Temp\"\nFROM skin_temp_sample\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Skin Temperature",
+      "type": "timeseries"
     }
   ],
   "refresh": "",

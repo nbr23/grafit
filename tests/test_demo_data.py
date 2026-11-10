@@ -37,6 +37,7 @@ TABLES = [
     "hrv_status_summary",
     "hrv_value",
     "skin_temp_overnight",
+    "skin_temp_sample",
     "location",
     "plane_sighting",
 ]
@@ -200,6 +201,33 @@ def test_every_night_has_overnight_heart_rate(demo_db):
     for night in nights:
         assert night["samples"] > 4 * 60
         assert 35 < night["low"] and night["high"] < 90
+
+
+def test_every_night_has_skin_temperature_samples(demo_db):
+    nights = demo_db.conn.execute("""
+        SELECT COUNT(st.deviation) AS samples, AVG(st.deviation) AS mean
+        FROM sleep_assessment_v sa
+        LEFT JOIN skin_temp_sample st ON st.timestamp BETWEEN sa.sleep_start AND sa.sleep_end
+        GROUP BY sa.id
+        """).fetchall()
+    assert len(nights) == DEMO_DAYS
+    for night in nights:
+        assert night["samples"] > 4 * 60
+        assert -3 < night["mean"] < 1
+
+
+def test_activity_records_carry_the_patched_fields(demo_db):
+    records = demo_db.conn.execute("""
+        SELECT r.*, r.timestamp - s.start_time AS elapsed
+        FROM record r JOIN session s ON s.file_hash = r.file_hash
+        WHERE r.heart_rate IS NOT NULL
+        """).fetchall()
+    assert records
+    for record in records:
+        assert record["wrist_heart_rate"] == record["heart_rate"]
+        assert 0 < record["body_battery"] <= 100
+        assert 0 <= record["stamina"] <= record["stamina_potential"] <= 100
+        assert (record["performance_condition"] is None) == (record["elapsed"] < 6 * 60)
 
 
 def _local_time(timestamp):

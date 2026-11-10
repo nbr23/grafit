@@ -11,10 +11,33 @@ from grafit.demo.fitwrite import FitWriter
 RECORD_INTERVAL_S = 2
 LAP_DISTANCE_M = {"cycling": 5000.0}
 DEFAULT_LAP_DISTANCE_M = 1000.0
+PERFORMANCE_CONDITION_AFTER_S = 6 * 60
 
 
 def _mean(values):
     return sum(values) / len(values) if values else None
+
+
+def _stamina(samples, interval_s, max_hr, fitness):
+    potential = 92.0 + 8.0 * fitness
+    fatigue = load = 0.0
+    rows = []
+    for sample in samples:
+        effort = sample["heart_rate"] / max_hr
+        load += max(effort - 0.6, 0.0) * interval_s
+        fatigue = min(max(fatigue + (effort - 0.78) * interval_s * 0.4, 0.0), 25.0)
+        reserve = max(potential - load * 0.04, 0.0)
+        condition = None
+        if sample["elapsed"] >= PERFORMANCE_CONDITION_AFTER_S:
+            condition = round(-3.0 + 7.0 * fitness - load / 900.0)
+        rows.append(
+            {
+                "stamina_potential": round(reserve),
+                "stamina": round(max(reserve - fatigue, 0.0)),
+                "performance_condition": condition,
+            }
+        )
+    return rows
 
 
 def _climb(elevations, window=9, threshold=3.0):
@@ -142,11 +165,13 @@ def write(generator, plan, dest):
     generator.add_file_id(writer, "activity", start)
     writer.add("event", timestamp=start, event="timer", event_type="start")
 
-    for sample in samples:
+    readiness = _stamina(samples, interval_s, physiology["max_hr"], plan.fitness)
+    for sample, ready in zip(samples, readiness, strict=True):
         cadence = int(sample["cadence"])
+        when = start + timedelta(seconds=sample["elapsed"])
         writer.add(
             "record",
-            timestamp=start + timedelta(seconds=sample["elapsed"]),
+            timestamp=when,
             position_lat=track.semicircles(sample["lat"]),
             position_long=track.semicircles(sample["lon"]),
             altitude=round(sample["altitude"], 2),
@@ -159,6 +184,9 @@ def write(generator, plan, dest):
             step_length=round(sample["step_length"], 1) if "step_length" in sample else None,
             grade=round(sample["grade"], 2),
             temperature=sample["temperature"],
+            wrist_heart_rate=sample["heart_rate"],
+            body_battery=round(plan.battery(when)),
+            **ready,
         )
 
     laps = _lap_rows(

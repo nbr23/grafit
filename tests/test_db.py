@@ -341,7 +341,7 @@ def test_init_schema_no_warn_when_unchanged(db, caplog):
 def test_purge_file_removes_raw_messages(db):
     db.insert_rows(
         "_raw_message",
-        [{"file_hash": "abc", "mesg_num": 397, "seq": 0, "timestamp": 1000, "fields": "{}"}],
+        [{"file_hash": "abc", "mesg_num": 325, "seq": 0, "timestamp": 1000, "fields": "{}"}],
     )
     db.log_import("abc", "/a.fit", "fid", "Activity", 100, 0, unknown_message_count=1)
     db.conn.commit()
