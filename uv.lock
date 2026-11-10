@@ -59,7 +59,7 @@ wheels = [
 
 [[package]]
 name = "grafit"
-version = "1.51.0"
+version = "2.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "python-fitparse" },
@@ -76,7 +76,7 @@ dev = [
 requires-dist = [
     { name = "black", marker = "extra == 'dev'", specifier = ">=23.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
-    { name = "python-fitparse", specifier = "==2.10.0" },
+    { name = "python-fitparse", specifier = "==2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
 provides-extras = ["dev"]
@@ -162,11 +162,11 @@ wheels = [
 
 [[package]]
 name = "python-fitparse"
-version = "2.10.0"
+version = "2.12.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/4e/e7/cef2958d8c14177c999dc33e9d3bdddedf9b407e87ae5d497c0ccb7ea38c/python_fitparse-2.10.0.tar.gz", hash = "sha256:83b52d47e0a7a0c7681271fc844f9378acf22087b21684a9095968759ee6531b", size = 112401, upload-time = "2026-11-10T02:53:22.994Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/e7/def429a16261465a4d739395d2879969bbfaaf00d53abfc77a7e5ed7d1f6/python_fitparse-2.12.0.tar.gz", hash = "sha256:398b8f1ff3116084fccd99871efc2c0ca01423b63bd36517cda50b886ec9913a", size = 116326, upload-time = "2026-11-10T20:18:36.435Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/19/9d/63b4c47a8f82186068b05cad609cd2e98e61e4f8c98422558c5e6774afe0/python_fitparse-2.10.0-py3-none-any.whl", hash = "sha256:0e89c76b915b9b58ea94f136a2221b166697c45cf6ee0e32e0fe19713b2efcc1", size = 104027, upload-time = "2026-11-10T02:53:21.414Z" },
+    { url = "https://files.pythonhosted.org/packages/86/67/7362594dd360ac1eb395bb50a8731018f084e878bc7e2a169a6427c33ab7/python_fitparse-2.12.0-py3-none-any.whl", hash = "sha256:ab09bc735fa1d1b80d7703f36285fd5a2ac2860802d05cd068ecd40b126f19f4", size = 107485, upload-time = "2026-11-10T20:18:35.076Z" },
 ]
 
 [[package]]
