@@ -5,10 +5,10 @@ from pathlib import Path
 
 import fitparse
 import pytest
-from fitparse.profile import FIELD_TYPE_TIMESTAMP
-from fitparse.records import Crc, FieldData
+from fitparse.profile import FIELD_TYPE_TIMESTAMP, MESSAGE_TYPES
+from fitparse.records import Crc, FieldData, MessageType
 
-from grafit import importer, monitoring, plane_spotting
+from grafit import importer, monitoring, package_version, plane_spotting
 from grafit.db import Database
 from grafit.demo.fitwrite import FIT_EPOCH, FitWriter, timestamp_16
 from grafit.demo.generate import FILE_TYPE_LOCATIONS
@@ -19,6 +19,7 @@ from grafit.importer import (
     import_directory,
     import_file,
 )
+from grafit.schema import schema_fingerprint
 
 T0 = datetime(2026, 3, 17, 4, 0, tzinfo=UTC)
 
@@ -110,6 +111,99 @@ def test_import_force(db, sample_fit):
     r2 = import_file(db, sample_fit, force=True)
     assert r2.status == "success"
     assert r2.message_count == count1
+
+
+def test_an_import_records_its_provenance(db, sample_fit):
+    result = import_file(db, sample_fit)
+
+    logged = db.conn.execute(
+        "SELECT grafit_version, fitparse_version, schema_fingerprint, undecoded"
+        " FROM _import_log WHERE file_hash = ?",
+        (result.file_hash,),
+    ).fetchone()
+    assert logged["grafit_version"] == package_version("grafit")
+    assert logged["fitparse_version"] == package_version("python-fitparse")
+    assert logged["schema_fingerprint"] == schema_fingerprint()
+
+    raw = db.conn.execute(
+        "SELECT DISTINCT mesg_num FROM _raw_message WHERE file_hash = ? ORDER BY 1",
+        (result.file_hash,),
+    )
+    mesg_nums = {mt.name: num for num, mt in MESSAGE_TYPES.items()}
+    overflow = db.conn.execute(
+        "SELECT DISTINCT message_type, field_name FROM _field_overflow"
+        " WHERE file_hash = ? AND field_name LIKE 'unknown\\_%' ESCAPE '\\'",
+        (result.file_hash,),
+    )
+    fields = {}
+    for message_type, field_name in overflow:
+        fields.setdefault(str(mesg_nums[message_type]), []).append(int(field_name[8:]))
+    undecoded = json.loads(logged["undecoded"])
+    assert undecoded["messages"] == [row[0] for row in raw]
+    assert undecoded["fields"] == {m: sorted(nums) for m, nums in fields.items()}
+    assert undecoded["messages"] and undecoded["fields"]
+    assert db.stale_imports() == {}
+
+
+def _hide_record_heart_rate(monkeypatch):
+    record = MESSAGE_TYPES[20]
+    fields = {num: f for num, f in record.fields.items() if num != 3}
+    reduced = MessageType(name=record.name, mesg_num=record.mesg_num, fields=fields)
+    monkeypatch.setitem(MESSAGE_TYPES, 20, reduced)
+
+
+def _hide_hrv(monkeypatch):
+    monkeypatch.delitem(MESSAGE_TYPES, 78)
+
+
+@pytest.mark.parametrize(
+    "hide, add_affected, decoded",
+    [
+        pytest.param(
+            _hide_record_heart_rate,
+            lambda w: w.add("record", timestamp=T0, heart_rate=150),
+            ("SELECT heart_rate FROM record WHERE file_hash = ?", 150),
+            id="field",
+        ),
+        pytest.param(
+            _hide_hrv,
+            lambda w: w.add("hrv", time=[0.5, 0.75]),
+            ("SELECT time FROM hrv WHERE file_hash = ?", "0.5,0.75"),
+            id="message",
+        ),
+    ],
+)
+def test_a_profile_that_documents_more_makes_only_the_affected_files_stale(
+    tmp_path, monkeypatch, hide, add_affected, decoded
+):
+    affected, unaffected = FitWriter(), FitWriter()
+    for writer in (affected, unaffected):
+        writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
+    add_affected(affected)
+    unaffected.add("record", timestamp=T0, cadence=80)
+    source = tmp_path / "Activity"
+    affected_path = _write(source / "a.fit", affected)
+    _write(source / "b.fit", unaffected)
+
+    with Database(tmp_path / "evolving.db") as db:
+        hide(monkeypatch)
+        db.init_schema()
+        assert import_directory(db, source).files_imported == 2
+        assert db.stale_imports() == {}
+
+        monkeypatch.undo()
+        db.init_schema()
+        affected_hash = file_hash(affected_path)
+        assert db.stale_imports() == {affected_hash: {"profile"}}
+
+        result = import_directory(db, source, reimport=frozenset(db.stale_imports()))
+
+        assert [r.status for r in result.results] == ["success", "skipped"]
+        sql, value = decoded
+        assert db.conn.execute(sql, (affected_hash,)).fetchone()[0] == value
+        assert _count(db, "_field_overflow").get(affected_hash) is None
+        assert _count(db, "_raw_message").get(affected_hash) is None
+        assert db.stale_imports() == {}
 
 
 def test_import_nonexistent_file(db):
@@ -243,7 +337,7 @@ def test_force_resolves_a_stale_import_at_the_same_path(db, tmp_path):
     assert _logged(db, path) == [(current.file_hash, "success")]
     assert _count(db, "monitoring") == {current.file_hash: 6}
     assert _count(db, "_superseded_monitoring") == {"stale": 1}
-    assert db.monitoring_rows_missing_timestamp() == 0
+    assert db.monitoring_files_missing_timestamp() == set()
 
 
 def test_force_keeps_rows_folded_from_an_earlier_version(db, tmp_path):
@@ -511,7 +605,7 @@ def test_undocumented_messages_are_kept_raw(db, tmp_path):
         (233, 6, None, {"2": ["byte", [128, 0, 1, 1]]}),
     ]
     assert _unknown_count(db, result.file_hash) == 4
-    assert db.imports_without_raw_messages() == 0
+    assert db.stale_imports() == {}
     assert db.raw_message_stats() == [(233, 2, 1), (397, 2, 1)]
 
 
@@ -694,7 +788,7 @@ def test_a_relative_timestamp_is_not_stored_as_a_date(db, tmp_path):
         ("activity", None, "local_timestamp", "1400"),
         ("activity", None, "timestamp", "1300"),
     ]
-    assert db.files_with_relative_times() == 0
+    assert db.files_with_relative_times() == set()
 
 
 def test_a_relative_compressed_timestamp_on_an_undocumented_message_is_not_a_date(tmp_path):
@@ -733,4 +827,4 @@ def test_files_imported_with_relative_times_are_reported(db):
     db.insert_rows("session", [{"file_hash": "new", "timestamp": int(T0.timestamp())}])
     db.insert_rows("timestamp_correlation", [{"file_hash": "sys", "system_timestamp": 4321}])
 
-    assert db.files_with_relative_times() == 2
+    assert db.files_with_relative_times() == {"old", "older"}

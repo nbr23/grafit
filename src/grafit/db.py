@@ -1,5 +1,7 @@
+import json
 import logging
 import sqlite3
+from collections import defaultdict
 from contextlib import contextmanager
 
 try:
@@ -7,12 +9,14 @@ try:
 except ImportError:
     fcntl = None
 
+from grafit import package_version
 from grafit.schema import (
     MIN_ABSOLUTE_TIMESTAMP,
     TZ_OFFSET_REFRESH_SQL,
     all_table_column_specs,
     date_time_columns,
     generate_full_schema,
+    newly_documented,
     schema_fingerprint,
     tracking_table_column_specs,
 )
@@ -90,8 +94,8 @@ class Database:
         if previous is not None and previous != current:
             logger.warning(
                 "Schema changed since last run (fitparse upgrade?). Added %d column(s) "
-                "across %d table(s). Existing rows are NULL for new columns — re-import "
-                "with --force or rebuild the DB to backfill history.",
+                "across %d table(s). Existing rows are NULL for new columns — run "
+                "grafit import --reimport-stale to backfill the files that hold them.",
                 len(added),
                 len({t for t, _ in added}),
             )
@@ -343,12 +347,15 @@ class Database:
         status="success",
         error_message=None,
         unknown_message_count=None,
+        undecoded=None,
     ):
         self.conn.execute(
             """INSERT OR REPLACE INTO _import_log
             (file_hash, file_path, file_id, file_dir, file_size, message_count, status,
-             error_message, unknown_message_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+             error_message, unknown_message_count, undecoded, grafit_version,
+             fitparse_version, schema_fingerprint)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                (SELECT value FROM _schema_meta WHERE key = 'schema_fingerprint'))""",
             (
                 file_hash,
                 file_path,
@@ -359,6 +366,9 @@ class Database:
                 status,
                 error_message,
                 unknown_message_count,
+                undecoded,
+                package_version("grafit"),
+                package_version("python-fitparse"),
             ),
         )
 
@@ -391,14 +401,14 @@ class Database:
 
     # A sample before its file's first full timestamp has no anchor, so no grafit can
     # resolve it; only samples after one are left over from an older decode.
-    def monitoring_rows_missing_timestamp(self):
+    def monitoring_files_missing_timestamp(self):
         cursor = self.conn.execute(
-            "SELECT COUNT(*) FROM monitoring m"
+            "SELECT DISTINCT m.file_hash FROM monitoring m"
             " WHERE m.timestamp IS NULL AND m.timestamp_16 IS NOT NULL"
             " AND EXISTS (SELECT 1 FROM monitoring a WHERE a.file_hash = m.file_hash"
             " AND a.timestamp IS NOT NULL AND a.id < m.id)"
         )
-        return cursor.fetchone()[0]
+        return {row[0] for row in cursor.fetchall()}
 
     def files_with_relative_times(self):
         selects = [
@@ -408,16 +418,35 @@ class Database:
             if column in self.table_columns(table)
         ]
         if not selects:
-            return 0
-        cursor = self.conn.execute(f"SELECT COUNT(*) FROM ({' UNION '.join(selects)})")
-        return cursor.fetchone()[0]
+            return set()
+        cursor = self.conn.execute(" UNION ".join(selects))
+        return {row[0] for row in cursor.fetchall()}
 
-    def imports_without_raw_messages(self):
+    def stale_imports(self):
+        logged = self.conn.execute(
+            "SELECT file_hash, undecoded FROM _import_log WHERE status = 'success'"
+        ).fetchall()
+        stale = defaultdict(set)
+        for row in logged:
+            if row["undecoded"] is None:
+                stale[row["file_hash"]].add("unrecorded")
+            elif newly_documented(json.loads(row["undecoded"])):
+                stale[row["file_hash"]].add("profile")
+        imported = {row["file_hash"] for row in logged}
+        detected = {
+            "monitoring": self.monitoring_files_missing_timestamp(),
+            "clock": self.files_with_relative_times(),
+        }
+        for reason, hashes in detected.items():
+            for fhash in hashes & imported:
+                stale[fhash].add(reason)
+        return dict(stale)
+
+    def import_locations(self):
         cursor = self.conn.execute(
-            "SELECT COUNT(*) FROM _import_log"
-            " WHERE status = 'success' AND unknown_message_count IS NULL"
+            "SELECT file_hash, file_path, file_dir FROM _import_log WHERE status = 'success'"
         )
-        return cursor.fetchone()[0]
+        return {row["file_hash"]: (row["file_path"], row["file_dir"]) for row in cursor}
 
     def raw_message_stats(self):
         cursor = self.conn.execute(

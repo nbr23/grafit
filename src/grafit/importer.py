@@ -65,7 +65,7 @@ def _convert_value(val):
     return str(val)
 
 
-def import_file(db, fit_path, force=False):
+def import_file(db, fit_path, force=False, reimport=frozenset()):
     fit_path = Path(fit_path)
     if not fit_path.exists():
         return ImportResult(
@@ -86,6 +86,7 @@ def import_file(db, fit_path, force=False):
             error_message=_describe(e),
         )
 
+    force = force or fhash in reimport
     if not force and db.is_imported(fhash):
         return ImportResult(
             file_path=str(fit_path),
@@ -95,9 +96,10 @@ def import_file(db, fit_path, force=False):
 
     try:
         messages, is_plane_spotting = _decode(fit_path)
-        batches, overflow_rows, tables_affected, msg_count, unknown_count = _collect_rows(
+        batches, overflow_rows, tables_affected, msg_count, undecoded = _collect_rows(
             db, messages, fhash, is_plane_spotting
         )
+        unknown_count = len(batches[RAW_MESSAGE_TABLE])
     except Exception as e:
         logger.debug("Failed to decode %s", fit_path, exc_info=True)
         return _record_failure(db, fit_path, fhash, "", size, _describe(e))
@@ -142,6 +144,7 @@ def import_file(db, fit_path, force=False):
                 size,
                 msg_count,
                 unknown_message_count=unknown_count,
+                undecoded=undecoded,
             )
     except Exception as e:  # noqa: BLE001
         logger.error("Failed to import %s: %s", fit_path.name, e)
@@ -178,12 +181,15 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
     tables_affected = set()
     msg_count = 0
     timestamps = monitoring.Timestamp16()
+    unknown_messages = set()
+    unknown_fields = defaultdict(set)
 
     for seq, message in enumerate(messages):
         msg_name = message.name
         known_cols = db.table_columns(msg_name)
         if not known_cols:
             batches[RAW_MESSAGE_TABLE].append(_raw_row(message, fhash, seq))
+            unknown_messages.add(message.mesg_num)
             continue
 
         row = {"file_hash": fhash}
@@ -211,6 +217,9 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
             val = _convert_value(field_data.value)
             if val is None:
                 continue
+
+            if field_data.field is None and field_data.field_def is not None:
+                unknown_fields[message.mesg_num].add(field_data.field_def.def_num)
 
             if _relative_time(msg_name, field_data):
                 overflow_rows.append(
@@ -246,7 +255,18 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
         batches[msg_name].append(row)
         tables_affected.add(msg_name)
 
-    return batches, overflow_rows, tables_affected, msg_count, len(batches[RAW_MESSAGE_TABLE])
+    undecoded = _undecoded_summary(unknown_messages, unknown_fields)
+    return batches, overflow_rows, tables_affected, msg_count, undecoded
+
+
+def _undecoded_summary(unknown_messages, unknown_fields):
+    return json.dumps(
+        {
+            "messages": sorted(unknown_messages),
+            "fields": {str(m): sorted(unknown_fields[m]) for m in sorted(unknown_fields)},
+        },
+        separators=(",", ":"),
+    )
 
 
 def _overflow_row(fhash, msg_name, timestamp, name, val, field_data):
@@ -380,13 +400,13 @@ def _is_hidden(relative_path):
     return any(part.startswith(".") for part in relative_path.parts)
 
 
-def import_directory(db, path, force=False, recursive=True):
+def import_directory(db, path, force=False, recursive=True, reimport=frozenset()):
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"Path not found: {path}")
 
     if path.is_file():
-        result = import_file(db, path, force)
+        result = import_file(db, path, force, reimport)
         batch = BatchImportResult()
         batch.add(result)
         return batch
@@ -400,7 +420,7 @@ def import_directory(db, path, force=False, recursive=True):
             logger.debug("Skipping hidden %s", fp)
             continue
         if fp.suffix.lower() == ".fit":
-            result = import_file(db, fp, force)
+            result = import_file(db, fp, force, reimport)
             batch.add(result)
             if result.status == "success":
                 logger.info("Imported %s (%d messages)", fp.name, result.message_count)

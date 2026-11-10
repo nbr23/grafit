@@ -42,7 +42,7 @@ def test_insert_rows(db):
     assert cursor.fetchone()["cnt"] == 2
 
 
-def test_monitoring_rows_missing_timestamp(db):
+def test_monitoring_files_missing_timestamp(db):
     rows = [
         {"file_hash": "abc", "timestamp": None, "timestamp_16": 34240, "heart_rate": 62},
         {"file_hash": "abc", "timestamp": 1000, "timestamp_16": None, "heart_rate": None},
@@ -53,7 +53,7 @@ def test_monitoring_rows_missing_timestamp(db):
     ]
     db.insert_rows("monitoring", rows)
     db.conn.commit()
-    assert db.monitoring_rows_missing_timestamp() == 1
+    assert db.monitoring_files_missing_timestamp() == {"abc"}
 
 
 def test_is_imported(db):
@@ -365,17 +365,32 @@ def test_init_schema_adds_tracking_columns_without_reporting_drift(tmp_path, cap
 
     with Database(path) as db, caplog.at_level(logging.WARNING, logger="grafit.db"):
         assert db.init_schema() == []
-        assert {"unknown_message_count", "last_error", "last_error_at"} <= db.table_columns(
-            "_import_log"
-        )
-        assert db.imports_without_raw_messages() == 1
+        assert {
+            "unknown_message_count",
+            "last_error",
+            "last_error_at",
+            "grafit_version",
+            "fitparse_version",
+            "schema_fingerprint",
+            "undecoded",
+        } <= db.table_columns("_import_log")
+        assert db.stale_imports() == {"old": {"unrecorded"}}
     assert not any("Schema changed" in r.message for r in caplog.records)
 
 
-def test_imports_without_raw_messages_counts_only_legacy_successes(db):
+def test_only_successes_imported_without_provenance_are_unrecorded(db):
     db.log_import("legacy", "/a.fit", "a", "Activity", 1, 1)
-    db.log_import("current", "/b.fit", "b", "Activity", 1, 1, unknown_message_count=0)
+    db.log_import(
+        "current",
+        "/b.fit",
+        "b",
+        "Activity",
+        1,
+        1,
+        unknown_message_count=0,
+        undecoded='{"messages":[],"fields":{}}',
+    )
     db.log_import("failed", "/c.fit", "c", "Activity", 1, 0, "error", "bad header")
     db.conn.commit()
 
-    assert db.imports_without_raw_messages() == 1
+    assert db.stale_imports() == {"legacy": {"unrecorded"}}

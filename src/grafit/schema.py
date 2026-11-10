@@ -143,7 +143,11 @@ def generate_tracking_tables():
     error_message TEXT,
     unknown_message_count INTEGER,
     last_error TEXT,
-    last_error_at TEXT
+    last_error_at TEXT,
+    grafit_version TEXT,
+    fitparse_version TEXT,
+    schema_fingerprint TEXT,
+    undecoded TEXT
 );
 CREATE INDEX IF NOT EXISTS idx__import_log_file_path ON _import_log(file_path);
 
@@ -621,6 +625,16 @@ def date_time_columns():
                     if name not in columns[mt.name]:
                         columns[mt.name].append(name)
     return columns
+
+
+def newly_documented(undecoded):
+    if any(mesg_num in MESSAGE_TYPES for mesg_num in undecoded.get("messages", ())):
+        return True
+    for mesg_num, def_nums in undecoded.get("fields", {}).items():
+        mt = MESSAGE_TYPES.get(int(mesg_num))
+        if mt is not None and any(def_num in mt.fields for def_num in def_nums):
+            return True
+    return False
 
 
 def message_table_column_specs():

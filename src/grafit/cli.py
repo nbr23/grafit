@@ -2,12 +2,12 @@ import argparse
 import logging
 import shutil
 import sys
+from collections import Counter
 from datetime import date
 from importlib import resources
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from grafit import weather
+from grafit import package_version, weather
 from grafit.db import Database, write_lock
 from grafit.importer import import_directory
 from grafit.schema import generate_full_schema
@@ -15,12 +15,12 @@ from grafit.schema import generate_full_schema
 # 1 is an unhandled crash and 2 an argparse usage error; this is the one cron should alert on
 EXIT_FILES_FAILED = 3
 
-
-def get_version():
-    try:
-        return version("grafit")
-    except PackageNotFoundError:
-        return "unknown"
+STALE_REASONS = {
+    "unrecorded": "imported before grafit recorded what it could not decode",
+    "profile": "hold messages or fields the current profile now documents",
+    "monitoring": "have Monitor samples an older grafit left without a timestamp",
+    "clock": "store pre-sync times as 1970 dates (older grafit)",
+}
 
 
 def _require_existing_db(db_path):
@@ -52,7 +52,7 @@ def cmd_import(args):
         if added:
             print(
                 f"Schema:    added {len(added)} new column(s) "
-                "(re-import with --force or rebuild to backfill history)"
+                "(--reimport-stale backfills the files that hold them)"
             )
         versions, kept, archived = db.supersede_stale_imports()
         if versions:
@@ -60,11 +60,13 @@ def cmd_import(args):
                 f"Superseded: {versions} older import(s) replaced; {kept} row(s) kept, "
                 f"{archived} row(s) archived to _superseded_* tables"
             )
+        reimport = frozenset(db.stale_imports()) if args.reimport_stale else frozenset()
         result = import_directory(
             db,
             source,
             force=args.force,
             recursive=not args.no_recursive,
+            reimport=reimport,
         )
 
         print(f"Processed: {result.files_processed}")
@@ -79,30 +81,28 @@ def cmd_import(args):
             )
         if args.fetch_weather:
             weather.backfill(db)
-        untimed = db.monitoring_rows_missing_timestamp()
-        if untimed:
-            print(
-                f"Monitor:   {untimed} row(s) imported by an older grafit have no timestamp "
-                "(re-import the Monitor files with --force)"
-            )
-        relative = db.files_with_relative_times()
-        if relative:
-            print(
-                f"Clock:     {relative} file(s) imported by an older grafit store pre-sync "
-                "times as 1970 dates (re-import with --force)"
-            )
-        legacy = db.imports_without_raw_messages()
-        if legacy:
-            print(
-                f"Raw:       {legacy} file(s) imported by an older grafit may have dropped "
-                "undocumented messages (re-import with --force to keep them)"
-            )
+        _report_stale(db.stale_imports(), db.import_locations())
 
     if result.files_failed:
         for r in result.results:
             if r.failed:
                 print(f"  ERROR: {r.file_path}: {r.error_message}")
         sys.exit(EXIT_FILES_FAILED)
+
+
+def _report_stale(stale, locations):
+    if not stale:
+        return
+    print(f"Stale:     {len(stale)} file(s) would change on re-import (run with --reimport-stale)")
+    reasons = Counter(reason for found in stale.values() for reason in found)
+    for reason, label in STALE_REASONS.items():
+        if reasons[reason]:
+            print(f"           {reasons[reason]:>6} {label}")
+    dirs = Counter(locations[fhash][1] for fhash in stale)
+    print("           by directory: " + ", ".join(f"{d} {n}" for d, n in dirs.most_common()))
+    missing = sum(1 for fhash in stale if not Path(locations[fhash][0]).exists())
+    if missing:
+        print(f"           {missing} of them are no longer at their recorded path")
 
 
 def cmd_stats(args):
@@ -190,7 +190,7 @@ def cmd_provisioning_install(args):
 
 
 def main():
-    ver = get_version()
+    ver = package_version("grafit")
     print(f"grafit v{ver}", file=sys.stderr)
 
     parser = argparse.ArgumentParser(prog="grafit", description="Garmin FIT to SQLite loader")
@@ -209,7 +209,13 @@ def main():
     p_import = sub.add_parser("import", help="Import FIT files into database")
     p_import.add_argument("path", help="FIT file or directory")
     p_import.add_argument("db_path", help="SQLite database path")
-    p_import.add_argument("--force", action="store_true", help="Reimport existing files")
+    reimport = p_import.add_mutually_exclusive_group()
+    reimport.add_argument("--force", action="store_true", help="Reimport existing files")
+    reimport.add_argument(
+        "--reimport-stale",
+        action="store_true",
+        help="Reimport only the files that would change under this grafit and FIT profile",
+    )
     p_import.add_argument(
         "--no-recursive", action="store_true", help="Don't recurse into subdirectories"
     )

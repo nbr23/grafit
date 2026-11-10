@@ -29,6 +29,7 @@ uv run grafit <command> [options]
 - `init <db_path>` — create and initialize the SQLite database.
 - `import <path> <db_path>` — import a FIT file or directory of FIT files into the database.
   - `--force` reimport files already present in the database.
+  - `--reimport-stale` reimport only the files that would change: ones holding messages or fields the current FIT profile now decodes, ones affected by an import fix in a newer GraFIT, and ones imported before GraFIT recorded this. Every `import` reports how many such files there are, by directory.
   - `--no-recursive` do not recurse into subdirectories.
   - `--fetch-weather` look up historical hourly weather (temperature, apparent temperature, humidity) for each session's start coordinates and date from the [Open-Meteo](https://open-meteo.com) archive. Failures are logged and skipped — the FIT import itself never fails because of weather.
 - `backfill-weather <db_path>` — fetch weather for sessions already imported without `--fetch-weather`. Safe to re-run: only sessions missing weather are queried; rate-limited or failed sessions are picked up on the next run.
@@ -46,9 +47,9 @@ Global flag: `-v` / `--verbose` for debug logging.
 
 ### Upgrading
 
-The schema is generated from the FIT profile, so upgrading GraFIT (or its `python-fitparse` dependency) can add new fields. On the next `import`/`init`, missing columns are added to existing tables automatically (you'll see a `Schema: added N new column(s)` notice). New columns are NULL for already-imported rows — to backfill history, re-import the affected files with `--force` or rebuild the database from your FIT source.
+The schema is generated from the FIT profile, so upgrading GraFIT (or its `python-fitparse` dependency) can add new fields. On the next `import`/`init`, missing columns are added to existing tables automatically (you'll see a `Schema: added N new column(s)` notice). New columns are NULL for already-imported rows. Each imported file records what it held that couldn't be decoded, so `import` reports which files a profile upgrade affects; `grafit import <GARMIN> <db_path> --reimport-stale` re-imports just those. Files imported by a GraFIT that didn't keep that record yet count as stale, so a database's first `--reimport-stale` re-imports everything once.
 
-Monitor files imported by older versions have no timestamps on the 24/7 heart rate and intraday step samples; `import` reports how many such rows remain. Re-import them with `grafit import <GARMIN>/Monitor <db_path> --force`.
+Monitor files imported by older versions have no timestamps on the 24/7 heart rate and intraday step samples; `import` counts them among the stale files, and `--reimport-stale` fixes them.
 
 ### Files that change in place
 
