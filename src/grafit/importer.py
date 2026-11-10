@@ -212,7 +212,9 @@ def _collect_rows(db, messages, fhash, is_plane_spotting):
                 native = _native_column(message, field_data, known_cols)
                 if native is not None:
                     dev_fallbacks.setdefault(native, val)
-            elif name in known_cols:
+            elif name == "timestamp":
+                continue
+            elif name in known_cols and name not in RESERVED_COLUMNS:
                 row[name] = val
             else:
                 overflow_rows.append(

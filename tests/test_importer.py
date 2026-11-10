@@ -561,3 +561,36 @@ def test_a_developer_field_named_like_a_native_one_stays_in_overflow(db, tmp_pat
 
     assert db.conn.execute("SELECT distance FROM record").fetchone()[0] is None
     assert _dev_overflow(db, result.file_hash) == [("distance", "1234")]
+
+
+def test_a_fit_field_named_id_does_not_become_the_row_id(db, tmp_path):
+    hashes = []
+    for name in ("a.fit", "b.fit"):
+        writer = FitWriter()
+        writer.add("file_id", type="settings", manufacturer="garmin", time_created=T0)
+        writer.add("bike_profile", name=name, id=7)
+        result = import_file(db, _write(tmp_path / "Settings" / name, writer))
+        hashes.append(result.file_hash)
+
+    assert [status for _, status in _logged(db, tmp_path / "Settings" / "b.fit")] == ["success"]
+    ids = [row[0] for row in db.conn.execute("SELECT id FROM bike_profile ORDER BY id")]
+    assert len(ids) == 2 and 7 not in ids
+    overflow = db.conn.execute(
+        "SELECT file_hash, field_value FROM _field_overflow"
+        " WHERE message_type = 'bike_profile' AND field_name = 'id' ORDER BY id"
+    ).fetchall()
+    assert [tuple(row) for row in overflow] == [(hashes[0], "7"), (hashes[1], "7")]
+
+
+def test_a_timestamp_field_outside_def_253_fills_the_timestamp_column(db, tmp_path):
+    writer = FitWriter()
+    writer.add("file_id", type="course", manufacturer="garmin", time_created=T0)
+    writer.add("course_point", timestamp=T0, name="Turn")
+    import_file(db, _write(tmp_path / "Courses" / "c.fit", writer))
+
+    stored = db.conn.execute("SELECT timestamp FROM course_point").fetchone()[0]
+    assert stored == int(T0.timestamp())
+    overflow = db.conn.execute(
+        "SELECT COUNT(*) FROM _field_overflow WHERE field_name = 'timestamp'"
+    ).fetchone()[0]
+    assert overflow == 0
