@@ -614,6 +614,53 @@ def test_a_legacy_database_is_rekeyed_without_losing_a_row(tmp_path):
         assert db.files_with_legacy_overflow() == set()
 
 
+def test_rows_without_a_file_hash_keep_a_key(tmp_path):
+    with _legacy_database(tmp_path / "old.db") as db:
+        _legacy_rows(db)
+        db.conn.execute("DROP TABLE hrv")
+        db.conn.execute(
+            "CREATE TABLE hrv (id INTEGER PRIMARY KEY AUTOINCREMENT, file_hash TEXT, time TEXT)"
+        )
+        db.conn.execute("INSERT INTO hrv (file_hash, time) VALUES (NULL, '[0.5]')")
+        db.conn.execute("INSERT INTO _superseded_record (file_hash, heart_rate) VALUES (NULL, 60)")
+        db.conn.commit()
+        db._column_cache.clear()
+
+        db.init_schema()
+
+        stub = db.conn.execute(
+            "SELECT id FROM _superseded_import_log WHERE file_hash = '' AND status = 'orphaned'"
+        ).fetchall()
+        assert len(stub) == 1
+        assert _stored(db, "SELECT import_id, time FROM hrv") == [(stub[0][0], "[0.5]")]
+        assert _stored(db, "SELECT import_id FROM _superseded_record WHERE heart_rate = 60") == [
+            (stub[0][0],)
+        ]
+
+
+def test_a_failed_migration_leaves_the_database_as_it_was(tmp_path, monkeypatch):
+    with _legacy_database(tmp_path / "old.db") as db:
+        _legacy_rows(db)
+        schema = _stored(db, "SELECT type, name, sql FROM sqlite_master ORDER BY type, name")
+        overflow = _stored(db, "SELECT * FROM _field_overflow ORDER BY id")
+
+        def fail(*args):
+            raise sqlite3.IntegrityError("boom")
+
+        monkeypatch.setattr(Database, "_fold_legacy_overflow", fail)
+        with pytest.raises(sqlite3.IntegrityError):
+            db.init_schema()
+        monkeypatch.undo()
+        db._column_cache.clear()
+
+        assert (
+            _stored(db, "SELECT type, name, sql FROM sqlite_master ORDER BY type, name") == schema
+        )
+        assert _stored(db, "SELECT * FROM _field_overflow ORDER BY id") == overflow
+        db.init_schema()
+        assert db._legacy_tables() == []
+
+
 def test_superseding_a_migrated_file_archives_its_legacy_overflow(tmp_path):
     with _legacy_database(tmp_path / "old.db") as db:
         a, _ = _legacy_rows(db)

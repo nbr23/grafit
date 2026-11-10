@@ -301,18 +301,18 @@ class Database:
         for table in tables:
             orphans = self.conn.execute(
                 f'SELECT DISTINCT file_hash FROM "{table}" t'
-                " WHERE NOT EXISTS (SELECT 1 FROM _hash_key k WHERE k.file_hash = t.file_hash)"
+                " WHERE NOT EXISTS (SELECT 1 FROM _hash_key k WHERE k.file_hash IS t.file_hash)"
             ).fetchall()
             for (file_hash,) in orphans:
                 self._log_orphan(file_hash)
 
-    # Rows whose file has no log row anywhere get an archived stub, so they keep a key
-    # and stay out of the views as before.
+    # Rows whose file has no log row anywhere, NULL hash included, get an archived stub, so
+    # they keep a key and stay out of the views as before.
     def _log_orphan(self, file_hash):
         stub = self.conn.execute(
             "INSERT INTO _import_log (file_hash, file_path, file_id, file_dir, status)"
             " VALUES (?, '', '', '', 'orphaned') RETURNING id",
-            (file_hash,),
+            ("" if file_hash is None else file_hash,),
         ).fetchone()[0]
         self._archive("_import_log", "id = ?", (stub,))
         self.conn.execute("DELETE FROM _import_log WHERE id = ?", (stub,))
@@ -346,7 +346,7 @@ class Database:
         copied = self.conn.execute(
             f'INSERT INTO "{table}" (import_id, {", ".join(names)})'
             f' SELECT COALESCE({key}), {", ".join("o." + n for n in names)}'
-            f' FROM "{legacy}" o JOIN _hash_key k ON k.file_hash = o.file_hash'
+            f' FROM "{legacy}" o JOIN _hash_key k ON k.file_hash IS o.file_hash'
         ).rowcount
         expected = self.conn.execute(f'SELECT COUNT(*) FROM "{legacy}"').fetchone()[0]
         if copied != expected:
