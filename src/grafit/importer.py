@@ -95,7 +95,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
         )
 
     try:
-        messages, is_plane_spotting = _decode(fit_path)
+        messages, is_plane_spotting, truncated = _decode(fit_path)
         batches, overflow_rows, tables_affected, msg_count, undecoded = _collect_rows(
             db, messages, fhash, is_plane_spotting
         )
@@ -105,6 +105,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
         return _record_failure(db, fit_path, fhash, "", size, _describe(e))
 
     file_id = _generate_file_id(fit_path)
+    status = "success" if truncated is None else "partial"
 
     try:
         with db.transaction():
@@ -125,7 +126,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
             if overflow_rows:
                 db.insert_rows("_field_overflow", overflow_rows)
 
-            kept = _supersede_previous(db, fhash, staged, previous)
+            kept = _supersede_previous(db, fhash, staged, previous, status == "partial")
             if kept:
                 logger.info(
                     "Kept %d row(s) from earlier versions of %s that it no longer contains",
@@ -143,6 +144,8 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
                 fit_path.parent.name,
                 size,
                 msg_count,
+                status,
+                truncated,
                 unknown_message_count=unknown_count,
                 undecoded=undecoded,
             )
@@ -154,7 +157,8 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
         file_path=str(fit_path),
         file_hash=fhash,
         file_id=file_id,
-        status="success",
+        status=status,
+        error_message=truncated,
         message_count=msg_count,
         unknown_message_count=unknown_count,
         tables_affected=sorted(tables_affected),
@@ -167,12 +171,45 @@ def _describe(error):
     return f"{type(error).__name__}: {error}"
 
 
+_CRC_SIZE = 2
+
+
 def _decode(fit_path):
     is_plane_spotting = plane_spotting.is_plane_spotting_file(fit_path)
     fit = fitparse.FitFile(str(fit_path))
     if is_plane_spotting:
         plane_spotting.register_dev_fields(fit)
-    return list(fit.get_messages()), is_plane_spotting
+    messages = []
+    try:
+        for message in fit.get_messages():
+            messages.append(message)  # noqa: PERF402
+    except fitparse.utils.FitEOFError as e:
+        if not _shorter_than_declared(fit_path):
+            raise
+        if messages and _cut_short(messages[-1]):
+            messages.pop()
+        if not messages:
+            raise
+        return messages, is_plane_spotting, _describe(e)
+    return messages, is_plane_spotting, None
+
+
+# A corrupted file of full length can also hit EOF, when a misparsed message reads past
+# the end; only a file shorter than its header declares was cut off.
+def _shorter_than_declared(fit_path):
+    with open(fit_path, "rb") as f:
+        header = f.read(8)
+    if len(header) < 8:
+        return False
+    declared = header[0] + int.from_bytes(header[4:8], "little") + _CRC_SIZE
+    return fit_path.stat().st_size < declared
+
+
+# fitparse yields the message whose field reads hit EOF with only the fields read so far.
+def _cut_short(message):
+    defined = message.def_mesg.field_defs + message.def_mesg.dev_field_defs
+    read = sum(1 for field_data in message.fields if field_data.field_def is not None)
+    return read < len(defined)
 
 
 def _collect_rows(db, messages, fhash, is_plane_spotting):
@@ -378,12 +415,12 @@ def _record_failure(db, fit_path, fhash, file_id, size, message):
 
 # The staged rows came from this same file, which is still on disk, so what the new rows
 # cover can be dropped rather than archived.
-def _supersede_previous(db, fhash, staged, previous):
+def _supersede_previous(db, fhash, staged, previous, partial):
     kept = 0
     if staged:
-        kept += db.supersede(staged, fhash, archive=False)[0]
+        kept += db.supersede(staged, fhash, archive=False, partial=partial)[0]
     for old_hash in previous:
-        kept += db.supersede(old_hash, fhash)[0]
+        kept += db.supersede(old_hash, fhash, partial=partial)[0]
     return kept
 
 
@@ -424,6 +461,13 @@ def import_directory(db, path, force=False, recursive=True, reimport=frozenset()
             batch.add(result)
             if result.status == "success":
                 logger.info("Imported %s (%d messages)", fp.name, result.message_count)
+            elif result.status == "partial":
+                logger.warning(
+                    "Imported %s partially (%d messages): %s",
+                    fp.name,
+                    result.message_count,
+                    result.error_message,
+                )
             elif result.failed:
                 logger.warning("Failed %s: %s", fp.name, result.error_message)
 

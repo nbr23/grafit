@@ -25,6 +25,7 @@ class ImportResult:
 class BatchImportResult:
     files_processed: int = 0
     files_imported: int = 0
+    files_partial: int = 0
     files_skipped: int = 0
     files_failed: int = 0
     total_messages: int = 0
@@ -34,8 +35,9 @@ class BatchImportResult:
     def add(self, result: ImportResult):
         self.results.append(result)
         self.files_processed += 1
-        if result.status == "success":
+        if result.status in ("success", "partial"):
             self.files_imported += 1
+            self.files_partial += result.status == "partial"
             self.total_messages += result.message_count
             self.total_unknown_messages += result.unknown_message_count
         elif result.status == "skipped":

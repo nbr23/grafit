@@ -34,6 +34,7 @@ PRAGMAS = [
 ARCHIVE_PREFIX = "_superseded_"
 RAW_MESSAGE_TABLE = "_raw_message"
 SET_ASIDE_SUFFIX = ":previous"
+_IMPORTED = "('success', 'partial')"
 
 
 # Never unlink the lock file: a waiter would then hold a lock on the orphaned inode while
@@ -172,7 +173,7 @@ class Database:
 
     def is_imported(self, file_hash):
         cursor = self.conn.execute(
-            "SELECT 1 FROM _import_log WHERE file_hash = ? AND status = 'success'",
+            f"SELECT 1 FROM _import_log WHERE file_hash = ? AND status IN {_IMPORTED}",
             (file_hash,),
         )
         return cursor.fetchone() is not None
@@ -198,19 +199,21 @@ class Database:
                 )
         return staged
 
-    def supersede(self, old_hash, new_hash, archive=True):
+    def supersede(self, old_hash, new_hash, archive=True, partial=False):
         # Only rows older than everything in the new version stay live: history rotated
         # off the front of the file. A row that merely changed inside the new version's
         # span (a session whose end time moved) would otherwise live on as a duplicate.
         start = self._earliest_timestamp(new_hash)
+        # A truncated new version ends early, so what the old one has past its cut is kept too.
+        end = self._timestamp_bound(new_hash, "MAX") if partial else None
         # Must precede the message-table fold: once those rows move to new_hash, their
         # overflow rows would look covered and be archived instead of kept.
-        folded = self._fold_overflow(old_hash, new_hash, start)
-        folded += self._fold_raw(old_hash, new_hash, start)
+        folded = self._fold_overflow(old_hash, new_hash, start, end)
+        folded += self._fold_raw(old_hash, new_hash, start, end)
         retired = 0
         for table in self._tables_holding(old_hash):
             if "timestamp" in self.table_columns(table):
-                folded += self._fold(table, old_hash, new_hash, start)
+                folded += self._fold(table, old_hash, new_hash, start, end)
             retired += self._retire(table, old_hash, archive)
         retired += self._retire("_field_overflow", old_hash, archive)
         retired += self._retire(RAW_MESSAGE_TABLE, old_hash, archive)
@@ -221,15 +224,18 @@ class Database:
         folded = retired = 0
         with self.transaction():
             stale = self.conn.execute(
-                "SELECT old.file_hash AS old_hash, latest.file_hash AS new_hash"
+                "SELECT old.file_hash AS old_hash, latest.file_hash AS new_hash,"
+                " latest.status AS new_status"
                 " FROM _import_log old JOIN _import_log latest"
                 " ON latest.file_path = old.file_path AND latest.id > old.id"
                 " WHERE latest.id = (SELECT MAX(id) FROM _import_log"
-                " WHERE file_path = old.file_path AND status = 'success')"
+                f" WHERE file_path = old.file_path AND status IN {_IMPORTED})"
                 " ORDER BY old.file_path, old.id DESC"
             ).fetchall()
             for row in stale:
-                row_folded, row_retired = self.supersede(row["old_hash"], row["new_hash"])
+                row_folded, row_retired = self.supersede(
+                    row["old_hash"], row["new_hash"], partial=row["new_status"] == "partial"
+                )
                 folded += row_folded
                 retired += row_retired
             if stale:
@@ -250,30 +256,34 @@ class Database:
         ]
 
     def _earliest_timestamp(self, file_hash):
-        starts = [
+        return self._timestamp_bound(file_hash, "MIN")
+
+    def _timestamp_bound(self, file_hash, aggregate):
+        bounds = [
             self.conn.execute(
-                f'SELECT MIN(timestamp) FROM "{table}" WHERE file_hash = ?', (file_hash,)
+                f'SELECT {aggregate}(timestamp) FROM "{table}" WHERE file_hash = ?', (file_hash,)
             ).fetchone()[0]
             for table in [*self._tables_holding(file_hash), RAW_MESSAGE_TABLE]
             if "timestamp" in self.table_columns(table)
         ]
-        return min((ts for ts in starts if ts is not None), default=None)
+        pick = min if aggregate == "MIN" else max
+        return pick((ts for ts in bounds if ts is not None), default=None)
 
     # `id IN (...)` evaluates the whole set before any row is re-keyed, so a folded row
     # can't hide another old row that shares its timestamp.
-    def _fold(self, table, old_hash, new_hash, start):
+    def _fold(self, table, old_hash, new_hash, start, end):
         cursor = self.conn.execute(
             f'UPDATE "{table}" SET file_hash = :new WHERE id IN ('
             f'SELECT o.id FROM "{table}" o'
             " WHERE o.file_hash = :old AND o.timestamp IS NOT NULL"
-            " AND (:start IS NULL OR o.timestamp < :start)"
+            " AND (:start IS NULL OR o.timestamp < :start OR o.timestamp > :end)"
             f' AND NOT EXISTS (SELECT 1 FROM "{table}" n'
             " WHERE n.file_hash = :new AND n.timestamp = o.timestamp))",
-            {"old": old_hash, "new": new_hash, "start": start},
+            {"old": old_hash, "new": new_hash, "start": start, "end": end},
         )
         return cursor.rowcount
 
-    def _fold_overflow(self, old_hash, new_hash, start):
+    def _fold_overflow(self, old_hash, new_hash, start, end):
         message_types = self.conn.execute(
             "SELECT DISTINCT message_type FROM _field_overflow"
             " WHERE file_hash = ? AND timestamp IS NOT NULL",
@@ -288,24 +298,30 @@ class Database:
                 "SELECT o.id FROM _field_overflow o"
                 " WHERE o.file_hash = :old AND o.message_type = :type"
                 " AND o.timestamp IS NOT NULL"
-                " AND (:start IS NULL OR o.timestamp < :start)"
+                " AND (:start IS NULL OR o.timestamp < :start OR o.timestamp > :end)"
                 f' AND NOT EXISTS (SELECT 1 FROM "{message_type}" n'
                 " WHERE n.file_hash = :new AND n.timestamp = o.timestamp))",
-                {"old": old_hash, "new": new_hash, "type": message_type, "start": start},
+                {
+                    "old": old_hash,
+                    "new": new_hash,
+                    "type": message_type,
+                    "start": start,
+                    "end": end,
+                },
             )
             folded += cursor.rowcount
         return folded
 
-    def _fold_raw(self, old_hash, new_hash, start):
+    def _fold_raw(self, old_hash, new_hash, start, end):
         cursor = self.conn.execute(
             f"UPDATE {RAW_MESSAGE_TABLE} SET file_hash = :new WHERE id IN ("
             f"SELECT o.id FROM {RAW_MESSAGE_TABLE} o"
             " WHERE o.file_hash = :old AND o.timestamp IS NOT NULL"
-            " AND (:start IS NULL OR o.timestamp < :start)"
+            " AND (:start IS NULL OR o.timestamp < :start OR o.timestamp > :end)"
             f" AND NOT EXISTS (SELECT 1 FROM {RAW_MESSAGE_TABLE} n"
             " WHERE n.file_hash = :new AND n.mesg_num = o.mesg_num"
             " AND n.timestamp = o.timestamp))",
-            {"old": old_hash, "new": new_hash, "start": start},
+            {"old": old_hash, "new": new_hash, "start": start, "end": end},
         )
         return cursor.rowcount
 
@@ -376,7 +392,7 @@ class Database:
         self.conn.execute(
             "UPDATE _import_log SET last_error = ?,"
             " last_error_at = strftime('%Y-%m-%dT%H:%M:%S','now')"
-            " WHERE file_hash = ? AND status = 'success'",
+            f" WHERE file_hash = ? AND status IN {_IMPORTED}",
             (message, file_hash),
         )
 
@@ -424,7 +440,7 @@ class Database:
 
     def stale_imports(self):
         logged = self.conn.execute(
-            "SELECT file_hash, undecoded FROM _import_log WHERE status = 'success'"
+            f"SELECT file_hash, undecoded FROM _import_log WHERE status IN {_IMPORTED}"
         ).fetchall()
         stale = defaultdict(set)
         for row in logged:
@@ -444,7 +460,7 @@ class Database:
 
     def import_locations(self):
         cursor = self.conn.execute(
-            "SELECT file_hash, file_path, file_dir FROM _import_log WHERE status = 'success'"
+            f"SELECT file_hash, file_path, file_dir FROM _import_log WHERE status IN {_IMPORTED}"
         )
         return {row["file_hash"]: (row["file_path"], row["file_dir"]) for row in cursor}
 

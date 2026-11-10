@@ -71,6 +71,11 @@ def cmd_import(args):
 
         print(f"Processed: {result.files_processed}")
         print(f"Imported:  {result.files_imported}")
+        if result.files_partial:
+            print(f"Partial:   {result.files_partial} truncated file(s), kept what decoded")
+            for r in result.results:
+                if r.status == "partial":
+                    print(f"  PARTIAL: {r.file_path}: {r.error_message}")
         print(f"Skipped:   {result.files_skipped}")
         print(f"Failed:    {result.files_failed}")
         print(f"Messages:  {result.total_messages}")

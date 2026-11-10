@@ -58,6 +58,7 @@ Garmin devices keep appending to Monitor and Device files after they're first sy
 - Rows from the previous version dated before anything in the new version (history that rotated off the front of the file) stay in the live tables under the new import.
 - Every other row from the previous version is moved to a `_superseded_<table>` table in the same database, along with its `_import_log` entry. Nothing is deleted, and the dashboards never read these tables.
 - If the new version fails to import, the previous one stays live.
+- A file cut off partway (an interrupted sync) is imported as far as it decodes and logged `partial`; rows the previous version has past the cut stay live. When the complete file shows up at the same path it replaces the partial import as usual.
 
 Databases built by older versions can hold several imports of the same path. `import` folds them the same way before it starts and reports it (`Superseded: N older import(s) replaced; ...`).
 

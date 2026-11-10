@@ -206,6 +206,111 @@ def test_a_profile_that_documents_more_makes_only_the_affected_files_stale(
         assert db.stale_imports() == {}
 
 
+def _activity_bytes(records):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
+    for n in range(records):
+        writer.add("record", timestamp=T0 + timedelta(seconds=n), heart_rate=120 + n)
+    return writer.build()
+
+
+def _records(db, fhash):
+    rows = db.conn.execute(
+        "SELECT timestamp, heart_rate FROM record WHERE file_hash = ? ORDER BY timestamp",
+        (fhash,),
+    )
+    return [tuple(row) for row in rows]
+
+
+def test_a_file_missing_its_crc_keeps_every_message(db, tmp_path):
+    path = tmp_path / "Activity" / "a.fit"
+    path.parent.mkdir()
+    path.write_bytes(_activity_bytes(5)[:-2])
+
+    result = import_file(db, path)
+
+    assert result.status == "partial"
+    assert "Tried to read" in result.error_message
+    assert len(_records(db, result.file_hash)) == 5
+    logged = db.conn.execute(
+        "SELECT status, error_message, file_id FROM _import_log WHERE file_hash = ?",
+        (result.file_hash,),
+    ).fetchone()
+    assert tuple(logged) == ("partial", result.error_message, "Activity_a")
+    assert import_file(db, path).status == "skipped"
+    assert import_file(db, path, force=True).status == "partial"
+    assert len(_records(db, result.file_hash)) == 5
+
+
+@pytest.mark.filterwarnings("ignore:File was terminated unexpectedly")
+def test_a_message_cut_off_by_the_truncation_is_dropped(db, tmp_path):
+    path = tmp_path / "Activity" / "a.fit"
+    path.parent.mkdir()
+    path.write_bytes(_activity_bytes(5)[:-3])
+
+    result = import_file(db, path)
+
+    assert result.status == "partial"
+    records = _records(db, result.file_hash)
+    assert len(records) == 4
+    assert all(None not in row for row in records)
+
+
+def test_a_file_cut_inside_its_header_stores_nothing(db, tmp_path):
+    path = tmp_path / "Activity" / "a.fit"
+    path.parent.mkdir()
+    path.write_bytes(_activity_bytes(5)[:10])
+
+    result = import_file(db, path)
+
+    assert result.status == "error"
+    assert _count(db, "record") == {}
+
+
+def test_a_partial_import_is_counted_as_imported(db, tmp_path):
+    source = tmp_path / "Activity"
+    source.mkdir()
+    (source / "a.fit").write_bytes(_activity_bytes(5)[:-2])
+    (source / "b.fit").write_bytes(_activity_bytes(3))
+
+    result = import_directory(db, source)
+
+    assert (result.files_imported, result.files_partial, result.files_failed) == (2, 1, 0)
+    assert result.total_messages == 1 + 5 + 1 + 3
+
+
+def _monitoring_timestamps(db):
+    rows = db.conn.execute("SELECT timestamp FROM monitoring ORDER BY timestamp")
+    return [row[0] for row in rows]
+
+
+@pytest.mark.filterwarnings("ignore:File was terminated unexpectedly")
+def test_a_truncated_newer_version_keeps_the_older_versions_tail_live(db, tmp_path):
+    path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 10)
+    complete = path.read_bytes()
+    older = import_file(db, path)
+    sample_times = _monitoring_timestamps(db)
+
+    longer = _write_monitor(tmp_path / "longer.FIT", T0, 30).read_bytes()
+    path.write_bytes(longer[: len(complete) - 2 - 4 * 5 - 1])
+    cut = import_file(db, path)
+
+    assert cut.status == "partial"
+    assert _monitoring_timestamps(db) == sample_times
+    assert set(_count(db, "monitoring")) == {cut.file_hash}
+    covered = _count(db, "_superseded_monitoring")[older.file_hash]
+    assert 0 < covered < 10
+
+    path.write_bytes(longer)
+    whole = import_file(db, path)
+
+    assert whole.status == "success"
+    live = _monitoring_timestamps(db)
+    assert len(live) == len(set(live)) == 30
+    assert live[:10] == sample_times
+    assert set(_count(db, "monitoring")) == {whole.file_hash}
+
+
 def test_import_nonexistent_file(db):
     result = import_file(db, "/nonexistent/file.fit")
     assert result.status == "error"
