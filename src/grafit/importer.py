@@ -67,7 +67,16 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
             error_message=f"File not found: {fit_path}",
         )
 
-    fhash = file_hash(fit_path)
+    try:
+        fhash = file_hash(fit_path)
+        size = fit_path.stat().st_size
+    except OSError as e:
+        return ImportResult(
+            file_path=str(fit_path),
+            file_hash="",
+            status="error",
+            error_message=_describe(e),
+        )
 
     if not force and db.is_imported(fhash):
         return ImportResult(
@@ -76,34 +85,78 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
             status="skipped",
         )
 
-    is_plane_spotting = plane_spotting.is_plane_spotting_file(fit_path)
-
     try:
-        fit = fitparse.FitFile(str(fit_path))
-        if is_plane_spotting:
-            plane_spotting.register_dev_fields(fit)
-        messages = list(fit.get_messages())
-    except fitparse.utils.FitParseError as e:
-        result = ImportResult(
-            file_path=str(fit_path),
-            file_hash=fhash,
-            status="error",
-            error_message=str(e),
+        messages, is_plane_spotting = _decode(fit_path)
+        batches, overflow_rows, tables_affected, msg_count = _collect_rows(
+            db, messages, fhash, is_plane_spotting, fit_path, seen_unknown_types
         )
-        db.log_import(
-            fhash,
-            str(fit_path),
-            "",
-            fit_path.parent.name,
-            fit_path.stat().st_size,
-            0,
-            "error",
-            str(e),
-        )
-        db.conn.commit()
-        return result
+    except Exception as e:
+        logger.debug("Failed to decode %s", fit_path, exc_info=True)
+        return _record_failure(db, fit_path, fhash, "", size, _describe(e))
 
     file_id = _generate_file_id(fit_path)
+    previous = db.previous_imports(str(fit_path), fhash)
+    reimport = db.is_logged(fhash)
+
+    try:
+        with db.transaction():
+            staged = db.set_aside(fhash) if reimport else None
+
+            for table_name, rows in batches.items():
+                _normalize_batch(rows)
+                db.insert_rows(table_name, rows)
+
+            if overflow_rows:
+                db.insert_rows("_field_overflow", overflow_rows)
+
+            kept = _supersede_previous(db, fhash, staged, previous)
+            if kept:
+                logger.info(
+                    "Kept %d row(s) from earlier versions of %s that it no longer contains",
+                    kept,
+                    fit_path.name,
+                )
+
+            if staged or previous or batches.keys() & TZ_OFFSET_SOURCES:
+                db.refresh_tz_offsets()
+
+            db.log_import(
+                fhash,
+                str(fit_path),
+                file_id,
+                fit_path.parent.name,
+                size,
+                msg_count,
+            )
+    except Exception as e:
+        logger.error("Failed to import %s: %s", fit_path.name, e)
+        return _record_failure(db, fit_path, fhash, file_id, size, str(e))
+
+    return ImportResult(
+        file_path=str(fit_path),
+        file_hash=fhash,
+        file_id=file_id,
+        status="success",
+        message_count=msg_count,
+        tables_affected=sorted(tables_affected),
+    )
+
+
+def _describe(error):
+    if isinstance(error, fitparse.utils.FitParseError):
+        return str(error)
+    return f"{type(error).__name__}: {error}"
+
+
+def _decode(fit_path):
+    is_plane_spotting = plane_spotting.is_plane_spotting_file(fit_path)
+    fit = fitparse.FitFile(str(fit_path))
+    if is_plane_spotting:
+        plane_spotting.register_dev_fields(fit)
+    return list(fit.get_messages()), is_plane_spotting
+
+
+def _collect_rows(db, messages, fhash, is_plane_spotting, fit_path, seen_unknown_types):
     batches = defaultdict(list)
     overflow_rows = []
     tables_affected = set()
@@ -172,70 +225,30 @@ def import_file(db, fit_path, force=False, seen_unknown_types=None):
         batches[msg_name].append(row)
         tables_affected.add(msg_name)
 
-    previous = db.previous_imports(str(fit_path), fhash)
-    reimport = db.is_logged(fhash)
+    return batches, overflow_rows, tables_affected, msg_count
 
+
+def _record_failure(db, fit_path, fhash, file_id, size, message):
     try:
-        with db.transaction():
-            staged = db.set_aside(fhash) if reimport else None
-
-            for table_name, rows in batches.items():
-                _normalize_batch(rows)
-                db.insert_rows(table_name, rows)
-
-            if overflow_rows:
-                db.insert_rows("_field_overflow", overflow_rows)
-
-            kept = _supersede_previous(db, fhash, staged, previous)
-            if kept:
-                logger.info(
-                    "Kept %d row(s) from earlier versions of %s that it no longer contains",
-                    kept,
-                    fit_path.name,
-                )
-
-            if staged or previous or batches.keys() & TZ_OFFSET_SOURCES:
-                db.refresh_tz_offsets()
-
-            db.log_import(
-                fhash,
-                str(fit_path),
-                file_id,
-                fit_path.parent.name,
-                fit_path.stat().st_size,
-                msg_count,
-            )
-    except Exception as e:
-        logger.error("Failed to import %s: %s", fit_path.name, e)
-        try:
-            db.log_import(
-                fhash,
-                str(fit_path),
-                file_id,
-                fit_path.parent.name,
-                fit_path.stat().st_size,
-                0,
-                "error",
-                str(e),
-            )
-            db.conn.commit()
-        except Exception:
-            pass
-        return ImportResult(
-            file_path=str(fit_path),
-            file_hash=fhash,
-            file_id=file_id,
-            status="error",
-            error_message=str(e),
+        db.log_import(
+            fhash,
+            str(fit_path),
+            file_id,
+            fit_path.parent.name,
+            size,
+            0,
+            "error",
+            message,
         )
-
+        db.conn.commit()
+    except Exception:
+        logger.debug("Could not log the failed import of %s", fit_path, exc_info=True)
     return ImportResult(
         file_path=str(fit_path),
         file_hash=fhash,
         file_id=file_id,
-        status="success",
-        message_count=msg_count,
-        tables_affected=sorted(tables_affected),
+        status="error",
+        error_message=message,
     )
 
 

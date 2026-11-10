@@ -1,3 +1,10 @@
+import random
+
+import fitparse
+import pytest
+from fitparse.records import Crc
+
+from grafit import importer, monitoring, plane_spotting
 from grafit.demo.fitwrite import FitWriter, timestamp_16
 from grafit.demo.generate import FILE_TYPE_LOCATIONS
 from grafit.importer import (
@@ -273,3 +280,101 @@ def test_unparseable_new_version_keeps_the_previous_one(db, tmp_path):
     assert second.status == "error"
     assert _logged(db, path) == [(first.file_hash, "success"), (second.file_hash, "error")]
     assert _count(db, "monitoring") == {first.file_hash: 5}
+
+
+def _rows(db, table, fhash):
+    return db.conn.execute(
+        f'SELECT COUNT(*) FROM "{table}" WHERE file_hash = ?', (fhash,)
+    ).fetchone()[0]
+
+
+def test_a_crashing_file_does_not_stop_the_files_after_it(db, tmp_path, monkeypatch):
+    monitor = tmp_path / "Monitor"
+    for samples, name in enumerate(("a.fit", "b.fit", "c.fit"), start=5):
+        _write_monitor(monitor / name, T0, samples)
+    real_fit_file = fitparse.FitFile
+
+    def fit_file(path, *args, **kwargs):
+        if Path(path).name == "b.fit":
+            raise TypeError("'>=' not supported between instances of 'tuple' and 'int'")
+        return real_fit_file(path, *args, **kwargs)
+
+    monkeypatch.setattr(fitparse, "FitFile", fit_file)
+    batch = import_directory(db, tmp_path)
+
+    by_name = {Path(r.file_path).name: r for r in batch.results}
+    assert by_name["a.fit"].status == "success"
+    assert by_name["c.fit"].status == "success"
+    assert by_name["b.fit"].status == "error"
+    assert by_name["b.fit"].error_message.startswith("TypeError: ")
+    assert batch.files_failed == 1
+    assert _logged(db, monitor / "b.fit") == [(by_name["b.fit"].file_hash, "error")]
+
+
+def test_a_crash_in_plane_spotting_detection_is_logged(db, tmp_path, monkeypatch):
+    path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
+
+    def crash(fit_path):
+        raise AttributeError("'NoneType' object has no attribute 'name'")
+
+    monkeypatch.setattr(plane_spotting, "is_plane_spotting_file", crash)
+    result = import_file(db, path)
+
+    assert result.status == "error"
+    assert result.error_message.startswith("AttributeError: ")
+    assert _logged(db, path) == [(result.file_hash, "error")]
+
+
+def test_a_crash_while_building_rows_stores_nothing(db, tmp_path, monkeypatch):
+    path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
+
+    def crash(message):
+        raise ValueError("bad field")
+
+    monkeypatch.setattr(monitoring, "resolve_subfields", crash)
+    result = import_file(db, path)
+
+    assert result.status == "error"
+    assert result.error_message == "ValueError: bad field"
+    assert _rows(db, "monitoring", result.file_hash) == 0
+    assert _logged(db, path) == [(result.file_hash, "error")]
+
+
+def test_an_unreadable_file_is_reported_and_the_run_continues(db, tmp_path, monkeypatch):
+    monitor = tmp_path / "Monitor"
+    unreadable = _write_monitor(monitor / "a.fit", T0, 5)
+    readable = _write_monitor(monitor / "b.fit", T0, 6)
+    real_file_hash = importer.file_hash
+
+    def file_hash(path):
+        if Path(path) == unreadable:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_file_hash(path)
+
+    monkeypatch.setattr(importer, "file_hash", file_hash)
+    batch = import_directory(db, tmp_path)
+
+    by_name = {Path(r.file_path).name: r for r in batch.results}
+    assert by_name["a.fit"].status == "error"
+    assert by_name["a.fit"].error_message.startswith("PermissionError: ")
+    assert by_name["b.fit"].status == "success"
+    assert _logged(db, unreadable) == []
+    assert _logged(db, readable) == [(by_name["b.fit"].file_hash, "success")]
+
+
+def _corrupt(data, rng):
+    body = bytearray(data[:-2])
+    header_size = body[0]
+    for _ in range(rng.randint(1, 4)):
+        body[rng.randrange(header_size, len(body))] = rng.randrange(256)
+    return bytes(body) + Crc.calculate(bytes(body)).to_bytes(2, "little")
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_corrupted_files_never_raise_out_of_import(db, sample_fit):
+    rng = random.Random(20261109)
+    original = sample_fit.read_bytes()
+    for variant in range(40):
+        path = sample_fit.with_name(f"corrupt-{variant:02d}.fit")
+        path.write_bytes(_corrupt(original, rng))
+        assert import_file(db, path).status in {"success", "error"}
