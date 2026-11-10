@@ -254,7 +254,6 @@ def test_a_file_missing_its_crc_keeps_every_message(db, tmp_path):
     assert len(_records(db, result.file_hash)) == 5
 
 
-@pytest.mark.filterwarnings("ignore:File was terminated unexpectedly")
 def test_a_message_cut_off_by_the_truncation_is_dropped(db, tmp_path):
     path = tmp_path / "Activity" / "a.fit"
     path.parent.mkdir()
@@ -279,6 +278,18 @@ def test_a_file_cut_inside_its_header_stores_nothing(db, tmp_path):
     assert _count(db, "record") == {}
 
 
+def test_a_file_cut_before_its_first_complete_message_stores_nothing(db, tmp_path):
+    path = tmp_path / "Activity" / "a.fit"
+    path.parent.mkdir()
+    path.write_bytes(_activity_bytes(5)[:16])
+
+    result = import_file(db, path)
+
+    assert result.status == "error"
+    assert "Tried to read" in result.error_message
+    assert _count(db, "file_id") == {}
+
+
 def test_a_partial_import_is_counted_as_imported(db, tmp_path):
     source = tmp_path / "Activity"
     source.mkdir()
@@ -296,7 +307,6 @@ def _monitoring_timestamps(db):
     return [row[0] for row in rows]
 
 
-@pytest.mark.filterwarnings("ignore:File was terminated unexpectedly")
 def test_a_truncated_newer_version_keeps_the_older_versions_tail_live(db, tmp_path):
     path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 10)
     complete = path.read_bytes()

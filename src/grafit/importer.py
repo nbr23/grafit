@@ -171,45 +171,17 @@ def _describe(error):
     return f"{type(error).__name__}: {error}"
 
 
-_CRC_SIZE = 2
-
-
 def _decode(fit_path):
     is_plane_spotting = plane_spotting.is_plane_spotting_file(fit_path)
-    fit = fitparse.FitFile(str(fit_path))
+    fit = fitparse.FitFile(str(fit_path), allow_truncated=True)
     if is_plane_spotting:
         plane_spotting.register_dev_fields(fit)
-    messages = []
-    try:
-        for message in fit.get_messages():
-            messages.append(message)  # noqa: PERF402
-    except fitparse.utils.FitEOFError as e:
-        if not _shorter_than_declared(fit_path):
-            raise
-        if messages and _cut_short(messages[-1]):
-            messages.pop()
-        if not messages:
-            raise
-        return messages, is_plane_spotting, _describe(e)
-    return messages, is_plane_spotting, None
-
-
-# A corrupted file of full length can also hit EOF, when a misparsed message reads past
-# the end; only a file shorter than its header declares was cut off.
-def _shorter_than_declared(fit_path):
-    with open(fit_path, "rb") as f:
-        header = f.read(8)
-    if len(header) < 8:
-        return False
-    declared = header[0] + int.from_bytes(header[4:8], "little") + _CRC_SIZE
-    return fit_path.stat().st_size < declared
-
-
-# fitparse yields the message whose field reads hit EOF with only the fields read so far.
-def _cut_short(message):
-    defined = message.def_mesg.field_defs + message.def_mesg.dev_field_defs
-    read = sum(1 for field_data in message.fields if field_data.field_def is not None)
-    return read < len(defined)
+    messages = list(fit.get_messages())
+    if fit.truncated is None:
+        return messages, is_plane_spotting, None
+    if not messages:
+        raise fit.truncated
+    return messages, is_plane_spotting, _describe(fit.truncated)
 
 
 def _collect_rows(db, messages, fhash, is_plane_spotting):
