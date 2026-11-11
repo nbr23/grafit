@@ -2165,6 +2165,31 @@
       {
         "current": {
           "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT device AS __text, device AS __value\nFROM device_v\nWHERE import_id IN (\n  SELECT import_id FROM session\n  UNION SELECT import_id FROM monitoring\n  UNION SELECT import_id FROM sleep_level\n  UNION SELECT import_id FROM stress_level\n)\nGROUP BY device\nORDER BY MAX(import_id) DESC;",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Device",
+        "multi": false,
+        "name": "device",
+        "options": [],
+        "query": "SELECT device AS __text, device AS __value\nFROM device_v\nWHERE import_id IN (\n  SELECT import_id FROM session\n  UNION SELECT import_id FROM monitoring\n  UNION SELECT import_id FROM sleep_level\n  UNION SELECT import_id FROM stress_level\n)\nGROUP BY device\nORDER BY MAX(import_id) DESC;",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query",
+        "allValue": "*"
+      },
+      {
+        "current": {
+          "selected": true,
           "text": "running",
           "value": "running"
         },
@@ -2172,14 +2197,14 @@
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT DISTINCT \n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v \nWHERE sport IS NOT NULL\n  AND sport != ''\nORDER BY __text;",
+        "definition": "SELECT DISTINCT \n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v \nWHERE sport IS NOT NULL\n  AND '$device' IN ('*', device)\n  AND sport != ''\nORDER BY __text;",
         "hide": 0,
         "includeAll": false,
         "label": "Activity Type",
         "multi": false,
         "name": "activity_type",
         "options": [],
-        "query": "SELECT DISTINCT \n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v \nWHERE sport IS NOT NULL\n  AND sport != ''\nORDER BY __text;",
+        "query": "SELECT DISTINCT \n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v \nWHERE sport IS NOT NULL\n  AND '$device' IN ('*', device)\n  AND sport != ''\nORDER BY __text;",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
@@ -2192,14 +2217,14 @@
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT DISTINCT \n  datetime(local_start_time, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  file_id as __value\nFROM session_v \nWHERE sport = '$activity_type'\nORDER BY timestamp DESC;",
+        "definition": "SELECT DISTINCT \n  datetime(local_start_time, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  file_id as __value\nFROM session_v \nWHERE sport = '$activity_type'\n  AND '$device' IN ('*', device)\nORDER BY timestamp DESC;",
         "hide": 0,
         "includeAll": false,
         "label": "Activity",
         "multi": false,
         "name": "activity",
         "options": [],
-        "query": "SELECT DISTINCT \n  datetime(local_start_time, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  file_id as __value\nFROM session_v \nWHERE sport = '$activity_type'\nORDER BY timestamp DESC;",
+        "query": "SELECT DISTINCT \n  datetime(local_start_time, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  file_id as __value\nFROM session_v \nWHERE sport = '$activity_type'\n  AND '$device' IN ('*', device)\nORDER BY timestamp DESC;",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,

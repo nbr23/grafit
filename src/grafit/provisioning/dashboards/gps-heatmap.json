@@ -111,9 +111,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(DISTINCT import_id) as activities\nFROM session\nWHERE sport LIKE '$sport';",
+          "queryText": "SELECT COUNT(DISTINCT import_id) as activities\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
           "queryType": "",
-          "rawQueryText": "SELECT COUNT(DISTINCT import_id) as activities\nFROM session\nWHERE sport LIKE '$sport';",
+          "rawQueryText": "SELECT COUNT(DISTINCT import_id) as activities\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
           "refId": "A"
         }
       ],
@@ -174,9 +174,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(*) as gps_points\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_lat != ''\n  AND s.sport LIKE '$sport';",
+          "queryText": "SELECT COUNT(*) as gps_points\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_lat != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device));",
           "queryType": "",
-          "rawQueryText": "SELECT COUNT(*) as gps_points\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_lat != ''\n  AND s.sport LIKE '$sport';",
+          "rawQueryText": "SELECT COUNT(*) as gps_points\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_lat != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device));",
           "refId": "A"
         }
       ],
@@ -238,9 +238,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session\nWHERE sport LIKE '$sport';",
+          "queryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
           "queryType": "",
-          "rawQueryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session\nWHERE sport LIKE '$sport';",
+          "rawQueryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
           "refId": "A"
         }
       ],
@@ -302,9 +302,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session\nWHERE sport LIKE '$sport';",
+          "queryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session\nWHERE sport LIKE '$sport';",
+          "rawQueryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
           "refId": "A"
         }
       ],
@@ -398,9 +398,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND r.id % 5 = 0;",
+          "queryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND r.id % 5 = 0;",
           "queryType": "",
-          "rawQueryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND r.id % 5 = 0;",
+          "rawQueryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND r.id % 5 = 0;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -425,12 +425,37 @@
   "templating": {
     "list": [
       {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT device AS __text, device AS __value\nFROM device_v\nWHERE import_id IN (\n  SELECT import_id FROM session\n  UNION SELECT import_id FROM monitoring\n  UNION SELECT import_id FROM sleep_level\n  UNION SELECT import_id FROM stress_level\n)\nGROUP BY device\nORDER BY MAX(import_id) DESC;",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Device",
+        "multi": false,
+        "name": "device",
+        "options": [],
+        "query": "SELECT device AS __text, device AS __value\nFROM device_v\nWHERE import_id IN (\n  SELECT import_id FROM session\n  UNION SELECT import_id FROM monitoring\n  UNION SELECT import_id FROM sleep_level\n  UNION SELECT import_id FROM stress_level\n)\nGROUP BY device\nORDER BY MAX(import_id) DESC;",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query",
+        "allValue": "*"
+      },
+      {
         "current": {},
         "datasource": {
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT DISTINCT\n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v\nWHERE sport IS NOT NULL\n  AND sport != ''\nORDER BY __text;",
+        "definition": "SELECT DISTINCT\n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v\nWHERE sport IS NOT NULL\n  AND '$device' IN ('*', device)\n  AND sport != ''\nORDER BY __text;",
         "hide": 0,
         "includeAll": true,
         "allValue": "%",
@@ -438,7 +463,7 @@
         "multi": false,
         "name": "sport",
         "options": [],
-        "query": "SELECT DISTINCT\n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v\nWHERE sport IS NOT NULL\n  AND sport != ''\nORDER BY __text;",
+        "query": "SELECT DISTINCT\n  COALESCE(sport, 'Unknown') as __text,\n  COALESCE(sport, 'Unknown') as __value\nFROM session_v\nWHERE sport IS NOT NULL\n  AND '$device' IN ('*', device)\n  AND sport != ''\nORDER BY __text;",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,

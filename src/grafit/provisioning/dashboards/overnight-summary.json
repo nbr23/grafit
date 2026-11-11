@@ -133,9 +133,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT overall_sleep_score AS \"Sleep Score\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT overall_sleep_score AS \"Sleep Score\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "queryType": "",
-          "rawQueryText": "SELECT overall_sleep_score AS \"Sleep Score\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT overall_sleep_score AS \"Sleep Score\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "refId": "A"
         }
       ],
@@ -204,9 +204,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN CAST(sleep_hours * 60 AS INTEGER) >= 60\n  THEN printf('%dh %02dm', CAST(sleep_hours * 60 AS INTEGER) / 60, CAST(sleep_hours * 60 AS INTEGER) % 60)\n  ELSE CAST(sleep_hours * 60 AS INTEGER) || 'm' END AS \"Duration\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT CASE WHEN CAST(sleep_hours * 60 AS INTEGER) >= 60\n  THEN printf('%dh %02dm', CAST(sleep_hours * 60 AS INTEGER) / 60, CAST(sleep_hours * 60 AS INTEGER) % 60)\n  ELSE CAST(sleep_hours * 60 AS INTEGER) || 'm' END AS \"Duration\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "queryType": "table",
-          "rawQueryText": "SELECT CASE WHEN CAST(sleep_hours * 60 AS INTEGER) >= 60\n  THEN printf('%dh %02dm', CAST(sleep_hours * 60 AS INTEGER) / 60, CAST(sleep_hours * 60 AS INTEGER) % 60)\n  ELSE CAST(sleep_hours * 60 AS INTEGER) || 'm' END AS \"Duration\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT CASE WHEN CAST(sleep_hours * 60 AS INTEGER) >= 60\n  THEN printf('%dh %02dm', CAST(sleep_hours * 60 AS INTEGER) / 60, CAST(sleep_hours * 60 AS INTEGER) % 60)\n  ELSE CAST(sleep_hours * 60 AS INTEGER) || 'm' END AS \"Duration\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "refId": "A"
         }
       ],
@@ -268,9 +268,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT sleep_start * 1000 AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT sleep_start * 1000 AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "queryType": "",
-          "rawQueryText": "SELECT sleep_start * 1000 AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT sleep_start * 1000 AS \"Bedtime\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "refId": "A"
         }
       ],
@@ -332,9 +332,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT sleep_end * 1000 AS \"Wake\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT sleep_end * 1000 AS \"Wake\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "queryType": "",
-          "rawQueryText": "SELECT sleep_end * 1000 AS \"Wake\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT sleep_end * 1000 AS \"Wake\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "refId": "A"
         }
       ],
@@ -404,9 +404,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT awakenings_count AS \"Awakenings\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT awakenings_count AS \"Awakenings\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "queryType": "",
-          "rawQueryText": "SELECT awakenings_count AS \"Awakenings\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT awakenings_count AS \"Awakenings\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "refId": "A"
         }
       ],
@@ -480,9 +480,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT average_stress_during_sleep AS \"Sleep Stress\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT average_stress_during_sleep AS \"Sleep Stress\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "queryType": "",
-          "rawQueryText": "SELECT average_stress_during_sleep AS \"Sleep Stress\"\nFROM sleep_assessment_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT average_stress_during_sleep AS \"Sleep Stress\"\nFROM sleep_assessment_v\nWHERE local_day = '$day' AND device = '$device';",
           "refId": "A"
         }
       ],
@@ -545,9 +545,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Deep\"\nFROM (\n  SELECT CAST(ROUND(deep_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
+          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Deep\"\nFROM (\n  SELECT CAST(ROUND(deep_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day' AND device = '$device'\n);",
           "queryType": "",
-          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Deep\"\nFROM (\n  SELECT CAST(ROUND(deep_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
+          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Deep\"\nFROM (\n  SELECT CAST(ROUND(deep_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day' AND device = '$device'\n);",
           "refId": "A"
         }
       ],
@@ -610,9 +610,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Light\"\nFROM (\n  SELECT CAST(ROUND(light_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
+          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Light\"\nFROM (\n  SELECT CAST(ROUND(light_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day' AND device = '$device'\n);",
           "queryType": "",
-          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Light\"\nFROM (\n  SELECT CAST(ROUND(light_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
+          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Light\"\nFROM (\n  SELECT CAST(ROUND(light_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day' AND device = '$device'\n);",
           "refId": "A"
         }
       ],
@@ -675,9 +675,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"REM\"\nFROM (\n  SELECT CAST(ROUND(rem_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
+          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"REM\"\nFROM (\n  SELECT CAST(ROUND(rem_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day' AND device = '$device'\n);",
           "queryType": "",
-          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"REM\"\nFROM (\n  SELECT CAST(ROUND(rem_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
+          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"REM\"\nFROM (\n  SELECT CAST(ROUND(rem_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day' AND device = '$device'\n);",
           "refId": "A"
         }
       ],
@@ -740,9 +740,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Awake\"\nFROM (\n  SELECT CAST(ROUND(awake_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
+          "queryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Awake\"\nFROM (\n  SELECT CAST(ROUND(awake_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day' AND device = '$device'\n);",
           "queryType": "",
-          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Awake\"\nFROM (\n  SELECT CAST(ROUND(awake_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day'\n);",
+          "rawQueryText": "SELECT CASE WHEN m >= 60 THEN printf('%dh %02dm', m/60, m%60) ELSE m||'m' END AS \"Awake\"\nFROM (\n  SELECT CAST(ROUND(awake_minutes) AS INTEGER) AS m\n  FROM sleep_stage_totals_v\n  WHERE local_day = '$day' AND device = '$device'\n);",
           "refId": "A"
         }
       ],
@@ -865,9 +865,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT deep_minutes * 60 AS \"Deep\",\n  light_minutes * 60 AS \"Light\",\n  rem_minutes * 60 AS \"REM\",\n  awake_minutes * 60 AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT deep_minutes * 60 AS \"Deep\",\n  light_minutes * 60 AS \"Light\",\n  rem_minutes * 60 AS \"REM\",\n  awake_minutes * 60 AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day' AND device = '$device';",
           "queryType": "",
-          "rawQueryText": "SELECT deep_minutes * 60 AS \"Deep\",\n  light_minutes * 60 AS \"Light\",\n  rem_minutes * 60 AS \"REM\",\n  awake_minutes * 60 AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT deep_minutes * 60 AS \"Deep\",\n  light_minutes * 60 AS \"Light\",\n  rem_minutes * 60 AS \"REM\",\n  awake_minutes * 60 AS \"Awake\"\nFROM sleep_stage_totals_v\nWHERE local_day = '$day' AND device = '$device';",
           "refId": "A"
         }
       ],
@@ -938,9 +938,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(reading_spo2) AS \"Avg SpO2\"\nFROM spo2_data\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\n  AND reading_spo2 IS NOT NULL;",
+          "queryText": "SELECT AVG(reading_spo2) AS \"Avg SpO2\"\nFROM spo2_data\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND reading_spo2 IS NOT NULL;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(reading_spo2) AS \"Avg SpO2\"\nFROM spo2_data\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\n  AND reading_spo2 IS NOT NULL;",
+          "rawQueryText": "SELECT AVG(reading_spo2) AS \"Avg SpO2\"\nFROM spo2_data\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND reading_spo2 IS NOT NULL;",
           "refId": "A"
         }
       ],
@@ -1003,9 +1003,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT AVG(respiration_rate) AS \"Avg Resp\"\nFROM respiration_rate\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\n  AND respiration_rate > 0;",
+          "queryText": "SELECT AVG(respiration_rate) AS \"Avg Resp\"\nFROM respiration_rate\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND respiration_rate > 0;",
           "queryType": "",
-          "rawQueryText": "SELECT AVG(respiration_rate) AS \"Avg Resp\"\nFROM respiration_rate\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\n  AND respiration_rate > 0;",
+          "rawQueryText": "SELECT AVG(respiration_rate) AS \"Avg Resp\"\nFROM respiration_rate\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND respiration_rate > 0;",
           "refId": "A"
         }
       ],
@@ -1076,9 +1076,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT last_night_average AS \"HRV\"\nFROM hrv_status_summary\nWHERE timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY timestamp DESC\nLIMIT 1;",
+          "queryText": "SELECT last_night_average AS \"HRV\"\nFROM hrv_status_summary\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY timestamp DESC\nLIMIT 1;",
           "queryType": "",
-          "rawQueryText": "SELECT last_night_average AS \"HRV\"\nFROM hrv_status_summary\nWHERE timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY timestamp DESC\nLIMIT 1;",
+          "rawQueryText": "SELECT last_night_average AS \"HRV\"\nFROM hrv_status_summary\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY timestamp DESC\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -1153,9 +1153,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CAST(average_deviation AS REAL) AS \"Skin Temp\"\nFROM skin_temp_overnight\nWHERE timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\n  AND average_deviation IS NOT NULL\nORDER BY timestamp DESC\nLIMIT 1;",
+          "queryText": "SELECT CAST(average_deviation AS REAL) AS \"Skin Temp\"\nFROM skin_temp_overnight\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\n  AND average_deviation IS NOT NULL\nORDER BY timestamp DESC\nLIMIT 1;",
           "queryType": "",
-          "rawQueryText": "SELECT CAST(average_deviation AS REAL) AS \"Skin Temp\"\nFROM skin_temp_overnight\nWHERE timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\n  AND average_deviation IS NOT NULL\nORDER BY timestamp DESC\nLIMIT 1;",
+          "rawQueryText": "SELECT CAST(average_deviation AS REAL) AS \"Skin Temp\"\nFROM skin_temp_overnight\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\n  AND average_deviation IS NOT NULL\nORDER BY timestamp DESC\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -1225,9 +1225,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE local_day = '$day'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM body_battery_v b, sleep s\n  WHERE b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
+          "queryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE local_day = '$day' AND device = '$device'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM body_battery_v b, sleep s\n  WHERE '$device' IN ('*', b.device)\n    AND b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
           "queryType": "",
-          "rawQueryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE local_day = '$day'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM body_battery_v b, sleep s\n  WHERE b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
+          "rawQueryText": "WITH sleep AS (\n  SELECT sleep_start, sleep_end FROM sleep_assessment_v\n  WHERE local_day = '$day' AND device = '$device'\n),\nbb AS (\n  SELECT b.timestamp, b.level FROM body_battery_v b, sleep s\n  WHERE '$device' IN ('*', b.device)\n    AND b.timestamp BETWEEN s.sleep_start AND s.sleep_end\n)\nSELECT (\n  (SELECT level FROM bb ORDER BY timestamp DESC LIMIT 1) -\n  (SELECT level FROM bb ORDER BY timestamp ASC LIMIT 1)\n) AS \"Charge\";",
           "refId": "A"
         }
       ],
@@ -1334,9 +1334,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "WITH stages AS (\n  SELECT timestamp,\n         sleep_level,\n         LEAD(timestamp) OVER (ORDER BY timestamp) AS next_ts\n  FROM sleep_level\n  WHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\n)\nSELECT timestamp AS time,\n       CASE WHEN next_ts IS NULL THEN NULL ELSE sleep_level END AS \"Stage\"\nFROM stages\nORDER BY timestamp;",
+          "queryText": "WITH stages AS (\n  SELECT timestamp,\n         sleep_level,\n         LEAD(timestamp) OVER (ORDER BY timestamp) AS next_ts\n  FROM sleep_level\n  WHERE import_id = (SELECT import_id FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n)\nSELECT timestamp AS time,\n       CASE WHEN next_ts IS NULL THEN NULL ELSE sleep_level END AS \"Stage\"\nFROM stages\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "WITH stages AS (\n  SELECT timestamp,\n         sleep_level,\n         LEAD(timestamp) OVER (ORDER BY timestamp) AS next_ts\n  FROM sleep_level\n  WHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\n)\nSELECT timestamp AS time,\n       CASE WHEN next_ts IS NULL THEN NULL ELSE sleep_level END AS \"Stage\"\nFROM stages\nORDER BY timestamp;",
+          "rawQueryText": "WITH stages AS (\n  SELECT timestamp,\n         sleep_level,\n         LEAD(timestamp) OVER (ORDER BY timestamp) AS next_ts\n  FROM sleep_level\n  WHERE import_id = (SELECT import_id FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n)\nSELECT timestamp AS time,\n       CASE WHEN next_ts IS NULL THEN NULL ELSE sleep_level END AS \"Stage\"\nFROM stages\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1420,9 +1420,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM monitoring\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM monitoring\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM monitoring\nWHERE timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp AS time, heart_rate AS \"HR\"\nFROM monitoring\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp BETWEEN\n  (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  AND heart_rate IS NOT NULL\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1518,9 +1518,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT stress_level_time AS time, stress_level_value AS \"Stress\"\nFROM stress_level\nWHERE stress_level_value > 0\n  AND stress_level_time BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY stress_level_time;",
+          "queryText": "SELECT stress_level_time AS time, stress_level_value AS \"Stress\"\nFROM stress_level\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND stress_level_value > 0\n  AND stress_level_time BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY stress_level_time;",
           "queryType": "",
-          "rawQueryText": "SELECT stress_level_time AS time, stress_level_value AS \"Stress\"\nFROM stress_level\nWHERE stress_level_value > 0\n  AND stress_level_time BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY stress_level_time;",
+          "rawQueryText": "SELECT stress_level_time AS time, stress_level_value AS \"Stress\"\nFROM stress_level\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND stress_level_value > 0\n  AND stress_level_time BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY stress_level_time;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1603,9 +1603,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, respiration_rate AS \"Resp\"\nFROM respiration_rate\nWHERE respiration_rate > 0\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp AS time, respiration_rate AS \"Resp\"\nFROM respiration_rate\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND respiration_rate > 0\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, respiration_rate AS \"Resp\"\nFROM respiration_rate\nWHERE respiration_rate > 0\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp AS time, respiration_rate AS \"Resp\"\nFROM respiration_rate\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND respiration_rate > 0\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1696,9 +1696,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, reading_spo2 AS \"SpO2\"\nFROM spo2_data\nWHERE reading_spo2 IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp AS time, reading_spo2 AS \"SpO2\"\nFROM spo2_data\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND reading_spo2 IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, reading_spo2 AS \"SpO2\"\nFROM spo2_data\nWHERE reading_spo2 IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp AS time, reading_spo2 AS \"SpO2\"\nFROM spo2_data\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND reading_spo2 IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1781,9 +1781,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, value AS \"HRV\"\nFROM hrv_value\nWHERE value IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp AS time, value AS \"HRV\"\nFROM hrv_value\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND value IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, value AS \"HRV\"\nFROM hrv_value\nWHERE value IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp AS time, value AS \"HRV\"\nFROM hrv_value\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND value IS NOT NULL\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1875,9 +1875,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM body_battery_v\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM body_battery_v\nWHERE '$device' IN ('*', device)\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM body_battery_v\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp AS time, level AS \"Body Battery\"\nFROM body_battery_v\nWHERE '$device' IN ('*', device)\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1960,9 +1960,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp AS time, deviation AS \"Skin Temp\"\nFROM skin_temp_sample\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp AS time, deviation AS \"Skin Temp\"\nFROM skin_temp_sample\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp AS time, deviation AS \"Skin Temp\"\nFROM skin_temp_sample\nWHERE timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day')\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp AS time, deviation AS \"Skin Temp\"\nFROM skin_temp_sample\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND timestamp BETWEEN\n    (SELECT sleep_start FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n    AND (SELECT sleep_end FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1986,19 +1986,44 @@
   "templating": {
     "list": [
       {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT device AS __text, device AS __value\nFROM device_v\nWHERE import_id IN (\n  SELECT import_id FROM session\n  UNION SELECT import_id FROM monitoring\n  UNION SELECT import_id FROM sleep_level\n  UNION SELECT import_id FROM stress_level\n)\nGROUP BY device\nORDER BY MAX(import_id) DESC;",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Device",
+        "multi": false,
+        "name": "device",
+        "options": [],
+        "query": "SELECT device AS __text, device AS __value\nFROM device_v\nWHERE import_id IN (\n  SELECT import_id FROM session\n  UNION SELECT import_id FROM monitoring\n  UNION SELECT import_id FROM sleep_level\n  UNION SELECT import_id FROM stress_level\n)\nGROUP BY device\nORDER BY MAX(import_id) DESC;",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query",
+        "allValue": "*"
+      },
+      {
         "current": {},
         "datasource": {
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT DISTINCT local_day AS __text, local_day AS __value\nFROM sleep_assessment_v\nWHERE local_day IS NOT NULL\nORDER BY 1 DESC;",
+        "definition": "SELECT DISTINCT local_day AS __text, local_day AS __value\nFROM sleep_assessment_v\nWHERE local_day IS NOT NULL\n  AND device = '$device'\nORDER BY 1 DESC;",
         "hide": 0,
         "includeAll": false,
         "label": "Day",
         "multi": false,
         "name": "day",
         "options": [],
-        "query": "SELECT DISTINCT local_day AS __text, local_day AS __value\nFROM sleep_assessment_v\nWHERE local_day IS NOT NULL\nORDER BY 1 DESC;",
+        "query": "SELECT DISTINCT local_day AS __text, local_day AS __value\nFROM sleep_assessment_v\nWHERE local_day IS NOT NULL\n  AND device = '$device'\nORDER BY 1 DESC;",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,

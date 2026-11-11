@@ -124,9 +124,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT total_distance_km as \"Distance\"\nFROM daily_steps_v\nWHERE day = '$day';",
+          "queryText": "SELECT total_distance_km as \"Distance\"\nFROM daily_steps_v\nWHERE device = '$device'\n  AND day = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT total_distance_km as \"Distance\"\nFROM daily_steps_v\nWHERE day = '$day';",
+          "rawQueryText": "SELECT total_distance_km as \"Distance\"\nFROM daily_steps_v\nWHERE device = '$device'\n  AND day = '$day';",
           "refId": "A"
         }
       ],
@@ -188,9 +188,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT total_steps as \"Steps\"\nFROM daily_steps_v\nWHERE day = '$day';",
+          "queryText": "SELECT total_steps as \"Steps\"\nFROM daily_steps_v\nWHERE device = '$device'\n  AND day = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT total_steps as \"Steps\"\nFROM daily_steps_v\nWHERE day = '$day';",
+          "rawQueryText": "SELECT total_steps as \"Steps\"\nFROM daily_steps_v\nWHERE device = '$device'\n  AND day = '$day';",
           "refId": "A"
         }
       ],
@@ -264,9 +264,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT avg_stress as \"Avg Stress\"\nFROM daily_stress_v\nWHERE day = '$day';",
+          "queryText": "SELECT avg_stress as \"Avg Stress\"\nFROM daily_stress_v\nWHERE device = '$device'\n  AND day = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT avg_stress as \"Avg Stress\"\nFROM daily_stress_v\nWHERE day = '$day';",
+          "rawQueryText": "SELECT avg_stress as \"Avg Stress\"\nFROM daily_stress_v\nWHERE device = '$device'\n  AND day = '$day';",
           "refId": "A"
         }
       ],
@@ -340,9 +340,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE day = '$day';",
+          "queryText": "SELECT max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE device = '$device'\n  AND day = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE day = '$day';",
+          "rawQueryText": "SELECT max_stress as \"Max Stress\"\nFROM daily_stress_v\nWHERE device = '$device'\n  AND day = '$day';",
           "refId": "A"
         }
       ],
@@ -413,9 +413,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COALESCE(current_day_resting_hr, resting_hr) as \"Resting HR\"\nFROM daily_resting_hr_v\nWHERE day = '$day';",
+          "queryText": "SELECT COALESCE(current_day_resting_hr, resting_hr) as \"Resting HR\"\nFROM daily_resting_hr_v\nWHERE device = '$device'\n  AND day = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT COALESCE(current_day_resting_hr, resting_hr) as \"Resting HR\"\nFROM daily_resting_hr_v\nWHERE day = '$day';",
+          "rawQueryText": "SELECT COALESCE(current_day_resting_hr, resting_hr) as \"Resting HR\"\nFROM daily_resting_hr_v\nWHERE device = '$device'\n  AND day = '$day';",
           "refId": "A"
         }
       ],
@@ -476,9 +476,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT COUNT(*) as \"Naps\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day';",
           "refId": "A"
         }
       ],
@@ -541,9 +541,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Nap Time\"\nFROM nap_event_v\nWHERE local_day = '$day';",
+          "queryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Nap Time\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Nap Time\"\nFROM nap_event_v\nWHERE local_day = '$day';",
+          "rawQueryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Nap Time\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day';",
           "refId": "A"
         }
       ],
@@ -649,9 +649,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT stress_level_time as time,\n  stress_level_value as \"Stress\"\nFROM stress_level\nWHERE stress_level_value > 0\n  AND stress_level_time >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND stress_level_time < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY stress_level_time;",
+          "queryText": "SELECT stress_level_time as time,\n  stress_level_value as \"Stress\"\nFROM stress_level\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND stress_level_value > 0\n  AND stress_level_time >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND stress_level_time < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY stress_level_time;",
           "queryType": "",
-          "rawQueryText": "SELECT stress_level_time as time,\n  stress_level_value as \"Stress\"\nFROM stress_level\nWHERE stress_level_value > 0\n  AND stress_level_time >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND stress_level_time < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY stress_level_time;",
+          "rawQueryText": "SELECT stress_level_time as time,\n  stress_level_value as \"Stress\"\nFROM stress_level\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND stress_level_value > 0\n  AND stress_level_time >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND stress_level_time < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY stress_level_time;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -743,9 +743,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT timestamp as time,\n  level as \"Body Battery\"\nFROM body_battery_v\nWHERE timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY timestamp;",
+          "queryText": "SELECT timestamp as time,\n  level as \"Body Battery\"\nFROM body_battery_v\nWHERE '$device' IN ('*', device)\n  AND timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT timestamp as time,\n  level as \"Body Battery\"\nFROM body_battery_v\nWHERE timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY timestamp;",
+          "rawQueryText": "SELECT timestamp as time,\n  level as \"Body Battery\"\nFROM body_battery_v\nWHERE '$device' IN ('*', device)\n  AND timestamp >= (SELECT start_ts FROM local_day_v WHERE day = '$day')\n  AND timestamp < (SELECT end_ts FROM local_day_v WHERE day = '$day')\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -854,9 +854,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time as \"Duration\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE local_day = '$day'\nORDER BY local_start_time DESC;",
+          "queryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time as \"Duration\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day'\nORDER BY local_start_time DESC;",
           "queryType": "",
-          "rawQueryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time as \"Duration\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE local_day = '$day'\nORDER BY local_start_time DESC;",
+          "rawQueryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  COALESCE(sport, 'unknown') as \"Sport\",\n  COALESCE(sub_sport, '') as \"Sub-sport\",\n  total_distance / 1000.0 as \"Distance (km)\",\n  total_elapsed_time as \"Duration\",\n  avg_heart_rate as \"Avg HR\",\n  total_calories as \"Calories\"\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day'\nORDER BY local_start_time DESC;",
           "refId": "A"
         }
       ],
@@ -932,9 +932,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  nap_duration_minutes * 60 as \"Duration\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE local_day = '$day'\nORDER BY start_time;",
+          "queryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  nap_duration_minutes * 60 as \"Duration\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day'\nORDER BY start_time;",
           "queryType": "",
-          "rawQueryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  nap_duration_minutes * 60 as \"Duration\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE local_day = '$day'\nORDER BY start_time;",
+          "rawQueryText": "SELECT time(local_start_time, 'unixepoch') as \"Start\",\n  nap_duration_minutes * 60 as \"Duration\",\n  feedback as \"Feedback\",\n  source as \"Source\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day'\nORDER BY start_time;",
           "refId": "A"
         }
       ],
@@ -952,19 +952,44 @@
   "templating": {
     "list": [
       {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "sqlite-datasource"
+        },
+        "definition": "SELECT device AS __text, device AS __value\nFROM device_v\nWHERE import_id IN (\n  SELECT import_id FROM session\n  UNION SELECT import_id FROM monitoring\n  UNION SELECT import_id FROM sleep_level\n  UNION SELECT import_id FROM stress_level\n)\nGROUP BY device\nORDER BY MAX(import_id) DESC;",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Device",
+        "multi": false,
+        "name": "device",
+        "options": [],
+        "query": "SELECT device AS __text, device AS __value\nFROM device_v\nWHERE import_id IN (\n  SELECT import_id FROM session\n  UNION SELECT import_id FROM monitoring\n  UNION SELECT import_id FROM sleep_level\n  UNION SELECT import_id FROM stress_level\n)\nGROUP BY device\nORDER BY MAX(import_id) DESC;",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query",
+        "allValue": "*"
+      },
+      {
         "current": {},
         "datasource": {
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT d.day AS __text, d.day AS __value\nFROM local_day_v d\nWHERE EXISTS (SELECT 1 FROM stress_level s\n              WHERE s.stress_level_time >= d.start_ts AND s.stress_level_time < d.end_ts)\n   OR EXISTS (SELECT 1 FROM monitoring m\n              WHERE m.timestamp >= d.start_ts AND m.timestamp < d.end_ts)\nORDER BY d.day DESC;",
+        "definition": "SELECT d.day AS __text, d.day AS __value\nFROM local_day_v d\nWHERE EXISTS (SELECT 1 FROM stress_level s\n              WHERE s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n                AND s.stress_level_time >= d.start_ts AND s.stress_level_time < d.end_ts)\n   OR EXISTS (SELECT 1 FROM monitoring m\n              WHERE m.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n                AND m.timestamp >= d.start_ts AND m.timestamp < d.end_ts)\nORDER BY d.day DESC;",
         "hide": 0,
         "includeAll": false,
         "label": "Day",
         "multi": false,
         "name": "day",
         "options": [],
-        "query": "SELECT d.day AS __text, d.day AS __value\nFROM local_day_v d\nWHERE EXISTS (SELECT 1 FROM stress_level s\n              WHERE s.stress_level_time >= d.start_ts AND s.stress_level_time < d.end_ts)\n   OR EXISTS (SELECT 1 FROM monitoring m\n              WHERE m.timestamp >= d.start_ts AND m.timestamp < d.end_ts)\nORDER BY d.day DESC;",
+        "query": "SELECT d.day AS __text, d.day AS __value\nFROM local_day_v d\nWHERE EXISTS (SELECT 1 FROM stress_level s\n              WHERE s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n                AND s.stress_level_time >= d.start_ts AND s.stress_level_time < d.end_ts)\n   OR EXISTS (SELECT 1 FROM monitoring m\n              WHERE m.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n                AND m.timestamp >= d.start_ts AND m.timestamp < d.end_ts)\nORDER BY d.day DESC;",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,

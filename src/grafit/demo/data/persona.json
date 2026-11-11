@@ -6,6 +6,21 @@
     "serial_number": 3141592653,
     "software_version": 1618
   },
+  "legacy_device": {
+    "manufacturer": "garmin",
+    "garmin_product": "fr235",
+    "serial_number": 2718281828,
+    "software_version": 720,
+    "omits": [
+      "body_battery",
+      "sleep_assessment",
+      "hrv_status",
+      "skin_temp",
+      "record_wellness",
+      "plane_spotting",
+      "locations"
+    ]
+  },
   "physiology": {
     "max_hr": 186,
     "lactate_threshold_hr": 165,

@@ -1,5 +1,5 @@
 import importlib.util
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -14,6 +14,8 @@ SAMPLE_FIT = FIXTURES_DIR / "sample.fit"
 DEMO_DAYS = 30
 DEMO_END = date(2026, 7, 20)
 DEMO_SEED = 20260101
+LEGACY_DAYS = 20
+LEGACY_END = DEMO_END - timedelta(days=DEMO_DAYS - 1) + timedelta(days=6)
 
 
 def _load_fixture_generator():
@@ -56,6 +58,24 @@ def demo_db(tmp_path_factory, demo_tree):
         result = import_directory(database, demo_tree)
         assert result.files_failed == 0, [r.error_message for r in result.results if r.failed]
         assert result.files_imported == result.files_processed
+        yield database
+
+
+@pytest.fixture(scope="session")
+def legacy_tree(tmp_path_factory):
+    dest = tmp_path_factory.mktemp("legacy-garmin")
+    generate(dest, days=LEGACY_DAYS, end_date=LEGACY_END, seed=DEMO_SEED, device="legacy_device")
+    return dest
+
+
+@pytest.fixture(scope="session")
+def two_device_db(tmp_path_factory, demo_tree, legacy_tree):
+    db_path = tmp_path_factory.mktemp("two-device-db") / "two-device.db"
+    with Database(db_path) as database:
+        database.init_schema()
+        for tree in (legacy_tree, demo_tree):
+            result = import_directory(database, tree)
+            assert result.files_failed == 0, [r.error_message for r in result.results if r.failed]
         yield database
 
 

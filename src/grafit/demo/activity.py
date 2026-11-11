@@ -166,6 +166,7 @@ def write(generator, plan, dest):
     writer.add("event", timestamp=start, event="timer", event_type="start")
 
     readiness = _stamina(samples, interval_s, physiology["max_hr"], plan.fitness)
+    wellness = generator.writes("record_wellness")
     for sample, ready in zip(samples, readiness, strict=True):
         cadence = int(sample["cadence"])
         when = start + timedelta(seconds=sample["elapsed"])
@@ -184,9 +185,15 @@ def write(generator, plan, dest):
             step_length=round(sample["step_length"], 1) if "step_length" in sample else None,
             grade=round(sample["grade"], 2),
             temperature=sample["temperature"],
-            wrist_heart_rate=sample["heart_rate"],
-            body_battery=round(plan.battery(when)),
-            **ready,
+            **(
+                dict(
+                    wrist_heart_rate=sample["heart_rate"],
+                    body_battery=round(plan.battery(when)),
+                    **ready,
+                )
+                if wellness
+                else {}
+            ),
         )
 
     laps = _lap_rows(

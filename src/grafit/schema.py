@@ -240,12 +240,24 @@ def _local_noon(day):
     return f"{noon} - {_utc_offset(noon)}"
 
 
+ALL_DEVICES = "*"
+
+
+# Both arms read `rows`, so SQLite materializes it; the daily views mark their `samples`
+# CTE NOT MATERIALIZED so that only the per-import aggregate is stored, not every sample.
+def _for_each_device(rows):
+    return f"""SELECT {rows}.*, d.device FROM {rows}
+  JOIN device_v d ON d.import_id = {rows}.import_id
+  UNION ALL
+  SELECT {rows}.*, '{ALL_DEVICES}' AS device FROM {rows}"""
+
+
 # The watch can log one night twice, a partial file and then the full one: keep the longest.
 def _longest_recording_of_night(start, end):
-    return f"""(n.local_day IS NULL OR n.import_id IN (
-  SELECT import_id FROM (
-    SELECT import_id, ROW_NUMBER() OVER (
-      PARTITION BY local_day ORDER BY {end} - {start} DESC, import_id DESC
+    return f"""(n.local_day IS NULL OR (n.device, n.import_id) IN (
+  SELECT device, import_id FROM (
+    SELECT device, import_id, ROW_NUMBER() OVER (
+      PARTITION BY local_day, device ORDER BY {end} - {start} DESC, import_id DESC
     ) AS night_rank
     FROM nights
   )
@@ -320,14 +332,24 @@ def generate_views():
     sleep_transitions = """SELECT sl.import_id, sl.timestamp, sl.sleep_level,
     LEAD(sl.timestamp) OVER (PARTITION BY sl.import_id ORDER BY sl.timestamp) AS next_ts
   FROM sleep_level sl"""
-    return f"""DROP VIEW IF EXISTS record_v;
+    return f"""DROP VIEW IF EXISTS device_v;
+CREATE VIEW device_v AS
+SELECT il.id AS import_id, il.file_id, fi.manufacturer,
+  COALESCE(fi.garmin_product, fi.favero_product, fi.product_name, CAST(fi.product AS TEXT)) AS product,
+  fi.serial_number,
+  COALESCE(COALESCE(fi.garmin_product, fi.favero_product, fi.product_name, CAST(fi.product AS TEXT)), fi.manufacturer, 'unknown')
+    || COALESCE(' ' || fi.serial_number, '') AS device
+FROM _import_log il
+LEFT JOIN file_id fi ON fi.id = (SELECT MIN(f.id) FROM file_id f WHERE f.import_id = il.id);
+
+DROP VIEW IF EXISTS record_v;
 CREATE VIEW record_v AS
 SELECT r.*, il.file_id FROM record r
 JOIN _import_log il ON r.import_id = il.id;
 
 DROP VIEW IF EXISTS session_v;
 CREATE VIEW session_v AS
-SELECT s.*, il.file_id,
+SELECT s.*, il.file_id, d.device,
   {session_offset} AS tz_offset_seconds,
   {session_start} + {session_offset} AS local_start_time,
   date({session_start} + {session_offset}, 'unixepoch') AS local_day,
@@ -371,7 +393,8 @@ SELECT s.*, il.file_id,
      AND wh.relativehumidity_pct IS NOT NULL
   ) AS weather_relativehumidity_pct
 FROM session s
-JOIN _import_log il ON s.import_id = il.id;
+JOIN _import_log il ON s.import_id = il.id
+JOIN device_v d ON d.import_id = s.import_id;
 
 DROP VIEW IF EXISTS lap_v;
 CREATE VIEW lap_v AS
@@ -400,11 +423,14 @@ base AS (
   LEFT JOIN sleep_level sl ON sa.import_id = sl.import_id
   GROUP BY sa.id
 ),
+keyed AS (
+  {_for_each_device("base")}
+),
 nights AS (
   SELECT b.*,
     {_utc_offset("b.sleep_end")} AS tz_offset_seconds,
     {_local_date("b.sleep_end")} AS local_day
-  FROM base b
+  FROM keyed b
 )
 SELECT n.* FROM nights n
 WHERE {_longest_recording_of_night("sleep_start", "sleep_end")};
@@ -440,68 +466,99 @@ FROM bounds;
 
 DROP VIEW IF EXISTS daily_steps_v;
 CREATE VIEW daily_steps_v AS
-WITH samples AS (
+WITH samples AS NOT MATERIALIZED (
   -- the watch writes each day's final counters at the next local midnight
-  SELECT {_local_date("timestamp", " - 1")} AS day,
+  SELECT import_id, {_local_date("timestamp", " - 1")} AS day,
     activity_type, distance, steps, active_calories
   FROM monitoring
   WHERE timestamp IS NOT NULL
     AND (distance IS NOT NULL OR steps IS NOT NULL OR active_calories IS NOT NULL)
 ),
-per_type AS (
-  SELECT day, activity_type,
+per_import AS (
+  SELECT day, import_id, activity_type,
     MAX(distance) AS dist, MAX(steps) AS steps, MAX(active_calories) AS active_calories
   FROM samples
-  GROUP BY day, activity_type
+  GROUP BY day, import_id, activity_type
+),
+keyed AS (
+  {_for_each_device("per_import")}
+),
+per_type AS (
+  SELECT day, device, activity_type,
+    MAX(dist) AS dist, MAX(steps) AS steps, MAX(active_calories) AS active_calories
+  FROM keyed
+  GROUP BY day, device, activity_type
 )
-SELECT day,
+SELECT day, device,
   {_local_noon("day")} AS day_timestamp,
   SUM(dist) / 1000.0 AS total_distance_km,
   SUM(dist) AS total_distance_m,
   SUM(steps) AS total_steps,
   SUM(active_calories) AS total_active_calories
 FROM per_type
-GROUP BY day;
+GROUP BY day, device;
 
 DROP VIEW IF EXISTS daily_stress_v;
 CREATE VIEW daily_stress_v AS
-WITH samples AS (
-  SELECT {_local_date("stress_level_time")} AS day, stress_level_value AS value
+WITH samples AS NOT MATERIALIZED (
+  SELECT import_id, {_local_date("stress_level_time")} AS day, stress_level_value AS value
   FROM stress_level
   WHERE stress_level_time IS NOT NULL
+),
+per_import AS (
+  SELECT day, import_id,
+    SUM(CASE WHEN value > 0 THEN value END) AS total,
+    MAX(CASE WHEN value > 0 THEN value END) AS peak,
+    COUNT(CASE WHEN value > 0 THEN 1 END) AS readings
+  FROM samples
+  GROUP BY day, import_id
+),
+keyed AS (
+  {_for_each_device("per_import")}
 )
-SELECT day,
-  {_local_noon("day")} AS day_timestamp,
-  AVG(CASE WHEN value > 0 THEN value END) AS avg_stress,
-  MAX(CASE WHEN value > 0 THEN value END) AS max_stress,
-  COUNT(CASE WHEN value > 0 THEN 1 END) AS readings
-FROM samples
-GROUP BY day;
+SELECT p.day, p.device,
+  {_local_noon("p.day")} AS day_timestamp,
+  SUM(p.total) * 1.0 / NULLIF(SUM(p.readings), 0) AS avg_stress,
+  MAX(p.peak) AS max_stress,
+  SUM(p.readings) AS readings
+FROM keyed p
+GROUP BY p.day, p.device;
 
 DROP VIEW IF EXISTS daily_resting_hr_v;
 CREATE VIEW daily_resting_hr_v AS
-WITH samples AS (
-  SELECT {_local_date("timestamp")} AS day,
+WITH samples AS NOT MATERIALIZED (
+  SELECT import_id, {_local_date("timestamp")} AS day,
     resting_heart_rate, current_day_resting_heart_rate
   FROM monitoring_hr_data
   WHERE timestamp IS NOT NULL AND resting_heart_rate IS NOT NULL
+),
+per_import AS (
+  SELECT day, import_id,
+    MIN(resting_heart_rate) AS resting_hr,
+    MIN(current_day_resting_heart_rate) AS current_day_resting_hr
+  FROM samples
+  GROUP BY day, import_id
+),
+keyed AS (
+  {_for_each_device("per_import")}
 )
-SELECT day,
-  {_local_noon("day")} AS day_timestamp,
-  MIN(resting_heart_rate) AS resting_hr,
-  MIN(current_day_resting_heart_rate) AS current_day_resting_hr
-FROM samples
-GROUP BY day;
+SELECT p.day, p.device,
+  {_local_noon("p.day")} AS day_timestamp,
+  MIN(p.resting_hr) AS resting_hr,
+  MIN(p.current_day_resting_hr) AS current_day_resting_hr
+FROM keyed p
+GROUP BY p.day, p.device;
 
 DROP VIEW IF EXISTS nap_event_v;
 CREATE VIEW nap_event_v AS
-SELECT ne.*, il.file_id,
+SELECT ne.*, il.file_id, d.device,
   (ne.end_time - ne.start_time) / 60.0 AS nap_duration_minutes,
   ne.start_time + {nap_start_offset} AS local_start_time,
   ne.end_time + {nap_end_offset} AS local_end_time,
   date(ne.start_time + {nap_start_offset}, 'unixepoch') AS local_day
 FROM nap_event ne
 JOIN _import_log il ON ne.import_id = il.id
+JOIN device_v d ON d.import_id = ne.import_id
 WHERE ne.start_time IS NOT NULL AND ne.end_time IS NOT NULL;
 
 DROP VIEW IF EXISTS sleep_stage_totals_v;
@@ -522,42 +579,58 @@ totals AS (
   WHERE t.next_ts IS NOT NULL
   GROUP BY t.import_id, il.file_id
 ),
+keyed AS (
+  {_for_each_device("totals")}
+),
 nights AS (
-  SELECT totals.*, woke.at AS woke_at, {_local_date("woke.at")} AS local_day
-  FROM totals
+  SELECT k.*, woke.at AS woke_at, {_local_date("woke.at")} AS local_day
+  FROM keyed k
   JOIN (
     SELECT import_id, MAX(timestamp) AS at FROM sleep_level GROUP BY import_id
-  ) woke ON woke.import_id = totals.import_id
+  ) woke ON woke.import_id = k.import_id
 )
 SELECT n.import_id, n.file_id, n.sleep_start, n.sleep_end,
-  n.deep_minutes, n.light_minutes, n.rem_minutes, n.awake_minutes, n.local_day
+  n.deep_minutes, n.light_minutes, n.rem_minutes, n.awake_minutes, n.local_day, n.device
 FROM nights n
 WHERE {_longest_recording_of_night("sleep_start", "woke_at")};
 
 DROP VIEW IF EXISTS body_battery_v;
 CREATE VIEW body_battery_v AS
-SELECT sl.import_id, il.file_id,
+SELECT sl.import_id, il.file_id, d.device,
   sl.stress_level_time AS timestamp,
   sl.body_battery AS level
 FROM stress_level sl
 JOIN _import_log il ON sl.import_id = il.id
+JOIN device_v d ON d.import_id = sl.import_id
 WHERE sl.stress_level_time IS NOT NULL AND sl.body_battery IS NOT NULL;
 
 DROP VIEW IF EXISTS daily_body_battery_v;
 CREATE VIEW daily_body_battery_v AS
-WITH samples AS (
-  SELECT {_local_date("stress_level_time")} AS day, body_battery
+WITH samples AS NOT MATERIALIZED (
+  SELECT import_id, {_local_date("stress_level_time")} AS day, body_battery
   FROM stress_level
   WHERE stress_level_time IS NOT NULL AND body_battery IS NOT NULL
+),
+per_import AS (
+  SELECT day, import_id,
+    MIN(body_battery) AS low,
+    MAX(body_battery) AS high,
+    SUM(body_battery) AS total,
+    COUNT(body_battery) AS readings
+  FROM samples
+  GROUP BY day, import_id
+),
+keyed AS (
+  {_for_each_device("per_import")}
 )
-SELECT day,
-  {_local_noon("day")} AS day_timestamp,
-  MIN(body_battery) AS min_body_battery,
-  MAX(body_battery) AS max_body_battery,
-  AVG(body_battery) AS avg_body_battery,
-  COUNT(body_battery) AS readings
-FROM samples
-GROUP BY day;
+SELECT p.day, p.device,
+  {_local_noon("p.day")} AS day_timestamp,
+  MIN(p.low) AS min_body_battery,
+  MAX(p.high) AS max_body_battery,
+  SUM(p.total) * 1.0 / SUM(p.readings) AS avg_body_battery,
+  SUM(p.readings) AS readings
+FROM keyed p
+GROUP BY p.day, p.device;
 
 DROP VIEW IF EXISTS plane_sighting_v;
 CREATE VIEW plane_sighting_v AS

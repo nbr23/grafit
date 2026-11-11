@@ -368,9 +368,11 @@ class DayPlan:
 
 
 class DemoDataGenerator:
-    def __init__(self, seed=20260101, end_date=None, days=365):
+    def __init__(self, seed=20260101, end_date=None, days=365, device="device"):
         self.seed = seed
         self.persona = _load("persona.json")
+        self.device = self.persona[device]
+        self.omits = frozenset(self.device.get("omits", ()))
         self.routes = {spec["name"]: Route(spec) for spec in _load("routes.json")["routes"]}
         self.end_date = end_date or (datetime.now(UTC).date() - timedelta(days=1))
         self.days = days
@@ -423,8 +425,11 @@ class DemoDataGenerator:
             day += timedelta(days=rng.randint(low, high))
         return days
 
+    def writes(self, output):
+        return output not in self.omits
+
     def add_file_id(self, writer, file_type, created):
-        device = self.persona["device"]
+        device = self.device
         writer.add(
             "file_id",
             type=file_type,
@@ -471,7 +476,7 @@ class DemoDataGenerator:
             stress = {
                 "stress_level_time": when,
                 "stress_level_value": value,
-                "body_battery": round(plan.battery(when)),
+                "body_battery": round(plan.battery(when)) if self.writes("body_battery") else None,
             }
             yield when, "stress_level", "stress_level", stress
 
@@ -579,14 +584,15 @@ class DemoDataGenerator:
             writer.add("sleep_level", timestamp=when, sleep_level=level)
         writer.add("event", timestamp=plan.sleep_end, event=74, event_type="stop")
 
-        sleep_stress = [value for when, value in plan.stress if plan.asleep(when) and value > 0]
-        writer.add(
-            "sleep_assessment",
-            average_stress_during_sleep=round(
-                sum(sleep_stress) / len(sleep_stress) if sleep_stress else plan.sleep_stress, 2
-            ),
-            **plan.sleep_scores,
-        )
+        if self.writes("sleep_assessment"):
+            sleep_stress = [value for when, value in plan.stress if plan.asleep(when) and value > 0]
+            writer.add(
+                "sleep_assessment",
+                average_stress_during_sleep=round(
+                    sum(sleep_stress) / len(sleep_stress) if sleep_stress else plan.sleep_stress, 2
+                ),
+                **plan.sleep_scores,
+            )
 
         if plan.nap:
             offset_minutes = plan.tz_offset // 60
@@ -824,17 +830,21 @@ class DemoDataGenerator:
     def generate(self, dest):
         dest = Path(dest)
         written = []
-        sessions = self.spotting_days()
-        one_off_day = self.one_off_sighting_day(sessions)
-        spotting = set(sessions) | {one_off_day}
+        spotting, one_off_day = set(), None
+        if self.writes("plane_spotting"):
+            sessions = self.spotting_days()
+            one_off_day = self.one_off_sighting_day(sessions)
+            spotting = set(sessions) | {one_off_day}
         previous = DayPlan(self, self.start_date - timedelta(days=1))
         for offset in range(self.days):
             day = self.start_date + timedelta(days=offset)
             plan = DayPlan(self, day)
             written.append(self.write_sleep(plan, dest))
             written.append(self.write_monitor(previous, plan, dest))
-            written.append(self.write_hrv(plan, dest))
-            written.append(self.write_skin_temp(plan, dest))
+            if self.writes("hrv_status"):
+                written.append(self.write_hrv(plan, dest))
+            if self.writes("skin_temp"):
+                written.append(self.write_skin_temp(plan, dest))
             if plan.activity:
                 written.append(self.write_activity(plan, dest))
             if day in spotting:
@@ -843,7 +853,8 @@ class DemoDataGenerator:
                 )
                 written.append(self.write_plane_spotting(day, dest, one_off=one_off))
             previous = plan
-        written.append(self.write_locations(dest))
+        if self.writes("locations"):
+            written.append(self.write_locations(dest))
         return written
 
 
@@ -935,6 +946,6 @@ def _write(path, writer):
     path.write_bytes(writer.build())
 
 
-def generate(dest, *, days=365, end_date=None, seed=20260101):
+def generate(dest, *, days=365, end_date=None, seed=20260101, device="device"):
     """Write the FIT tree to `dest` and return the paths written."""
-    return DemoDataGenerator(seed=seed, end_date=end_date, days=days).generate(dest)
+    return DemoDataGenerator(seed=seed, end_date=end_date, days=days, device=device).generate(dest)

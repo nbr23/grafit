@@ -134,21 +134,28 @@ def test_records_stay_in_los_angeles(demo_db):
 
 
 def test_daily_wellness_is_plausible(demo_db):
-    steps = demo_db.conn.execute("SELECT total_steps FROM daily_steps_v").fetchall()
+    steps = demo_db.conn.execute(
+        "SELECT total_steps FROM daily_steps_v WHERE device = '*'"
+    ).fetchall()
     assert len(steps) >= DEMO_DAYS - 1
     assert all(2000 < row["total_steps"] < 40000 for row in steps)
 
-    battery = demo_db.conn.execute("SELECT * FROM daily_body_battery_v").fetchall()
+    battery = demo_db.conn.execute(
+        "SELECT * FROM daily_body_battery_v WHERE device = '*'"
+    ).fetchall()
     assert all(0 < row["min_body_battery"] < row["max_body_battery"] <= 100 for row in battery)
 
     sleep = demo_db.conn.execute(
         "SELECT sleep_hours, overall_sleep_score, awakenings_count FROM sleep_assessment_v"
+        " WHERE device = '*'"
     ).fetchall()
     assert len(sleep) == DEMO_DAYS
     assert all(5 < row["sleep_hours"] < 10 for row in sleep)
     assert all(20 <= row["overall_sleep_score"] <= 99 for row in sleep)
 
-    stages = demo_db.conn.execute("SELECT * FROM sleep_stage_totals_v").fetchall()
+    stages = demo_db.conn.execute(
+        "SELECT * FROM sleep_stage_totals_v WHERE device = '*'"
+    ).fetchall()
     assert all(20 < row["deep_minutes"] < 150 for row in stages)
     assert all(row["light_minutes"] > row["deep_minutes"] for row in stages)
     assert all(30 < row["rem_minutes"] < 180 for row in stages)
@@ -195,6 +202,7 @@ def test_every_night_has_overnight_heart_rate(demo_db):
         FROM sleep_assessment_v sa
         LEFT JOIN monitoring m
           ON m.heart_rate IS NOT NULL AND m.timestamp BETWEEN sa.sleep_start AND sa.sleep_end
+        WHERE sa.device = '*'
         GROUP BY sa.id
         """).fetchall()
     assert len(nights) == DEMO_DAYS
@@ -208,6 +216,7 @@ def test_every_night_has_skin_temperature_samples(demo_db):
         SELECT COUNT(st.deviation) AS samples, AVG(st.deviation) AS mean
         FROM sleep_assessment_v sa
         LEFT JOIN skin_temp_sample st ON st.timestamp BETWEEN sa.sleep_start AND sa.sleep_end
+        WHERE sa.device = '*'
         GROUP BY sa.id
         """).fetchall()
     assert len(nights) == DEMO_DAYS
@@ -263,7 +272,9 @@ def test_daily_steps_follow_the_local_day(demo_db):
         """).fetchall()
     daily = {
         row["day"]: row["total_steps"]
-        for row in demo_db.conn.execute("SELECT day, total_steps FROM daily_steps_v")
+        for row in demo_db.conn.execute(
+            "SELECT day, total_steps FROM daily_steps_v WHERE device = '*'"
+        )
     }
     assert len(totals) == DEMO_DAYS
     for total in totals:
@@ -273,7 +284,9 @@ def test_daily_steps_follow_the_local_day(demo_db):
 def test_sleep_and_sessions_fall_on_the_local_day(demo_db):
     nights = [
         row["local_day"]
-        for row in demo_db.conn.execute("SELECT local_day FROM sleep_assessment_v ORDER BY 1")
+        for row in demo_db.conn.execute(
+            "SELECT local_day FROM sleep_assessment_v WHERE device = '*' ORDER BY 1"
+        )
     ]
     first = DEMO_END - timedelta(days=DEMO_DAYS - 1)
     assert nights == [(first + timedelta(days=n)).isoformat() for n in range(DEMO_DAYS)]

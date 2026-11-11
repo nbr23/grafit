@@ -131,8 +131,11 @@ def test_a_night_recorded_twice_keeps_the_longer_recording(db):
             ],
         )
     for view in ("sleep_assessment_v", "sleep_stage_totals_v"):
-        rows = db.conn.execute(f"SELECT local_day, file_id FROM {view}").fetchall()
-        assert [tuple(row) for row in rows] == [("2024-01-20", "full")]
+        rows = db.conn.execute(f"SELECT device, local_day, file_id FROM {view} ORDER BY device")
+        assert [tuple(row) for row in rows] == [
+            ("*", "2024-01-20", "full"),
+            ("unknown", "2024-01-20", "full"),
+        ]
 
 
 def test_naps_prefer_their_own_timezone_offset(db):
