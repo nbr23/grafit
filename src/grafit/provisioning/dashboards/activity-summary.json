@@ -111,9 +111,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT strftime('%H:%M', local_start_time, 'unixepoch') as start_time\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT strftime('%H:%M', local_start_time, 'unixepoch') as start_time\nFROM session_v\nWHERE id = '$activity';",
           "queryType": "table",
-          "rawQueryText": "SELECT strftime('%H:%M', local_start_time, 'unixepoch') as start_time\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT strftime('%H:%M', local_start_time, 'unixepoch') as start_time\nFROM session_v\nWHERE id = '$activity';",
           "refId": "A"
         }
       ],
@@ -174,9 +174,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT strftime('%H:%M', local_start_time + total_elapsed_time, 'unixepoch') as end_time\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT strftime('%H:%M', local_start_time + total_elapsed_time, 'unixepoch') as end_time\nFROM session_v\nWHERE id = '$activity';",
           "queryType": "table",
-          "rawQueryText": "SELECT strftime('%H:%M', local_start_time + total_elapsed_time, 'unixepoch') as end_time\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT strftime('%H:%M', local_start_time + total_elapsed_time, 'unixepoch') as end_time\nFROM session_v\nWHERE id = '$activity';",
           "refId": "A"
         }
       ],
@@ -238,9 +238,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(total_elapsed_time AS REAL) as duration\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  CAST(total_elapsed_time AS REAL) as duration\nFROM session_v \nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(total_elapsed_time AS REAL) as duration\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  CAST(total_elapsed_time AS REAL) as duration\nFROM session_v \nWHERE id = '$activity';",
           "refId": "A"
         }
       ],
@@ -302,9 +302,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(total_distance AS REAL) / 1000 as distance_km\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  CAST(total_distance AS REAL) / 1000 as distance_km\nFROM session_v \nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(total_distance AS REAL) / 1000 as distance_km\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  CAST(total_distance AS REAL) / 1000 as distance_km\nFROM session_v \nWHERE id = '$activity';",
           "refId": "A"
         }
       ],
@@ -366,9 +366,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  weather_temperature_c as temp\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  weather_temperature_c as temp\nFROM session_v \nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT \n  weather_temperature_c as temp\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  weather_temperature_c as temp\nFROM session_v \nWHERE id = '$activity';",
           "refId": "A"
         }
       ],
@@ -430,9 +430,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  avg_heart_rate as avg_hr\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  avg_heart_rate as avg_hr\nFROM session_v \nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT \n  avg_heart_rate as avg_hr\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  avg_heart_rate as avg_hr\nFROM session_v \nWHERE id = '$activity';",
           "refId": "A"
         }
       ],
@@ -494,9 +494,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(enhanced_max_speed AS REAL) * 3.6 as max_speed_kmh\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  CAST(enhanced_max_speed AS REAL) * 3.6 as max_speed_kmh\nFROM session_v \nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(enhanced_max_speed AS REAL) * 3.6 as max_speed_kmh\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  CAST(enhanced_max_speed AS REAL) * 3.6 as max_speed_kmh\nFROM session_v \nWHERE id = '$activity';",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -562,9 +562,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(enhanced_avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT \n  CAST(enhanced_avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session_v \nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(enhanced_avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT \n  CAST(enhanced_avg_speed AS REAL) * 3.6 as avg_speed_kmh\nFROM session_v \nWHERE id = '$activity';",
           "refId": "A"
         }
       ],
@@ -625,9 +625,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CAST(total_calories AS int)\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT CAST(total_calories AS int)\nFROM session_v \nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT CAST(total_calories AS int)\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT CAST(total_calories AS int)\nFROM session_v \nWHERE id = '$activity';",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -693,9 +693,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CAST(total_ascent AS REAL) as total_ascent\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT CAST(total_ascent AS REAL) as total_ascent\nFROM session_v \nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT CAST(total_ascent AS REAL) as total_ascent\nFROM session_v \nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT CAST(total_ascent AS REAL) as total_ascent\nFROM session_v \nWHERE id = '$activity';",
           "refId": "A"
         }
       ],
@@ -796,9 +796,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record_v \nWHERE file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record_v \nWHERE file_id = '$activity'\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  CAST(position_lat AS REAL) / 11930465 as position_lat,\n  CAST(position_long AS REAL) / 11930465 as position_long,\n  CAST(enhanced_altitude AS REAL) as enhanced_altitude,\n  heart_rate,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh,\n  timestamp\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND position_lat IS NOT NULL \n  AND position_long IS NOT NULL\n  AND position_lat != ''\n  AND position_long != ''\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -870,7 +870,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 28
       },
       "id": 6,
       "options": {
@@ -891,9 +891,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record_v \nWHERE file_id = '$activity'\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record_v \nWHERE file_id = '$activity'\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  CAST(enhanced_altitude AS REAL) as elevation\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND enhanced_altitude IS NOT NULL\n  AND enhanced_altitude != ''\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -965,7 +965,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 36
       },
       "id": 7,
       "options": {
@@ -986,9 +986,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  heart_rate\nFROM record_v \nWHERE file_id = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  heart_rate\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  heart_rate\nFROM record_v \nWHERE file_id = '$activity'\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  heart_rate\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND heart_rate IS NOT NULL\n  AND heart_rate > 0\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1060,7 +1060,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 44
       },
       "id": 8,
       "options": {
@@ -1081,9 +1081,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh\nFROM record_v \nWHERE file_id = '$activity'\n  AND enhanced_speed IS NOT NULL\n  AND enhanced_speed != ''\n  AND CAST(enhanced_speed AS REAL) > 0\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND enhanced_speed IS NOT NULL\n  AND enhanced_speed != ''\n  AND CAST(enhanced_speed AS REAL) > 0\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh\nFROM record_v \nWHERE file_id = '$activity'\n  AND enhanced_speed IS NOT NULL\n  AND enhanced_speed != ''\n  AND CAST(enhanced_speed AS REAL) > 0\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  CAST(enhanced_speed AS REAL) * 3.6 as speed_kmh\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND enhanced_speed IS NOT NULL\n  AND enhanced_speed != ''\n  AND CAST(enhanced_speed AS REAL) > 0\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1161,7 +1161,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 52
       },
       "id": 14,
       "options": {
@@ -1184,9 +1184,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0))\n    * CASE WHEN (SELECT sport FROM session_v WHERE file_id = '$activity' LIMIT 1)\n        IN ('running', 'walking', 'hiking') THEN 2 ELSE 1 END as cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0))\n    * CASE WHEN leg.sport\n        IN ('running', 'walking', 'hiking') THEN 2 ELSE 1 END as cadence\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\nORDER BY timestamp;",
           "queryType": "table",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0))\n    * CASE WHEN (SELECT sport FROM session_v WHERE file_id = '$activity' LIMIT 1)\n        IN ('running', 'walking', 'hiking') THEN 2 ELSE 1 END as cadence\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  (cadence + COALESCE(fractional_cadence, 0))\n    * CASE WHEN leg.sport\n        IN ('running', 'walking', 'hiking') THEN 2 ELSE 1 END as cadence\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1264,7 +1264,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 60
       },
       "id": 15,
       "options": {
@@ -1287,9 +1287,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  CAST(power as INTEGER) as power\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  CAST(power as INTEGER) as power\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\nORDER BY timestamp;",
           "queryType": "table",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  CAST(power as INTEGER) as power\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  CAST(power as INTEGER) as power\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1367,7 +1367,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 63
+        "y": 68
       },
       "id": 16,
       "options": {
@@ -1390,9 +1390,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  CAST(step_length AS REAL) as step_length\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  CAST(step_length AS REAL) as step_length\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\nORDER BY timestamp;",
           "queryType": "table",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  CAST(step_length AS REAL) as step_length\nFROM record_v \nWHERE file_id = '$activity'\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  CAST(step_length AS REAL) as step_length\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1466,7 +1466,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 71
+        "y": 76
       },
       "id": 18,
       "options": {
@@ -1489,9 +1489,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  wh.hour_timestamp as time,\n  wh.temperature_c as temperature\nFROM weather_hourly wh\nJOIN session s ON s.import_id = wh.import_id\nJOIN _import_log il ON il.id = s.import_id\nWHERE il.file_id = '$activity'\nORDER BY wh.hour_timestamp;",
+          "queryText": "SELECT \n  wh.hour_timestamp as time,\n  wh.temperature_c as temperature\nFROM weather_hourly wh\nJOIN session_v s ON s.import_id = wh.import_id\nWHERE s.id = '$activity'\n  AND wh.hour_timestamp + 3600 > s.leg_start\n  AND wh.hour_timestamp < s.leg_end\nORDER BY wh.hour_timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  wh.hour_timestamp as time,\n  wh.temperature_c as temperature\nFROM weather_hourly wh\nJOIN session s ON s.import_id = wh.import_id\nJOIN _import_log il ON il.id = s.import_id\nWHERE il.file_id = '$activity'\nORDER BY wh.hour_timestamp;",
+          "rawQueryText": "SELECT \n  wh.hour_timestamp as time,\n  wh.temperature_c as temperature\nFROM weather_hourly wh\nJOIN session_v s ON s.import_id = wh.import_id\nWHERE s.id = '$activity'\n  AND wh.hour_timestamp + 3600 > s.leg_start\n  AND wh.hour_timestamp < s.leg_end\nORDER BY wh.hour_timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1570,9 +1570,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CAST(total_training_effect AS REAL) as aerobic_te\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT CAST(total_training_effect AS REAL) as aerobic_te\nFROM session_v\nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT CAST(total_training_effect AS REAL) as aerobic_te\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT CAST(total_training_effect AS REAL) as aerobic_te\nFROM session_v\nWHERE id = '$activity';",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1650,9 +1650,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT CAST(total_anaerobic_training_effect AS REAL) as anaerobic_te\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "queryText": "SELECT CAST(total_anaerobic_training_effect AS REAL) as anaerobic_te\nFROM session_v\nWHERE id = '$activity';",
           "queryType": "",
-          "rawQueryText": "SELECT CAST(total_anaerobic_training_effect AS REAL) as anaerobic_te\nFROM session_v\nWHERE file_id = '$activity'\nLIMIT 1;",
+          "rawQueryText": "SELECT CAST(total_anaerobic_training_effect AS REAL) as anaerobic_te\nFROM session_v\nWHERE id = '$activity';",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1726,9 +1726,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN _import_log il ON il.id = t.import_id\nJOIN json_each(CASE json_type(t.time_in_hr_zone) WHEN 'array' THEN t.time_in_hr_zone ELSE json_array(t.time_in_hr_zone) END) je\nWHERE il.file_id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.time_in_hr_zone IS NOT NULL;",
+          "queryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN session_v s ON s.import_id = t.import_id\nJOIN json_each(CASE json_type(t.time_in_hr_zone) WHEN 'array' THEN t.time_in_hr_zone ELSE json_array(t.time_in_hr_zone) END) je\nWHERE s.id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.reference_index = COALESCE(s.message_index, 0)\n  AND t.time_in_hr_zone IS NOT NULL;",
           "queryType": "",
-          "rawQueryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN _import_log il ON il.id = t.import_id\nJOIN json_each(CASE json_type(t.time_in_hr_zone) WHEN 'array' THEN t.time_in_hr_zone ELSE json_array(t.time_in_hr_zone) END) je\nWHERE il.file_id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.time_in_hr_zone IS NOT NULL;",
+          "rawQueryText": "SELECT\n  SUM(CASE je.key WHEN 0 THEN je.value END) AS \"Zone 0\",\n  SUM(CASE je.key WHEN 1 THEN je.value END) AS \"Zone 1\",\n  SUM(CASE je.key WHEN 2 THEN je.value END) AS \"Zone 2\",\n  SUM(CASE je.key WHEN 3 THEN je.value END) AS \"Zone 3\",\n  SUM(CASE je.key WHEN 4 THEN je.value END) AS \"Zone 4\",\n  SUM(CASE je.key WHEN 5 THEN je.value END) AS \"Zone 5\"\nFROM time_in_zone t\nJOIN session_v s ON s.import_id = t.import_id\nJOIN json_each(CASE json_type(t.time_in_hr_zone) WHEN 'array' THEN t.time_in_hr_zone ELSE json_array(t.time_in_hr_zone) END) je\nWHERE s.id = '$activity'\n  AND t.reference_mesg = 'session'\n  AND t.reference_index = COALESCE(s.message_index, 0)\n  AND t.time_in_hr_zone IS NOT NULL;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1795,7 +1795,7 @@
         ]
       },
       "gridPos": {
-        "h": 8,
+        "h": 13,
         "w": 14,
         "x": 10,
         "y": 15
@@ -1820,9 +1820,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT ROW_NUMBER() OVER (ORDER BY start_time) AS \"Lap\",\n  ROUND(total_distance / 1000.0, 2) AS \"Distance (km)\",\n  total_timer_time AS \"Time\",\n  total_timer_time / NULLIF(total_distance / 1000.0, 0) AS \"Pace\",\n  avg_heart_rate AS \"Avg HR\"\nFROM lap_v\nWHERE file_id = '$activity'\nORDER BY start_time;",
+          "queryText": "SELECT ROW_NUMBER() OVER (ORDER BY l.start_time) AS \"Lap\",\n  ROUND(l.total_distance / 1000.0, 2) AS \"Distance (km)\",\n  l.total_timer_time AS \"Time\",\n  l.total_timer_time / NULLIF(l.total_distance / 1000.0, 0) AS \"Pace\",\n  l.avg_heart_rate AS \"Avg HR\"\nFROM lap l\nJOIN session_v s ON s.import_id = l.import_id\nWHERE s.id = '$activity'\n  AND (s.first_lap_index IS NULL\n    OR l.message_index BETWEEN s.first_lap_index AND s.first_lap_index + s.num_laps - 1)\nORDER BY l.start_time;",
           "queryType": "table",
-          "rawQueryText": "SELECT ROW_NUMBER() OVER (ORDER BY start_time) AS \"Lap\",\n  ROUND(total_distance / 1000.0, 2) AS \"Distance (km)\",\n  total_timer_time AS \"Time\",\n  total_timer_time / NULLIF(total_distance / 1000.0, 0) AS \"Pace\",\n  avg_heart_rate AS \"Avg HR\"\nFROM lap_v\nWHERE file_id = '$activity'\nORDER BY start_time;",
+          "rawQueryText": "SELECT ROW_NUMBER() OVER (ORDER BY l.start_time) AS \"Lap\",\n  ROUND(l.total_distance / 1000.0, 2) AS \"Distance (km)\",\n  l.total_timer_time AS \"Time\",\n  l.total_timer_time / NULLIF(l.total_distance / 1000.0, 0) AS \"Pace\",\n  l.avg_heart_rate AS \"Avg HR\"\nFROM lap l\nJOIN session_v s ON s.import_id = l.import_id\nWHERE s.id = '$activity'\n  AND (s.first_lap_index IS NULL\n    OR l.message_index BETWEEN s.first_lap_index AND s.first_lap_index + s.num_laps - 1)\nORDER BY l.start_time;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -1831,6 +1831,112 @@
         }
       ],
       "title": "Lap Splits",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dthms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pace"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dthms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 10,
+        "x": 0,
+        "y": 23
+      },
+      "id": 28,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT CASE ss.split_type WHEN 'rwd_run' THEN 'Run' WHEN 'rwd_walk' THEN 'Walk' ELSE 'Stand' END AS \"Gait\",\n  ss.total_timer_time AS \"Time\",\n  ss.total_timer_time * 1.0 / SUM(ss.total_timer_time) OVER () AS \"Share\",\n  ROUND(ss.total_distance / 1000.0, 2) AS \"Distance (km)\",\n  ss.total_timer_time / NULLIF(ss.total_distance / 1000.0, 0) AS \"Pace\",\n  ss.avg_heart_rate AS \"Avg HR\"\nFROM split_summary ss\nJOIN session_v s ON s.import_id = ss.import_id\nWHERE s.id = '$activity'\n  AND ss.split_type IN ('rwd_run', 'rwd_walk', 'rwd_stand')\nORDER BY CASE ss.split_type WHEN 'rwd_run' THEN 0 WHEN 'rwd_walk' THEN 1 ELSE 2 END;",
+          "queryType": "table",
+          "rawQueryText": "SELECT CASE ss.split_type WHEN 'rwd_run' THEN 'Run' WHEN 'rwd_walk' THEN 'Walk' ELSE 'Stand' END AS \"Gait\",\n  ss.total_timer_time AS \"Time\",\n  ss.total_timer_time * 1.0 / SUM(ss.total_timer_time) OVER () AS \"Share\",\n  ROUND(ss.total_distance / 1000.0, 2) AS \"Distance (km)\",\n  ss.total_timer_time / NULLIF(ss.total_distance / 1000.0, 0) AS \"Pace\",\n  ss.avg_heart_rate AS \"Avg HR\"\nFROM split_summary ss\nJOIN session_v s ON s.import_id = ss.import_id\nWHERE s.id = '$activity'\n  AND ss.split_type IN ('rwd_run', 'rwd_walk', 'rwd_stand')\nORDER BY CASE ss.split_type WHEN 'rwd_run' THEN 0 WHEN 'rwd_walk' THEN 1 ELSE 2 END;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts"
+          ]
+        }
+      ],
+      "title": "Run / Walk",
       "type": "table"
     },
     {
@@ -1897,7 +2003,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 79
+        "y": 84
       },
       "id": 25,
       "options": {
@@ -1920,9 +2026,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  body_battery as \"Body Battery\"\nFROM record_v \nWHERE file_id = '$activity'\n  AND body_battery IS NOT NULL\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  body_battery as \"Body Battery\"\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND body_battery IS NOT NULL\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  body_battery as \"Body Battery\"\nFROM record_v \nWHERE file_id = '$activity'\n  AND body_battery IS NOT NULL\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  body_battery as \"Body Battery\"\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND body_battery IS NOT NULL\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -2014,7 +2120,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 87
+        "y": 92
       },
       "id": 26,
       "options": {
@@ -2037,9 +2143,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  stamina as \"Stamina\",\n  stamina_potential as \"Potential\"\nFROM record_v \nWHERE file_id = '$activity'\n  AND stamina IS NOT NULL\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  stamina as \"Stamina\",\n  stamina_potential as \"Potential\"\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND stamina IS NOT NULL\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  stamina as \"Stamina\",\n  stamina_potential as \"Potential\"\nFROM record_v \nWHERE file_id = '$activity'\n  AND stamina IS NOT NULL\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  stamina as \"Stamina\",\n  stamina_potential as \"Potential\"\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND stamina IS NOT NULL\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -2113,7 +2219,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 95
+        "y": 100
       },
       "id": 27,
       "options": {
@@ -2136,9 +2242,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT \n  timestamp as time,\n  performance_condition as \"Performance Condition\"\nFROM record_v \nWHERE file_id = '$activity'\n  AND performance_condition IS NOT NULL\nORDER BY timestamp;",
+          "queryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  performance_condition as \"Performance Condition\"\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND performance_condition IS NOT NULL\nORDER BY timestamp;",
           "queryType": "",
-          "rawQueryText": "SELECT \n  timestamp as time,\n  performance_condition as \"Performance Condition\"\nFROM record_v \nWHERE file_id = '$activity'\n  AND performance_condition IS NOT NULL\nORDER BY timestamp;",
+          "rawQueryText": "WITH leg AS (\n  SELECT import_id, sport, leg_start, leg_end FROM session_v WHERE id = '$activity'\n)\nSELECT \n  timestamp as time,\n  performance_condition as \"Performance Condition\"\nFROM record r\nJOIN leg ON r.import_id = leg.import_id\nWHERE r.timestamp >= leg.leg_start\n  AND r.timestamp < leg.leg_end\n  AND performance_condition IS NOT NULL\nORDER BY timestamp;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -2217,14 +2323,14 @@
           "type": "frser-sqlite-datasource",
           "uid": "sqlite-datasource"
         },
-        "definition": "SELECT DISTINCT \n  datetime(local_start_time, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  file_id as __value\nFROM session_v \nWHERE sport = '$activity_type'\n  AND '$device' IN ('*', device)\nORDER BY timestamp DESC;",
+        "definition": "SELECT datetime(local_start_time, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') AS __text,\n  id AS __value\nFROM session_v\nWHERE sport = '$activity_type'\n  AND '$device' IN ('*', device)\nORDER BY local_start_time DESC, id DESC;",
         "hide": 0,
         "includeAll": false,
         "label": "Activity",
         "multi": false,
         "name": "activity",
         "options": [],
-        "query": "SELECT DISTINCT \n  datetime(local_start_time, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') as __text,\n  file_id as __value\nFROM session_v \nWHERE sport = '$activity_type'\n  AND '$device' IN ('*', device)\nORDER BY timestamp DESC;",
+        "query": "SELECT datetime(local_start_time, 'unixepoch') || ' - ' || COALESCE(sport, 'Unknown') AS __text,\n  id AS __value\nFROM session_v\nWHERE sport = '$activity_type'\n  AND '$device' IN ('*', device)\nORDER BY local_start_time DESC, id DESC;",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,

@@ -30,6 +30,13 @@ POPULATED = {
         WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
     "skin_temp_overnight": """SELECT COUNT(*) FROM skin_temp_overnight
         WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
+    "sleep_disruption_overnight_severity": """SELECT COUNT(*)
+        FROM sleep_disruption_overnight_severity
+        WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
+    "max_met_data": """SELECT COUNT(*) FROM max_met_data
+        WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
+    "split_summary": """SELECT COUNT(*) FROM split_summary
+        WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
 }
 
 KNOWN_EMPTY = {
@@ -40,6 +47,7 @@ KNOWN_EMPTY = {
         "sleep_assessment_v",
         "hrv_status_summary",
         "skin_temp_overnight",
+        "sleep_disruption_overnight_severity",
     },
 }
 

@@ -3,6 +3,7 @@ read comes back populated and plausible."""
 
 import json
 from datetime import UTC, date, datetime, time, timedelta
+from importlib import resources
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,10 @@ TABLES = [
     "skin_temp_sample",
     "location",
     "plane_sighting",
+    "max_met_data",
+    "sleep_disruption_severity_period",
+    "sleep_disruption_overnight_severity",
+    "split_summary",
 ]
 
 VIEWS = [
@@ -75,7 +80,16 @@ def test_view_is_populated(demo_db, view):
 
 def test_file_tree_mirrors_a_garmin_dump(demo_tree):
     directories = {path.name for path in demo_tree.iterdir()}
-    assert directories == {"Activity", "Monitor", "Sleep", "HRVStatus", "SkinTemp", "Location"}
+    assert directories == {
+        "Activity",
+        "Monitor",
+        "Sleep",
+        "HRVStatus",
+        "SkinTemp",
+        "Location",
+        "Metrics",
+        "SlpDisr",
+    }
     assert len(list((demo_tree / "Monitor").glob("*.fit"))) == DEMO_DAYS
     assert (demo_tree / "Location" / "Lctns.fit").exists()
 
@@ -223,6 +237,80 @@ def test_every_night_has_skin_temperature_samples(demo_db):
     for night in nights:
         assert night["samples"] > 4 * 60
         assert -3 < night["mean"] < 1
+
+
+def test_vo2_max_updates_after_every_run(demo_db):
+    rows = demo_db.conn.execute("""
+        SELECT m.vo2_max, m.update_time - (s.start_time + s.total_elapsed_time) AS delay
+        FROM session s
+        LEFT JOIN max_met_data m
+          ON m.update_time BETWEEN s.start_time AND s.start_time + s.total_elapsed_time + 60
+        WHERE s.sport = 'running'
+        ORDER BY s.start_time
+        """).fetchall()
+    assert len(rows) == count(demo_db, "max_met_data")
+    persona = resources.files("grafit.demo") / "data" / "persona.json"
+    low, high = json.loads(persona.read_text(encoding="utf-8"))["physiology"]["vo2_max_range"]
+    values = [row["vo2_max"] for row in rows]
+    assert all(low <= value <= high for value in values)
+    assert values == sorted(values)
+    assert {row["delay"] for row in rows} == {10}
+
+
+def test_every_night_has_a_sleep_disruption_record(demo_db):
+    nights = demo_db.conn.execute("""
+        SELECT sa.sleep_start, sa.sleep_end, o.import_id, o.severity
+        FROM sleep_assessment_v sa
+        LEFT JOIN sleep_disruption_overnight_severity o ON o.timestamp = sa.sleep_end
+        WHERE sa.device = '*'
+        """).fetchall()
+    assert len(nights) == DEMO_DAYS
+    for night in nights:
+        assert night["severity"] in {"none", "low", "medium", "high"}
+        periods = demo_db.conn.execute(
+            "SELECT timestamp, severity FROM sleep_disruption_severity_period"
+            " WHERE import_id = ? ORDER BY message_index",
+            (night["import_id"],),
+        ).fetchall()
+        assert periods[0]["timestamp"] == night["sleep_start"]
+        assert periods[0]["severity"] is None
+        assert periods[-1]["timestamp"] == night["sleep_end"]
+        assert {p["severity"] for p in periods[1:]} <= {"none", "low", "medium", "high"}
+        assert [p["timestamp"] for p in periods] == sorted({p["timestamp"] for p in periods})
+
+
+def test_run_walk_splits_add_up_to_the_run(demo_db):
+    runs = demo_db.conn.execute("""
+        SELECT s.import_id, s.total_timer_time, s.total_distance
+        FROM session s WHERE s.sport = 'running'
+        """).fetchall()
+    assert runs
+    for run in runs:
+        splits = {
+            row["split_type"]: row
+            for row in demo_db.conn.execute(
+                "SELECT * FROM split_summary WHERE import_id = ?", (run["import_id"],)
+            )
+        }
+        assert (
+            {"interval_active", "rwd_run"}
+            <= set(splits)
+            <= {
+                "interval_active",
+                "rwd_run",
+                "rwd_walk",
+                "rwd_stand",
+            }
+        )
+        active = splits.pop("interval_active")
+        assert active["total_timer_time"] == pytest.approx(run["total_timer_time"])
+        assert active["total_distance"] == pytest.approx(run["total_distance"], abs=0.05)
+        assert sum(row["total_timer_time"] for row in splits.values()) == pytest.approx(
+            active["total_timer_time"]
+        )
+        assert sum(row["total_distance"] for row in splits.values()) == pytest.approx(
+            active["total_distance"], abs=0.05
+        )
 
 
 def test_activity_records_carry_the_patched_fields(demo_db):

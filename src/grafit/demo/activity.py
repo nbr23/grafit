@@ -12,6 +12,9 @@ RECORD_INTERVAL_S = 2
 LAP_DISTANCE_M = {"cycling": 5000.0}
 DEFAULT_LAP_DISTANCE_M = 1000.0
 PERFORMANCE_CONDITION_AFTER_S = 6 * 60
+RUN_WALK_STAND_SPORTS = frozenset({"running"})
+STAND_BELOW_MS = 0.5
+WALK_BELOW_MS = 1.9
 
 
 def _mean(values):
@@ -138,6 +141,52 @@ def _lap_rows(samples, start, interval_s, split_m):
     return rows
 
 
+def _gait(speed):
+    if speed < STAND_BELOW_MS:
+        return "rwd_stand"
+    if speed < WALK_BELOW_MS:
+        return "rwd_walk"
+    return "rwd_run"
+
+
+def _split_summary_row(split_type, groups, interval_s):
+    samples = [sample for group in groups for sample in group]
+    timer = len(samples) * interval_s
+    distance = sum(sample["step"] for sample in samples)
+    heart_rates = [sample["heart_rate"] for sample in samples]
+    return {
+        "split_type": split_type,
+        "num_splits": len(groups),
+        "total_timer_time": timer,
+        "total_distance": round(distance, 2),
+        "avg_speed": round(distance / timer, 3),
+        "max_speed": round(max(sample["speed"] for sample in samples), 3),
+        "avg_heart_rate": round(_mean(heart_rates)),
+        "max_heart_rate": max(heart_rates),
+    }
+
+
+def _split_summary_rows(samples, interval_s):
+    previous = 0.0
+    stepped = []
+    for sample in samples:
+        stepped.append({**sample, "step": sample["distance"] - previous})
+        previous = sample["distance"]
+    runs = []
+    for sample in stepped:
+        gait = _gait(sample["speed"])
+        if runs and runs[-1][0] == gait:
+            runs[-1][1].append(sample)
+        else:
+            runs.append((gait, [sample]))
+    rows = [_split_summary_row("interval_active", [stepped], interval_s)]
+    for split_type in ("rwd_run", "rwd_walk", "rwd_stand"):
+        groups = [group for gait, group in runs if gait == split_type]
+        if groups:
+            rows.append(_split_summary_row(split_type, groups, interval_s))
+    return rows
+
+
 def write(generator, plan, dest):
     activity = plan.activity
     route = activity["route"]
@@ -213,6 +262,7 @@ def write(generator, plan, dest):
         sport=route.sport,
         sub_sport=route.sub_sport,
         sport_profile_name=route.name,
+        message_index=0,
         trigger="activity_end",
         first_lap_index=0,
         num_laps=len(laps),
@@ -257,6 +307,10 @@ def write(generator, plan, dest):
         threshold_heart_rate=physiology["lactate_threshold_hr"],
     )
 
+    if route.sport in RUN_WALK_STAND_SPORTS:
+        for index, row in enumerate(_split_summary_rows(samples, interval_s)):
+            writer.add("split_summary", timestamp=end, start_time=start, message_index=index, **row)
+
     writer.add(
         "activity",
         timestamp=end,
@@ -272,4 +326,4 @@ def write(generator, plan, dest):
     path = dest / "Activity" / f"{start_local:%Y-%m-%d-%H-%M-%S}.fit"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(writer.build())
-    return path
+    return path, end

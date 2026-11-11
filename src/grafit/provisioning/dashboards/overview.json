@@ -885,6 +885,103 @@
       "fieldConfig": {
         "defaults": {
           "color": {
+            "fixedColor": "semi-dark-green",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "VO2 Max (ml/kg/min)",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "vis": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "id": 310,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT update_time AS time,\n  MAX(vo2_max) AS \"VO2 Max\"\nFROM max_met_data\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND update_time BETWEEN $__from/1000 AND $__to/1000\nGROUP BY update_time\nORDER BY update_time;",
+          "queryType": "",
+          "rawQueryText": "SELECT update_time AS time,\n  MAX(vo2_max) AS \"VO2 Max\"\nFROM max_met_data\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND update_time BETWEEN $__from/1000 AND $__to/1000\nGROUP BY update_time\nORDER BY update_time;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "VO2 Max",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
             "mode": "thresholds"
           },
           "custom": {
@@ -968,7 +1065,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 29
       },
       "id": 14,
       "options": {
@@ -1066,7 +1163,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 29
+        "y": 37
       },
       "id": 306,
       "options": {
@@ -1162,7 +1259,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 45
       },
       "id": 23,
       "options": {
@@ -1205,7 +1302,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 45
+        "y": 53
       },
       "id": 200,
       "panels": [],
@@ -1247,7 +1344,7 @@
         "h": 4,
         "w": 3,
         "x": 0,
-        "y": 46
+        "y": 54
       },
       "id": 1,
       "options": {
@@ -1324,7 +1421,7 @@
         "h": 4,
         "w": 3,
         "x": 3,
-        "y": 46
+        "y": 54
       },
       "id": 2,
       "options": {
@@ -1385,7 +1482,7 @@
         "h": 4,
         "w": 3,
         "x": 6,
-        "y": 46
+        "y": 54
       },
       "id": 101,
       "options": {
@@ -1446,7 +1543,7 @@
         "h": 4,
         "w": 3,
         "x": 9,
-        "y": 46
+        "y": 54
       },
       "id": 102,
       "options": {
@@ -1522,7 +1619,7 @@
         "h": 4,
         "w": 3,
         "x": 12,
-        "y": 46
+        "y": 54
       },
       "id": 103,
       "options": {
@@ -1602,7 +1699,7 @@
         "h": 4,
         "w": 3,
         "x": 15,
-        "y": 46
+        "y": 54
       },
       "id": 104,
       "options": {
@@ -1677,7 +1774,7 @@
         "h": 4,
         "w": 3,
         "x": 18,
-        "y": 46
+        "y": 54
       },
       "id": 105,
       "options": {
@@ -1752,7 +1849,7 @@
         "h": 4,
         "w": 3,
         "x": 21,
-        "y": 46
+        "y": 54
       },
       "id": 106,
       "options": {
@@ -1850,7 +1947,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 50
+        "y": 58
       },
       "id": 10,
       "options": {
@@ -1945,7 +2042,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 58
+        "y": 66
       },
       "id": 107,
       "options": {
@@ -2089,7 +2186,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 58
+        "y": 66
       },
       "id": 108,
       "options": {
@@ -2178,7 +2275,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 66
+        "y": 74
       },
       "id": 11,
       "options": {
@@ -2286,7 +2383,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 66
+        "y": 74
       },
       "id": 109,
       "options": {
@@ -2396,7 +2493,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 74
+        "y": 82
       },
       "id": 110,
       "options": {
@@ -2460,7 +2557,7 @@
         "h": 4,
         "w": 8,
         "x": 0,
-        "y": 82
+        "y": 90
       },
       "id": 24,
       "options": {
@@ -2529,7 +2626,7 @@
         "h": 4,
         "w": 8,
         "x": 8,
-        "y": 82
+        "y": 90
       },
       "id": 25,
       "options": {
@@ -2598,7 +2695,7 @@
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 82
+        "y": 90
       },
       "id": 26,
       "options": {
@@ -2685,7 +2782,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 86
+        "y": 94
       },
       "id": 28,
       "options": {
@@ -2774,7 +2871,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 94
+        "y": 102
       },
       "id": 29,
       "options": {
@@ -2816,7 +2913,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 102
+        "y": 110
       },
       "id": 201,
       "panels": [],
@@ -2853,7 +2950,7 @@
         "h": 4,
         "w": 24,
         "x": 0,
-        "y": 103
+        "y": 111
       },
       "id": 30,
       "options": {
@@ -2941,7 +3038,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 119
+        "y": 127
       },
       "id": 15,
       "options": {
@@ -3042,7 +3139,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 127
+        "y": 135
       },
       "id": 20,
       "options": {
@@ -3125,7 +3222,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 135
+        "y": 143
       },
       "id": 21,
       "options": {
@@ -3245,7 +3342,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 143
+        "y": 151
       },
       "id": 22,
       "options": {
@@ -3308,7 +3405,7 @@
         "h": 4,
         "w": 12,
         "x": 0,
-        "y": 107
+        "y": 115
       },
       "id": 307,
       "options": {
@@ -3376,7 +3473,7 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 107
+        "y": 115
       },
       "id": 308,
       "options": {
@@ -3462,7 +3559,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 111
+        "y": 119
       },
       "id": 309,
       "options": {

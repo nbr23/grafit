@@ -371,9 +371,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  WHERE r.import_id IN (\n      SELECT import_id FROM session_v\n      WHERE sport = '$sport'\n        AND '$device' IN ('*', device)\n    )\n    AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
+          "queryText": "WITH samples AS (\n  SELECT s.id AS session_id, s.enhanced_max_speed AS max_speed,\n    r.timestamp AS ts, r.distance AS d,\n    LAG(r.timestamp) OVER w AS prev_ts,\n    LAG(r.distance) OVER w AS prev_d\n  FROM session_v s\n  JOIN record r ON r.import_id = s.import_id\n    AND r.timestamp >= s.leg_start\n    AND r.timestamp < s.leg_end\n  WHERE s.sport = '$sport'\n    AND '$device' IN ('*', s.device)\n    AND r.distance IS NOT NULL\n  WINDOW w AS (PARTITION BY s.id ORDER BY r.timestamp)\n),\nmarks AS (\n  SELECT session_id, MAX(max_speed) AS max_speed, CAST(d / 100 AS INTEGER) AS m,\n    MIN(CASE WHEN prev_d IS NULL THEN ts\n      ELSE prev_ts + (CAST(d / 100 AS INTEGER) * 100 - prev_d) * (ts - prev_ts) * 1.0 / (d - prev_d)\n    END) AS ts\n  FROM samples\n  WHERE (prev_d IS NULL AND d = CAST(d / 100 AS INTEGER) * 100)\n    OR (d > prev_d AND CAST(d / 100 AS INTEGER) * 100 > prev_d)\n  GROUP BY session_id, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.session_id = a.session_id AND b.m = a.m + 4\nWHERE b.ts > a.ts\n  AND (a.max_speed IS NULL OR 400.0 / (b.ts - a.ts) <= a.max_speed);",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  WHERE r.import_id IN (\n      SELECT import_id FROM session_v\n      WHERE sport = '$sport'\n        AND '$device' IN ('*', device)\n    )\n    AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 4\nWHERE b.ts > a.ts;",
+          "rawQueryText": "WITH samples AS (\n  SELECT s.id AS session_id, s.enhanced_max_speed AS max_speed,\n    r.timestamp AS ts, r.distance AS d,\n    LAG(r.timestamp) OVER w AS prev_ts,\n    LAG(r.distance) OVER w AS prev_d\n  FROM session_v s\n  JOIN record r ON r.import_id = s.import_id\n    AND r.timestamp >= s.leg_start\n    AND r.timestamp < s.leg_end\n  WHERE s.sport = '$sport'\n    AND '$device' IN ('*', s.device)\n    AND r.distance IS NOT NULL\n  WINDOW w AS (PARTITION BY s.id ORDER BY r.timestamp)\n),\nmarks AS (\n  SELECT session_id, MAX(max_speed) AS max_speed, CAST(d / 100 AS INTEGER) AS m,\n    MIN(CASE WHEN prev_d IS NULL THEN ts\n      ELSE prev_ts + (CAST(d / 100 AS INTEGER) * 100 - prev_d) * (ts - prev_ts) * 1.0 / (d - prev_d)\n    END) AS ts\n  FROM samples\n  WHERE (prev_d IS NULL AND d = CAST(d / 100 AS INTEGER) * 100)\n    OR (d > prev_d AND CAST(d / 100 AS INTEGER) * 100 > prev_d)\n  GROUP BY session_id, m\n)\nSELECT MAX(400.0 / (b.ts - a.ts)) * 3.6 AS \"Top Speed\"\nFROM marks a\nJOIN marks b ON b.session_id = a.session_id AND b.m = a.m + 4\nWHERE b.ts > a.ts\n  AND (a.max_speed IS NULL OR 400.0 / (b.ts - a.ts) <= a.max_speed);",
           "refId": "A"
         }
       ],
@@ -449,9 +449,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  WHERE r.import_id IN (\n      SELECT import_id FROM session_v\n      WHERE sport = 'running'\n        AND '$device' IN ('*', device)\n    )\n    AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 50;",
+          "queryText": "WITH samples AS (\n  SELECT s.id AS session_id, s.enhanced_max_speed AS max_speed,\n    r.timestamp AS ts, r.distance AS d,\n    LAG(r.timestamp) OVER w AS prev_ts,\n    LAG(r.distance) OVER w AS prev_d\n  FROM session_v s\n  JOIN record r ON r.import_id = s.import_id\n    AND r.timestamp >= s.leg_start\n    AND r.timestamp < s.leg_end\n  WHERE s.sport = 'running'\n    AND '$device' IN ('*', s.device)\n    AND r.distance IS NOT NULL\n  WINDOW w AS (PARTITION BY s.id ORDER BY r.timestamp)\n),\nmarks AS (\n  SELECT session_id, MAX(max_speed) AS max_speed, CAST(d / 100 AS INTEGER) AS m,\n    MIN(CASE WHEN prev_d IS NULL THEN ts\n      ELSE prev_ts + (CAST(d / 100 AS INTEGER) * 100 - prev_d) * (ts - prev_ts) * 1.0 / (d - prev_d)\n    END) AS ts\n  FROM samples\n  WHERE (prev_d IS NULL AND d = CAST(d / 100 AS INTEGER) * 100)\n    OR (d > prev_d AND CAST(d / 100 AS INTEGER) * 100 > prev_d)\n  GROUP BY session_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.session_id = a.session_id AND b.m = a.m + 50\nWHERE b.ts > a.ts\n  AND (a.max_speed IS NULL OR 5000.0 / (b.ts - a.ts) <= a.max_speed);",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  WHERE r.import_id IN (\n      SELECT import_id FROM session_v\n      WHERE sport = 'running'\n        AND '$device' IN ('*', device)\n    )\n    AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 50;",
+          "rawQueryText": "WITH samples AS (\n  SELECT s.id AS session_id, s.enhanced_max_speed AS max_speed,\n    r.timestamp AS ts, r.distance AS d,\n    LAG(r.timestamp) OVER w AS prev_ts,\n    LAG(r.distance) OVER w AS prev_d\n  FROM session_v s\n  JOIN record r ON r.import_id = s.import_id\n    AND r.timestamp >= s.leg_start\n    AND r.timestamp < s.leg_end\n  WHERE s.sport = 'running'\n    AND '$device' IN ('*', s.device)\n    AND r.distance IS NOT NULL\n  WINDOW w AS (PARTITION BY s.id ORDER BY r.timestamp)\n),\nmarks AS (\n  SELECT session_id, MAX(max_speed) AS max_speed, CAST(d / 100 AS INTEGER) AS m,\n    MIN(CASE WHEN prev_d IS NULL THEN ts\n      ELSE prev_ts + (CAST(d / 100 AS INTEGER) * 100 - prev_d) * (ts - prev_ts) * 1.0 / (d - prev_d)\n    END) AS ts\n  FROM samples\n  WHERE (prev_d IS NULL AND d = CAST(d / 100 AS INTEGER) * 100)\n    OR (d > prev_d AND CAST(d / 100 AS INTEGER) * 100 > prev_d)\n  GROUP BY session_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 5k\"\nFROM marks a\nJOIN marks b ON b.session_id = a.session_id AND b.m = a.m + 50\nWHERE b.ts > a.ts\n  AND (a.max_speed IS NULL OR 5000.0 / (b.ts - a.ts) <= a.max_speed);",
           "refId": "A"
         }
       ],
@@ -514,9 +514,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  WHERE r.import_id IN (\n      SELECT import_id FROM session_v\n      WHERE sport = 'running'\n        AND '$device' IN ('*', device)\n    )\n    AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 100;",
+          "queryText": "WITH samples AS (\n  SELECT s.id AS session_id, s.enhanced_max_speed AS max_speed,\n    r.timestamp AS ts, r.distance AS d,\n    LAG(r.timestamp) OVER w AS prev_ts,\n    LAG(r.distance) OVER w AS prev_d\n  FROM session_v s\n  JOIN record r ON r.import_id = s.import_id\n    AND r.timestamp >= s.leg_start\n    AND r.timestamp < s.leg_end\n  WHERE s.sport = 'running'\n    AND '$device' IN ('*', s.device)\n    AND r.distance IS NOT NULL\n  WINDOW w AS (PARTITION BY s.id ORDER BY r.timestamp)\n),\nmarks AS (\n  SELECT session_id, MAX(max_speed) AS max_speed, CAST(d / 100 AS INTEGER) AS m,\n    MIN(CASE WHEN prev_d IS NULL THEN ts\n      ELSE prev_ts + (CAST(d / 100 AS INTEGER) * 100 - prev_d) * (ts - prev_ts) * 1.0 / (d - prev_d)\n    END) AS ts\n  FROM samples\n  WHERE (prev_d IS NULL AND d = CAST(d / 100 AS INTEGER) * 100)\n    OR (d > prev_d AND CAST(d / 100 AS INTEGER) * 100 > prev_d)\n  GROUP BY session_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.session_id = a.session_id AND b.m = a.m + 100\nWHERE b.ts > a.ts\n  AND (a.max_speed IS NULL OR 10000.0 / (b.ts - a.ts) <= a.max_speed);",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  WHERE r.import_id IN (\n      SELECT import_id FROM session_v\n      WHERE sport = 'running'\n        AND '$device' IN ('*', device)\n    )\n    AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 100;",
+          "rawQueryText": "WITH samples AS (\n  SELECT s.id AS session_id, s.enhanced_max_speed AS max_speed,\n    r.timestamp AS ts, r.distance AS d,\n    LAG(r.timestamp) OVER w AS prev_ts,\n    LAG(r.distance) OVER w AS prev_d\n  FROM session_v s\n  JOIN record r ON r.import_id = s.import_id\n    AND r.timestamp >= s.leg_start\n    AND r.timestamp < s.leg_end\n  WHERE s.sport = 'running'\n    AND '$device' IN ('*', s.device)\n    AND r.distance IS NOT NULL\n  WINDOW w AS (PARTITION BY s.id ORDER BY r.timestamp)\n),\nmarks AS (\n  SELECT session_id, MAX(max_speed) AS max_speed, CAST(d / 100 AS INTEGER) AS m,\n    MIN(CASE WHEN prev_d IS NULL THEN ts\n      ELSE prev_ts + (CAST(d / 100 AS INTEGER) * 100 - prev_d) * (ts - prev_ts) * 1.0 / (d - prev_d)\n    END) AS ts\n  FROM samples\n  WHERE (prev_d IS NULL AND d = CAST(d / 100 AS INTEGER) * 100)\n    OR (d > prev_d AND CAST(d / 100 AS INTEGER) * 100 > prev_d)\n  GROUP BY session_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest 10k\"\nFROM marks a\nJOIN marks b ON b.session_id = a.session_id AND b.m = a.m + 100\nWHERE b.ts > a.ts\n  AND (a.max_speed IS NULL OR 10000.0 / (b.ts - a.ts) <= a.max_speed);",
           "refId": "A"
         }
       ],
@@ -579,9 +579,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  WHERE r.import_id IN (\n      SELECT import_id FROM session_v\n      WHERE sport = 'running'\n        AND '$device' IN ('*', device)\n    )\n    AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 211;",
+          "queryText": "WITH samples AS (\n  SELECT s.id AS session_id, s.enhanced_max_speed AS max_speed,\n    r.timestamp AS ts, r.distance AS d,\n    LAG(r.timestamp) OVER w AS prev_ts,\n    LAG(r.distance) OVER w AS prev_d\n  FROM session_v s\n  JOIN record r ON r.import_id = s.import_id\n    AND r.timestamp >= s.leg_start\n    AND r.timestamp < s.leg_end\n  WHERE s.sport = 'running'\n    AND '$device' IN ('*', s.device)\n    AND r.distance IS NOT NULL\n  WINDOW w AS (PARTITION BY s.id ORDER BY r.timestamp)\n),\nmarks AS (\n  SELECT session_id, MAX(max_speed) AS max_speed, CAST(d / 100 AS INTEGER) AS m,\n    MIN(CASE WHEN prev_d IS NULL THEN ts\n      ELSE prev_ts + (CAST(d / 100 AS INTEGER) * 100 - prev_d) * (ts - prev_ts) * 1.0 / (d - prev_d)\n    END) AS ts\n  FROM samples\n  WHERE (prev_d IS NULL AND d = CAST(d / 100 AS INTEGER) * 100)\n    OR (d > prev_d AND CAST(d / 100 AS INTEGER) * 100 > prev_d)\n  GROUP BY session_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.session_id = a.session_id AND b.m = a.m + 211\nWHERE b.ts > a.ts\n  AND (a.max_speed IS NULL OR 21100.0 / (b.ts - a.ts) <= a.max_speed);",
           "queryType": "",
-          "rawQueryText": "WITH marks AS (\n  SELECT r.import_id, CAST(r.distance / 100 AS INTEGER) AS m, MIN(r.timestamp) AS ts\n  FROM record_v r\n  WHERE r.import_id IN (\n      SELECT import_id FROM session_v\n      WHERE sport = 'running'\n        AND '$device' IN ('*', device)\n    )\n    AND r.distance IS NOT NULL\n  GROUP BY r.import_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.import_id = a.import_id AND b.m = a.m + 211;",
+          "rawQueryText": "WITH samples AS (\n  SELECT s.id AS session_id, s.enhanced_max_speed AS max_speed,\n    r.timestamp AS ts, r.distance AS d,\n    LAG(r.timestamp) OVER w AS prev_ts,\n    LAG(r.distance) OVER w AS prev_d\n  FROM session_v s\n  JOIN record r ON r.import_id = s.import_id\n    AND r.timestamp >= s.leg_start\n    AND r.timestamp < s.leg_end\n  WHERE s.sport = 'running'\n    AND '$device' IN ('*', s.device)\n    AND r.distance IS NOT NULL\n  WINDOW w AS (PARTITION BY s.id ORDER BY r.timestamp)\n),\nmarks AS (\n  SELECT session_id, MAX(max_speed) AS max_speed, CAST(d / 100 AS INTEGER) AS m,\n    MIN(CASE WHEN prev_d IS NULL THEN ts\n      ELSE prev_ts + (CAST(d / 100 AS INTEGER) * 100 - prev_d) * (ts - prev_ts) * 1.0 / (d - prev_d)\n    END) AS ts\n  FROM samples\n  WHERE (prev_d IS NULL AND d = CAST(d / 100 AS INTEGER) * 100)\n    OR (d > prev_d AND CAST(d / 100 AS INTEGER) * 100 > prev_d)\n  GROUP BY session_id, m\n)\nSELECT MIN(b.ts - a.ts) AS \"Fastest Half\"\nFROM marks a\nJOIN marks b ON b.session_id = a.session_id AND b.m = a.m + 211\nWHERE b.ts > a.ts\n  AND (a.max_speed IS NULL OR 21100.0 / (b.ts - a.ts) <= a.max_speed);",
           "refId": "A"
         }
       ],
@@ -1951,6 +1951,71 @@
         }
       ],
       "title": "Peak Stress Reading",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "semi-dark-green",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "semi-dark-green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 16,
+        "y": 24
+      },
+      "id": 39,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "SELECT MAX(vo2_max) AS \"Highest VO2 Max\"\nFROM max_met_data\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device));",
+          "queryType": "",
+          "rawQueryText": "SELECT MAX(vo2_max) AS \"Highest VO2 Max\"\nFROM max_met_data\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device));",
+          "refId": "A"
+        }
+      ],
+      "title": "Highest VO2 Max",
       "type": "stat"
     }
   ],

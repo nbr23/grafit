@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS _tz_offset (
 # files keep the pre-DST offset for days after each change.
 TZ_OFFSET_SOURCES = ("monitoring_info", "activity", "skin_temp_overnight")
 _BEFORE_ALL_TIME = -9223372036854775808
+_AFTER_ALL_TIME = 9223372036854775807
 _MAX_UTC_OFFSET_S = 14 * 3600
 
 
@@ -320,6 +321,17 @@ def generate_views():
        AND a.timestamp IS NOT NULL
      LIMIT 1),
     {_utc_offset(session_start)})"""
+    sibling_start = "COALESCE(o.start_time, o.timestamp)"
+    leg_start = f"""CASE WHEN EXISTS (
+    SELECT 1 FROM session o
+    WHERE o.import_id = s.import_id AND ({sibling_start}, o.id) < ({session_start}, s.id)
+  ) THEN {session_start} ELSE {_BEFORE_ALL_TIME} END"""
+    leg_end = f"""COALESCE(
+    (SELECT {sibling_start} FROM session o
+     WHERE o.import_id = s.import_id AND ({sibling_start}, o.id) > ({session_start}, s.id)
+     ORDER BY {sibling_start}, o.id
+     LIMIT 1),
+    {_AFTER_ALL_TIME})"""
     sighting_offset = f"""COALESCE(
     (SELECT a.local_timestamp - a.timestamp FROM activity a
      WHERE a.import_id = ps.import_id
@@ -353,6 +365,8 @@ SELECT s.*, il.file_id, d.device,
   {session_offset} AS tz_offset_seconds,
   {session_start} + {session_offset} AS local_start_time,
   date({session_start} + {session_offset}, 'unixepoch') AS local_day,
+  {leg_start} AS leg_start,
+  {leg_end} AS leg_end,
   (SELECT SUM(wh.temperature_c * (
        MIN(COALESCE(s.start_time, s.timestamp) + MAX(COALESCE(s.total_elapsed_time, 0), 1), wh.hour_timestamp + 3600)
        - MAX(COALESCE(s.start_time, s.timestamp), wh.hour_timestamp)

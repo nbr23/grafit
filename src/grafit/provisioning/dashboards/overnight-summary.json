@@ -757,6 +757,95 @@
       "fieldConfig": {
         "defaults": {
           "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "none": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "None"
+                },
+                "low": {
+                  "color": "yellow",
+                  "index": 1,
+                  "text": "Low"
+                },
+                "medium": {
+                  "color": "orange",
+                  "index": 2,
+                  "text": "Medium"
+                },
+                "high": {
+                  "color": "dark-red",
+                  "index": 3,
+                  "text": "High"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 5
+      },
+      "id": 25,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "WITH night AS (\n  SELECT sleep_start, sleep_end\n  FROM sleep_assessment_v\n  WHERE local_day = '$day' AND device = '$device'\n),\ndisruption AS (\n  SELECT o.import_id, o.severity\n  FROM sleep_disruption_overnight_severity o\n  JOIN device_v d ON d.import_id = o.import_id\n  JOIN night n ON o.timestamp BETWEEN n.sleep_start AND n.sleep_end + 3600\n  WHERE d.device = (\n    SELECT device FROM device_v\n    WHERE import_id = (SELECT import_id FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  )\n  ORDER BY o.timestamp DESC, o.import_id DESC\n  LIMIT 1\n)\nSELECT severity AS \"Disruption\" FROM disruption;",
+          "queryType": "table",
+          "rawQueryText": "WITH night AS (\n  SELECT sleep_start, sleep_end\n  FROM sleep_assessment_v\n  WHERE local_day = '$day' AND device = '$device'\n),\ndisruption AS (\n  SELECT o.import_id, o.severity\n  FROM sleep_disruption_overnight_severity o\n  JOIN device_v d ON d.import_id = o.import_id\n  JOIN night n ON o.timestamp BETWEEN n.sleep_start AND n.sleep_end + 3600\n  WHERE d.device = (\n    SELECT device FROM device_v\n    WHERE import_id = (SELECT import_id FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  )\n  ORDER BY o.timestamp DESC, o.import_id DESC\n  LIMIT 1\n)\nSELECT severity AS \"Disruption\" FROM disruption;",
+          "refId": "A"
+        }
+      ],
+      "title": "Disruption",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
             "mode": "palette-classic"
           },
           "mappings": [],
@@ -836,8 +925,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 12,
-        "x": 12,
+        "w": 9,
+        "x": 15,
         "y": 5
       },
       "id": 11,
@@ -1356,6 +1445,109 @@
       "fieldConfig": {
         "defaults": {
           "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "fillOpacity": 70,
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "options": {
+                "none": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "None"
+                },
+                "low": {
+                  "color": "yellow",
+                  "index": 1,
+                  "text": "Low"
+                },
+                "medium": {
+                  "color": "orange",
+                  "index": 2,
+                  "text": "Medium"
+                },
+                "high": {
+                  "color": "dark-red",
+                  "index": 3,
+                  "text": "High"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "id": 26,
+      "options": {
+        "alignValue": "left",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": true,
+        "rowHeight": 0.9,
+        "showValue": "auto",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "WITH night AS (\n  SELECT sleep_start, sleep_end\n  FROM sleep_assessment_v\n  WHERE local_day = '$day' AND device = '$device'\n),\ndisruption AS (\n  SELECT o.import_id, o.severity\n  FROM sleep_disruption_overnight_severity o\n  JOIN device_v d ON d.import_id = o.import_id\n  JOIN night n ON o.timestamp BETWEEN n.sleep_start AND n.sleep_end + 3600\n  WHERE d.device = (\n    SELECT device FROM device_v\n    WHERE import_id = (SELECT import_id FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  )\n  ORDER BY o.timestamp DESC, o.import_id DESC\n  LIMIT 1\n),\nperiods AS (\n  SELECT p.timestamp, p.severity,\n    LEAD(p.timestamp) OVER (ORDER BY p.timestamp, p.message_index) AS next_ts\n  FROM sleep_disruption_severity_period p\n  WHERE p.import_id = (SELECT import_id FROM disruption)\n)\nSELECT timestamp AS time,\n       CASE WHEN next_ts IS NULL THEN NULL ELSE severity END AS \"Disruption\"\nFROM periods\nORDER BY timestamp;",
+          "queryType": "",
+          "rawQueryText": "WITH night AS (\n  SELECT sleep_start, sleep_end\n  FROM sleep_assessment_v\n  WHERE local_day = '$day' AND device = '$device'\n),\ndisruption AS (\n  SELECT o.import_id, o.severity\n  FROM sleep_disruption_overnight_severity o\n  JOIN device_v d ON d.import_id = o.import_id\n  JOIN night n ON o.timestamp BETWEEN n.sleep_start AND n.sleep_end + 3600\n  WHERE d.device = (\n    SELECT device FROM device_v\n    WHERE import_id = (SELECT import_id FROM sleep_assessment_v WHERE local_day = '$day' AND device = '$device')\n  )\n  ORDER BY o.timestamp DESC, o.import_id DESC\n  LIMIT 1\n),\nperiods AS (\n  SELECT p.timestamp, p.severity,\n    LEAD(p.timestamp) OVER (ORDER BY p.timestamp, p.message_index) AS next_ts\n  FROM sleep_disruption_severity_period p\n  WHERE p.import_id = (SELECT import_id FROM disruption)\n)\nSELECT timestamp AS time,\n       CASE WHEN next_ts IS NULL THEN NULL ELSE severity END AS \"Disruption\"\nFROM periods\nORDER BY timestamp;",
+          "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        }
+      ],
+      "title": "Sleep Disruption",
+      "type": "state-timeline"
+    },
+    {
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "sqlite-datasource"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
             "mode": "fixed",
             "fixedColor": "red"
           },
@@ -1395,7 +1587,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 17
+        "y": 20
       },
       "id": 18,
       "options": {
@@ -1494,7 +1686,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 17
+        "y": 20
       },
       "id": 19,
       "options": {
@@ -1578,7 +1770,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 25
+        "y": 28
       },
       "id": 20,
       "options": {
@@ -1672,7 +1864,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 25
+        "y": 28
       },
       "id": 21,
       "options": {
@@ -1756,7 +1948,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 33
+        "y": 36
       },
       "id": 22,
       "options": {
@@ -1851,7 +2043,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 33
+        "y": 36
       },
       "id": 23,
       "options": {
@@ -1935,7 +2127,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 41
+        "y": 44
       },
       "id": 24,
       "options": {

@@ -1,10 +1,13 @@
 import json
 import re
+from datetime import UTC, datetime, timedelta
 from importlib import resources
 
 import pytest
 from fitparse.profile import MESSAGE_TYPES
 
+from grafit.demo.fitwrite import FitWriter
+from grafit.importer import import_file
 from grafit.schema import ALL_DEVICES
 
 DASHBOARDS = resources.files("grafit") / "provisioning" / "dashboards"
@@ -21,6 +24,7 @@ AGGREGATING_VIEWS = {
 PER_ROW_VIEWS = {"session_v", "nap_event_v", "body_battery_v"}
 DEVICE_FILTER = "FROM device_v WHERE '$device' IN ('*', device)"
 NIGHT_FILTER = "import_id = (SELECT import_id FROM sleep_assessment_v"
+NIGHT_DISRUPTION_FILTER = "import_id = (SELECT import_id FROM disruption)"
 PER_ROW_FILTER = re.compile(r"'\$device' IN \('\*', (?:\w+\.)?device\)")
 RELATION = re.compile(r"\b(?:FROM|JOIN)\s+(\w+)", re.IGNORECASE)
 UNKEYED_PANELS = {"table", "geomap"}
@@ -93,8 +97,10 @@ def _variables(database, device=ALL_DEVICES):
         "day": day,
         "prev_day": first(f"SELECT date('{day}', '-1 day')"),
         "activity_type": "running",
-        "activity": first(
-            "SELECT file_id FROM session_v WHERE sport = 'running' ORDER BY timestamp DESC LIMIT 1"
+        "activity": str(
+            first(
+                "SELECT id FROM session_v WHERE sport = 'running' ORDER BY timestamp DESC LIMIT 1"
+            )
         ),
         "sport": "%",
         "device": device,
@@ -175,6 +181,162 @@ def test_device_dashboards_filter_every_device_keyed_source(query):
     assert sum(r in PER_ROW_VIEWS for r in relations) <= (
         len(PER_ROW_FILTER.findall(query)) - device_v_filters
     )
-    assert sum(r in MESSAGE_TABLES for r in relations) <= device_v_filters + query.count(
-        NIGHT_FILTER
+    assert sum(r in MESSAGE_TABLES for r in relations) <= (
+        device_v_filters + query.count(NIGHT_FILTER) + query.count(NIGHT_DISRUPTION_FILTER)
     )
+
+
+LEG_START = datetime(2026, 3, 14, 15, 0, tzinfo=UTC)
+RECORD_INTERVAL_S = 3
+LEGS = (
+    {"sport": "running", "seconds": 1200, "speed": 3.0, "laps": 2, "zones": [60.0, 1140.0]},
+    {"sport": "cycling", "seconds": 1500, "speed": 8.0, "laps": 1, "zones": [300.0, 1200.0]},
+)
+
+
+def _dashboard(name):
+    return json.loads((DASHBOARDS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def _dashboard_target(name, title):
+    (panel,) = [p for p in _panels(_dashboard(name)) if p.get("title") == title]
+    return panel["targets"][0]["rawQueryText"]
+
+
+def _dashboard_variable(name, variable):
+    (match,) = [v for v in _dashboard(name)["templating"]["list"] if v["name"] == variable]
+    return match["query"]
+
+
+def _run(database, sql, **values):
+    variables = {"device": ALL_DEVICES, **values}
+    return database.conn.execute(MACRO.sub(lambda m: variables[m.group(1)], sql)).fetchall()
+
+
+def _rows(database, name, title, **values):
+    return _run(database, _dashboard_target(name, title), **values)
+
+
+def _activity_file(tmp_path, legs, start=LEG_START, distances=None):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", time_created=start)
+    when, distance, lap_index, sessions = start, 0.0, 0, []
+    for index, leg in enumerate(legs):
+        leg_start, leg_distance = when, distance
+        samples = leg["seconds"] // RECORD_INTERVAL_S
+        for sample in range(samples):
+            stamp = leg_start + timedelta(seconds=sample * RECORD_INTERVAL_S)
+            distance = leg_distance + leg["speed"] * sample * RECORD_INTERVAL_S
+            if distances:
+                distance = distances(sample, distance)
+            writer.add(
+                "record",
+                timestamp=stamp,
+                distance=distance,
+                enhanced_speed=leg["speed"],
+                heart_rate=120 + index * 20,
+            )
+        when = leg_start + timedelta(seconds=samples * RECORD_INTERVAL_S)
+        lap_seconds = leg["seconds"] / leg["laps"]
+        for lap in range(leg["laps"]):
+            writer.add(
+                "lap",
+                message_index=lap_index + lap,
+                start_time=leg_start + timedelta(seconds=lap * lap_seconds),
+                timestamp=leg_start + timedelta(seconds=(lap + 1) * lap_seconds),
+                total_timer_time=lap_seconds,
+                total_distance=leg["speed"] * lap_seconds,
+            )
+        writer.add(
+            "session",
+            message_index=index,
+            timestamp=when,
+            start_time=leg_start,
+            sport=leg["sport"],
+            first_lap_index=lap_index,
+            num_laps=leg["laps"],
+            total_elapsed_time=leg["seconds"],
+            total_timer_time=leg["seconds"],
+            total_distance=distance - leg_distance,
+            enhanced_max_speed=leg.get("max_speed", leg["speed"] * 1.1),
+        )
+        writer.add(
+            "time_in_zone",
+            timestamp=when,
+            reference_mesg="session",
+            reference_index=index,
+            time_in_hr_zone=leg["zones"],
+        )
+        lap_index += leg["laps"]
+        sessions.append((leg_start, when))
+    writer.add("activity", timestamp=when, num_sessions=len(legs), type="manual")
+    path = tmp_path / "Activity" / f"{start:%Y-%m-%d-%H-%M-%S}.fit"
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(writer.build())
+    return path
+
+
+@pytest.fixture
+def multisport_db(db, tmp_path):
+    assert import_file(db, _activity_file(tmp_path, LEGS)).status == "success"
+    return db
+
+
+def _session_ids(database):
+    return [row[0] for row in database.conn.execute("SELECT id FROM session ORDER BY start_time")]
+
+
+def test_activity_picker_lists_each_leg_of_a_multisport_file(multisport_db):
+    picker = _dashboard_variable("activity-summary", "activity")
+    for leg, session_id in zip(LEGS, _session_ids(multisport_db), strict=True):
+        options = _run(multisport_db, picker, activity_type=leg["sport"])
+        assert [row["__value"] for row in options] == [session_id]
+
+
+def test_activity_summary_panels_show_only_the_selected_leg(multisport_db):
+    for leg, session_id in zip(LEGS, _session_ids(multisport_db), strict=True):
+        start, end = multisport_db.conn.execute(
+            "SELECT start_time, timestamp FROM session WHERE id = ?", (session_id,)
+        ).fetchone()
+        heart_rate = _rows(
+            multisport_db, "activity-summary", "Heart Rate", activity=str(session_id)
+        )
+        assert len(heart_rate) == leg["seconds"] // RECORD_INTERVAL_S
+        assert all(start <= row["time"] < end for row in heart_rate)
+        (distance,) = _rows(multisport_db, "activity-summary", "Distance", activity=str(session_id))
+        assert distance[0] == pytest.approx(
+            (leg["seconds"] - RECORD_INTERVAL_S) * leg["speed"] / 1000
+        )
+        laps = _rows(multisport_db, "activity-summary", "Lap Splits", activity=str(session_id))
+        assert len(laps) == leg["laps"]
+        (zones,) = _rows(
+            multisport_db, "activity-summary", "Time in HR Zone", activity=str(session_id)
+        )
+        assert list(zones)[: len(leg["zones"])] == leg["zones"]
+
+
+def test_records_splits_count_only_the_leg_of_their_sport(multisport_db):
+    for leg in LEGS:
+        ((top_speed,),) = _rows(multisport_db, "records", "Top Speed (400 m)", sport=leg["sport"])
+        assert top_speed == pytest.approx(leg["speed"] * 3.6)
+    ((fastest,),) = _rows(multisport_db, "records", "Fastest 5k")
+    assert fastest is None
+
+
+def test_records_splits_interpolate_the_distance_marks(db, tmp_path):
+    run = {"sport": "running", "seconds": 1800, "speed": 3.1, "laps": 1, "zones": [1800.0]}
+    assert import_file(db, _activity_file(tmp_path, [run])).status == "success"
+    ((fastest,),) = _rows(db, "records", "Fastest 5k")
+    assert fastest == pytest.approx(5000 / 3.1, abs=0.01)
+
+
+def test_records_ignore_a_distance_glitch(db, tmp_path):
+    run = {"sport": "running", "seconds": 1800, "speed": 3.1, "laps": 1, "zones": [1800.0]}
+
+    def jump(sample, distance):
+        return distance + 300.0 if sample >= 100 else distance
+
+    path = _activity_file(tmp_path, [{**run, "max_speed": 3.3}], distances=jump)
+    assert import_file(db, path).status == "success"
+    ((top_speed,),) = _rows(db, "records", "Top Speed (400 m)", sport="running")
+    assert top_speed == pytest.approx(3.1 * 3.6)

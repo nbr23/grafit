@@ -18,7 +18,8 @@
       "skin_temp",
       "record_wellness",
       "plane_spotting",
-      "locations"
+      "locations",
+      "sleep_disruption"
     ]
   },
   "physiology": {
@@ -29,7 +30,8 @@
     "functional_threshold_power": 265,
     "resting_metabolic_rate": 1720,
     "hrv_range": [46, 78],
-    "skin_temp_c": 32.4
+    "skin_temp_c": 32.4,
+    "vo2_max_range": [47, 52]
   },
   "sports": {
     "running": {

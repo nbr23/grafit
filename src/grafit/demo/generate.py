@@ -35,6 +35,10 @@ FILE_TYPE_SLEEP = 49
 FILE_TYPE_HRV = 68
 FILE_TYPE_SKIN_TEMP = 69
 FILE_TYPE_LOCATIONS = 8
+FILE_TYPE_METRICS = 44
+FILE_TYPE_SLEEP_DISRUPTION = 79
+VO2_MAX_SPORTS = frozenset({"running"})
+VO2_MAX_DELAY_S = 10
 
 # Byte width of each string sighting field; names and types come from plane_spotting.
 _SIGHTING_STRING_SIZES = {0: 9, 1: 8, 2: 12, 3: 8, 8: 12, 9: 32, 10: 32, 11: 32, 12: 24, 16: 4}
@@ -50,6 +54,13 @@ _STEP_PROFILE = (
 
 # Deep sleep dominates early cycles, REM the later ones (see _sleep_stages).
 _SLEEP_CYCLE = (("light", 34.0), ("deep", 19.0), ("light", 21.0), ("rem", 20.0))
+_DISRUPTION = {
+    "none": ((6, 30), {"low": 0.9, "medium": 0.1}),
+    "low": ((1, 15), {"none": 0.7, "medium": 0.25, "high": 0.05}),
+    "medium": ((1, 6), {"low": 0.7, "none": 0.2, "high": 0.1}),
+    "high": ((1, 2), {"medium": 0.6, "low": 0.4}),
+}
+_DISRUPTION_UNSCORED = (2, 4)
 
 # The FIT activity_type enum has no hiking.
 _MONITORING_ACTIVITY_TYPE = {
@@ -442,7 +453,57 @@ class DemoDataGenerator:
         writer.add("file_creator", software_version=device["software_version"])
 
     def write_activity(self, plan, dest):
-        return activity_writer.write(self, plan, dest)
+        path, end = activity_writer.write(self, plan, dest)
+        if plan.activity["route"].sport not in VO2_MAX_SPORTS:
+            return [path]
+        return [path, self.write_vo2_max(plan, end + timedelta(seconds=VO2_MAX_DELAY_S), dest)]
+
+    def write_vo2_max(self, plan, updated, dest):
+        writer = FitWriter()
+        self.add_file_id(writer, FILE_TYPE_METRICS, updated)
+        writer.add(
+            "max_met_data",
+            update_time=updated,
+            vo2_max=round(_lerp(*self.persona["physiology"]["vo2_max_range"], plan.fitness)),
+            max_met_category="generic",
+            calibrated_data=False,
+        )
+        path = dest / "Metrics" / f"{plan.day.isoformat()}.fit"
+        _write(path, writer)
+        return path
+
+    def write_sleep_disruption(self, plan, dest):
+        writer = FitWriter()
+        self.add_file_id(writer, FILE_TYPE_SLEEP_DISRUPTION, plan.sleep_end)
+        periods = self._disruption_periods(plan)
+        for index, (when, severity) in enumerate(periods):
+            writer.add(
+                "sleep_disruption_severity_period",
+                timestamp=when,
+                severity=severity,
+                message_index=index,
+            )
+        writer.add(
+            "sleep_disruption_overnight_severity",
+            timestamp=plan.sleep_end,
+            severity=_overnight_severity(periods, plan.sleep_end),
+        )
+        path = dest / "SlpDisr" / f"{plan.day.isoformat()}.fit"
+        _write(path, writer)
+        return path
+
+    def _disruption_periods(self, plan):
+        rng = random.Random(f"{self.seed}:disruption:{plan.day.isoformat()}")
+        periods = [(plan.sleep_start, None)]
+        when = plan.sleep_start + timedelta(minutes=5 * rng.randint(*_DISRUPTION_UNSCORED))
+        severity = "none"
+        while when < plan.sleep_end:
+            periods.append((when, severity))
+            steps, following = _DISRUPTION[severity]
+            when += timedelta(minutes=5 * rng.randint(*steps))
+            severity = rng.choices(list(following), weights=list(following.values()))[0]
+        periods.append((plan.sleep_end, severity))
+        return periods
 
     def write_monitor(self, previous, plan, dest):
         writer = FitWriter()
@@ -845,8 +906,10 @@ class DemoDataGenerator:
                 written.append(self.write_hrv(plan, dest))
             if self.writes("skin_temp"):
                 written.append(self.write_skin_temp(plan, dest))
+            if self.writes("sleep_disruption"):
+                written.append(self.write_sleep_disruption(plan, dest))
             if plan.activity:
-                written.append(self.write_activity(plan, dest))
+                written.extend(self.write_activity(plan, dest))
             if day in spotting:
                 one_off = (
                     self.persona["plane_spotting"]["always_sighted"] if day == one_off_day else None
@@ -939,6 +1002,19 @@ def _dev_fields(values):
             )
         )
     return fields
+
+
+def _overnight_severity(periods, wake):
+    minutes = {}
+    for (when, severity), (until, _) in zip(periods, periods[1:] + [(wake, None)]):
+        if severity is not None:
+            minutes[severity] = minutes.get(severity, 0.0) + (until - when).total_seconds() / 60
+    scored = sum(minutes.values()) or 1.0
+    if (minutes.get("medium", 0.0) + minutes.get("high", 0.0)) / scored > 0.25:
+        return "medium"
+    if sum(value for key, value in minutes.items() if key != "none") / scored > 0.35:
+        return "low"
+    return "none"
 
 
 def _write(path, writer):
