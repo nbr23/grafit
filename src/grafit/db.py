@@ -60,6 +60,14 @@ _LEGACY_ALL_NULL = (
 )
 
 
+class NewerSchemaError(RuntimeError):
+    pass
+
+
+def _version(text):
+    return tuple(int(part) for part in text.split("."))
+
+
 def encode_array(elements):
     elements = [None if isinstance(e, float) and not math.isfinite(e) else e for e in elements]
     if all(e is None for e in elements):
@@ -209,7 +217,20 @@ class Database:
             raise RuntimeError("Database not connected")
         return self._conn
 
+    # A schema major bump marks a database older code would damage, so it must not write to
+    # one; minor and patch bumps stay compatible.
+    def check_schema_version(self):
+        if not self.table_columns("_schema_meta"):
+            return
+        stored = self._get_meta("schema_version")
+        if stored is not None and _version(stored)[0] > _version(SCHEMA_VERSION)[0]:
+            raise NewerSchemaError(
+                f"{self.path} was written by a newer grafit (schema {stored}, this grafit"
+                f" writes {SCHEMA_VERSION}): upgrade grafit"
+            )
+
     def init_schema(self):
+        self.check_schema_version()
         self._drop_older_grafit_leftovers()
         migrated = self._rekey_legacy() if self._legacy_tables() else None
         self._add_missing_columns(tracking_table_column_specs())
@@ -242,7 +263,9 @@ class Database:
             if converted:
                 logger.info("Converted %d array value(s) to JSON", converted)
             self._set_meta("array_encoding", "json")
-        self._set_meta("schema_version", SCHEMA_VERSION)
+        stored = self._get_meta("schema_version")
+        if stored is None or _version(stored) < _version(SCHEMA_VERSION):
+            self._set_meta("schema_version", SCHEMA_VERSION)
         self._set_meta("schema_fingerprint", current)
         self.conn.commit()
         if migrated is not None:
@@ -888,6 +911,7 @@ class Database:
     # The log row stays, marked purged, so a re-import of the same file reuses its key and
     # finds the weather already fetched for it.
     def purge_file(self, file_hash):
+        self.check_schema_version()
         row = self.conn.execute(
             "SELECT id FROM _import_log WHERE file_hash = ?", (file_hash,)
         ).fetchone()

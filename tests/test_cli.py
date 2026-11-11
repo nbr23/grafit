@@ -100,3 +100,17 @@ def test_purge_on_non_grafit_database(tmp_path):
     assert result.returncode == 1
     assert "Not a grafit database" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_init_refuses_a_database_from_a_newer_grafit(tmp_path):
+    db_path = tmp_path / "test.db"
+    assert _run("init", str(db_path)).returncode == 0
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("UPDATE _schema_meta SET value = '3.0.0' WHERE key = 'schema_version'")
+    conn.close()
+
+    for command in (["init", str(db_path)], ["purge", str(db_path), "--file-hash", "x"]):
+        result = _run(*command)
+        assert result.returncode == 1
+        assert "written by a newer grafit (schema 3.0.0" in result.stderr
+        assert "Traceback" not in result.stderr

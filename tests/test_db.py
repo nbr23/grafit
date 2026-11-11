@@ -11,6 +11,7 @@ from grafit.db import (
     LEGACY_OVERFLOW_TABLE,
     OVERFLOW_TABLE,
     Database,
+    NewerSchemaError,
     write_lock,
 )
 from grafit.demo.fitwrite import FitWriter
@@ -689,6 +690,34 @@ def test_leftovers_of_an_older_grafit_on_a_migrated_database_are_dropped(db, cap
     ]
     assert "leftovers of an older grafit" in caplog.text
     assert "Migrated" not in caplog.text
+
+
+def _schema_snapshot(db):
+    return _stored(db, "SELECT type, name, sql FROM sqlite_master ORDER BY type, name")
+
+
+def test_a_newer_major_schema_is_left_untouched(db):
+    db._set_meta("schema_version", "3.0.0")
+    db.conn.commit()
+    db.conn.execute("ALTER TABLE weather_hourly ADD COLUMN file_hash TEXT")
+    db._column_cache.clear()
+    schema = _schema_snapshot(db)
+
+    for write in (db.init_schema, lambda: db.purge_file("x")):
+        with pytest.raises(NewerSchemaError, match=r"schema 3\.0\.0, this grafit writes 2\."):
+            write()
+
+    assert _schema_snapshot(db) == schema
+    assert db._get_meta("schema_version") == "3.0.0"
+
+
+def test_a_newer_minor_schema_is_initialised_and_keeps_its_version(db):
+    db._set_meta("schema_version", "2.9.0")
+    db.conn.commit()
+
+    db.init_schema()
+
+    assert db._get_meta("schema_version") == "2.9.0"
 
 
 def test_superseding_a_migrated_file_archives_its_legacy_overflow(tmp_path):

@@ -8,7 +8,7 @@ from importlib import resources
 from pathlib import Path
 
 from grafit import package_version, weather
-from grafit.db import Database, write_lock
+from grafit.db import Database, NewerSchemaError, write_lock
 from grafit.importer import import_directory
 from grafit.schema import generate_full_schema
 
@@ -285,7 +285,11 @@ def main():
     level = logging.DEBUG if args.verbose else logging.INFO
     logging.basicConfig(level=level, format="%(levelname)s: %(message)s")
 
-    args.func(args)
+    try:
+        args.func(args)
+    except NewerSchemaError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
