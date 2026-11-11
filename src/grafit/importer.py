@@ -79,7 +79,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset(), root=None):
         )
 
     force = force or fhash in reimport
-    if not force and db.is_imported(fhash):
+    if _settled(db, fhash, force):
         return ImportResult(
             file_path=str(fit_path),
             file_hash=fhash,
@@ -101,7 +101,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset(), root=None):
 
     try:
         with db.transaction():
-            if not force and db.is_imported(fhash):
+            if _settled(db, fhash, force):
                 return ImportResult(
                     file_path=str(fit_path),
                     file_hash=fhash,
@@ -109,6 +109,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset(), root=None):
                 )
             previous = db.previous_imports(source_path, fhash, _serial_number(batches))
             reimport = db.is_logged(fhash)
+            was_live = db.is_imported(fhash)
             import_id = db.log_import(
                 fhash,
                 str(fit_path),
@@ -130,13 +131,23 @@ def import_file(db, fit_path, force=False, reimport=frozenset(), root=None):
                 _normalize_batch(rows)
                 db.insert_rows(table_name, rows)
 
-            kept = _supersede_previous(db, import_id, staged, previous, status == "partial")
-            if kept:
-                logger.info(
-                    "Kept %d row(s) from earlier versions of %s that it no longer contains",
-                    kept,
-                    fit_path.name,
-                )
+            # A truncated copy ends early by nature; the partial fold handles it instead.
+            if (
+                previous
+                and not was_live
+                and status != "partial"
+                and db.is_older_copy(import_id, previous)
+            ):
+                db.archive_outdated(import_id)
+                status = "outdated"
+            else:
+                kept = _supersede_previous(db, import_id, staged, previous, status == "partial")
+                if kept:
+                    logger.info(
+                        "Kept %d row(s) from earlier versions of %s that it no longer contains",
+                        kept,
+                        fit_path.name,
+                    )
 
             if staged or previous or batches.keys() & TZ_OFFSET_SOURCES:
                 db.refresh_tz_offsets()
@@ -155,6 +166,14 @@ def import_file(db, fit_path, force=False, reimport=frozenset(), root=None):
         unknown_message_count=unknown_count,
         tables_affected=sorted(tables_affected),
     )
+
+
+# A version that was superseded or archived on arrival stays archived even under --force,
+# so an older copy left on disk can't roll the live version back on every run.
+def _settled(db, fhash, force):
+    if not force and db.is_imported(fhash):
+        return True
+    return not db.is_logged(fhash) and db.is_archived(fhash)
 
 
 def _describe(error):
@@ -396,6 +415,11 @@ def import_directory(db, path, force=False, recursive=True, reimport=frozenset()
                     fp.name,
                     result.message_count,
                     result.error_message,
+                )
+            elif result.status == "outdated":
+                logger.warning(
+                    "Archived %s on arrival: it ends before the version already imported",
+                    fp.name,
                 )
             elif result.failed:
                 logger.warning("Failed %s: %s", fp.name, result.error_message)

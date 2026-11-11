@@ -78,6 +78,14 @@ def cmd_import(args):
                 if r.status == "partial":
                     print(f"  PARTIAL: {r.file_path}: {r.error_message}")
         print(f"Skipped:   {result.files_skipped}")
+        if result.files_outdated:
+            print(
+                f"Outdated:  {result.files_outdated} older copy/copies archived to _superseded_*"
+                " on arrival; the newer version stays live"
+            )
+            for r in result.results:
+                if r.status == "outdated":
+                    print(f"  OUTDATED: {r.file_path} (import {r.import_id})")
         print(f"Failed:    {result.files_failed}")
         print(f"Messages:  {result.total_messages}")
         if result.total_unknown_messages:

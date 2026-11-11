@@ -28,6 +28,7 @@ class BatchImportResult:
     files_imported: int = 0
     files_partial: int = 0
     files_skipped: int = 0
+    files_outdated: int = 0
     files_failed: int = 0
     total_messages: int = 0
     total_unknown_messages: int = 0
@@ -43,5 +44,7 @@ class BatchImportResult:
             self.total_unknown_messages += result.unknown_message_count
         elif result.status == "skipped":
             self.files_skipped += 1
+        elif result.status == "outdated":
+            self.files_outdated += 1
         else:
             self.files_failed += 1

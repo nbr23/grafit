@@ -1072,6 +1072,30 @@ class Database:
         )
         return cursor.fetchone() is not None
 
+    def is_archived(self, file_hash):
+        if not self.table_columns(_ARCHIVED_IMPORT_LOG):
+            return False
+        cursor = self.conn.execute(
+            f"SELECT 1 FROM {_ARCHIVED_IMPORT_LOG} WHERE file_hash = ?", (file_hash,)
+        )
+        return cursor.fetchone() is not None
+
+    # Called after the new version's rows are in. Ties and files without timestamps count
+    # as newer, so a rewritten state file like Lctns.fit still replaces its predecessor.
+    def is_older_copy(self, import_id, previous):
+        latest = self._timestamp_bound(import_id, "MAX")
+        live = [self._timestamp_bound(old_id, "MAX") for old_id in previous]
+        live = [ts for ts in live if ts is not None]
+        return latest is not None and bool(live) and latest < max(live)
+
+    def archive_outdated(self, import_id):
+        self.conn.execute("UPDATE _import_log SET status = 'outdated' WHERE id = ?", (import_id,))
+        archived = 0
+        for table in [*self._tables_holding(import_id), RAW_MESSAGE_TABLE]:
+            archived += self._retire(table, import_id, archive=True)
+        self._retire("_import_log", import_id, archive=True, key="id")
+        return archived
+
     def is_logged(self, file_hash):
         cursor = self.conn.execute("SELECT 1 FROM _import_log WHERE file_hash = ?", (file_hash,))
         return cursor.fetchone() is not None

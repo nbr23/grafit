@@ -791,11 +791,13 @@ def test_superseding_a_migrated_file_archives_its_legacy_overflow(tmp_path):
 T0 = datetime(2026, 3, 17, 4, 0, tzinfo=UTC)
 
 
-def _events_fit(path, *events):
+def _events_fit(path, *events, ends=None):
     writer = FitWriter()
     writer.add("file_id", type="activity", manufacturer="garmin", garmin_product="fr245")
     for offset, event in events:
         writer.add("event", timestamp=T0 + timedelta(seconds=offset), event=event)
+    if ends is not None:
+        writer.add("record", timestamp=T0 + timedelta(seconds=ends))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(writer.build())
     return path
@@ -871,7 +873,7 @@ def test_renamed_values_follow_the_profile_in_live_and_archived_rows(tmp_path, m
         _profile(monkeypatch, "event", {0: "old_timer"})
         db.init_schema()
         import_file(db, _events_fit(path, (0, "timer"), (1, "timer")))
-        import_file(db, _events_fit(path, (0, "timer")))
+        import_file(db, _events_fit(path, (0, "timer"), ends=5))
         assert _events(db, "_superseded_event") == [("old_timer", "text")] * 2
 
         _profile(monkeypatch, "event", {0: "new_timer"})
@@ -928,7 +930,10 @@ def _column(db, table, column):
 def test_a_renamed_field_moves_its_column_in_live_and_archived_rows(tmp_path, monkeypatch, caplog):
     path = tmp_path / "Activity" / "a.fit"
     first = _fit(path, _event(0, event_group=1), _event(1, event_group=2)).read_bytes()
-    second = _fit(path, _event(0, event_group=1)).read_bytes()
+    second = _fit(
+        path, _event(0, event_group=1), ("record", {"timestamp": T0 + timedelta(seconds=5)})
+    )
+    second = second.read_bytes()
     with Database(tmp_path / "rename.db") as db:
         _patch_field(monkeypatch, 21, 4, name="group_number")
         db.init_schema()

@@ -498,6 +498,61 @@ def test_another_watchs_file_under_the_same_name_is_not_superseded(db, tmp_path)
     assert "_superseded_location" not in _archive_tables(db)
 
 
+def _archived_log(db):
+    rows = db.conn.execute("SELECT file_hash, status FROM _superseded_import_log ORDER BY id")
+    return [tuple(row) for row in rows]
+
+
+def _no_decoding(monkeypatch):
+    def decode(path):
+        raise AssertionError(f"decoded {path}")
+
+    monkeypatch.setattr(importer, "_decode", decode)
+
+
+def test_an_older_copy_is_archived_on_arrival(db, tmp_path, monkeypatch):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    newer = import_file(db, _write_monitor(path, T0, 10))
+    older = import_directory(db, _write_monitor(path, T0, 5).parent)
+
+    assert older.files_outdated == 1
+    assert older.files_imported == older.files_failed == 0
+    outdated = older.results[0]
+    assert outdated.status == "outdated"
+    assert _logged(db, path) == [(newer.file_hash, "success")]
+    assert _count(db, "monitoring") == {newer.file_hash: 10}
+    assert _count(db, "_superseded_monitoring") == {outdated.file_hash: 5}
+    assert _archived_log(db) == [(outdated.file_hash, "outdated")]
+
+    _no_decoding(monkeypatch)
+    assert import_directory(db, path.parent, force=True).files_skipped == 1
+    assert _count(db, "monitoring") == {newer.file_hash: 10}
+
+
+def test_a_superseded_version_reappearing_is_skipped_even_with_force(db, tmp_path, monkeypatch):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    second = import_file(db, _write_monitor(path, T0, 10))
+
+    _no_decoding(monkeypatch)
+    again = import_file(db, _write_monitor(path, T0, 5), force=True)
+
+    assert again.status == "skipped"
+    assert again.file_hash == first.file_hash
+    assert _count(db, "monitoring") == {second.file_hash: 10}
+    assert _archived_log(db) == [(first.file_hash, "success")]
+
+
+def test_a_copy_ending_with_the_live_version_still_replaces_it(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 10))
+    second = import_file(db, _write_monitor(path, T0, 5, every=timedelta(minutes=2)))
+
+    assert second.status == "success"
+    assert _count(db, "monitoring") == {second.file_hash: 5}
+    assert _count(db, "_superseded_monitoring") == {first.file_hash: 10}
+
+
 def test_rows_the_new_version_no_longer_holds_stay_live(db, tmp_path):
     path = tmp_path / "Monitor" / "M1.FIT"
     first = import_file(db, _write_monitor(path, T0, 5))
