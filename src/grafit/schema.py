@@ -49,6 +49,7 @@ def _sqlite_type_for_field(field):
 
 
 _STRING_BASE_TYPE = 0x07
+_FLOAT_BASE_TYPES = frozenset({0x88, 0x89})
 RESERVED_COLUMNS = frozenset({"id", "import_id", "timestamp"})
 EXTRA_COLUMN = "_extra"
 
@@ -659,6 +660,33 @@ def enum_value_maps():
         name: {str(raw): label for raw, label in FIELD_TYPES[name].values.items()}
         for name in sorted(types)
     }
+
+
+def _column_name(field):
+    name = field.name.lower()
+    return None if name in RESERVED_COLUMNS else name
+
+
+def _identity(field):
+    is_float = _get_base_type_id(field) in _FLOAT_BASE_TYPES
+    return [_column_name(field), field.type.name, field.scale, field.offset, is_float]
+
+
+def _subfield_key(def_num, subfield):
+    refs = sorted((ref.def_num, ref.raw_value) for ref in subfield.ref_fields)
+    return f"{def_num}:" + ",".join(f"{ref}={raw}" for ref, raw in refs)
+
+
+def field_identities():
+    identities = {}
+    for mesg_num, mt in MESSAGE_TYPES.items():
+        fields = {}
+        for def_num, field in mt.fields.items():
+            fields[str(def_num)] = _identity(field)
+            for sf in getattr(field, "subfields", None) or ():
+                fields[_subfield_key(def_num, sf)] = _identity(sf)
+        identities[str(mesg_num)] = {"table": mt.name, "fields": fields}
+    return identities
 
 
 def newly_documented(undecoded):

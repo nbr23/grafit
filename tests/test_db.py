@@ -4,10 +4,11 @@ import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fitparse.profile import FIELD_TYPES
+from fitparse.profile import FIELD_TYPES, MESSAGE_TYPES
 
 from grafit.db import (
     ENUM_VALUES_META,
+    FIELD_IDENTITY_META,
     LEGACY_OVERFLOW_TABLE,
     OVERFLOW_TABLE,
     Database,
@@ -314,6 +315,7 @@ def test_reconcile_noop_on_current_schema(db):
 
 def test_init_schema_warns_on_drift(db, caplog):
     db._set_meta("schema_fingerprint", "stale-fingerprint")
+    db.conn.execute("ALTER TABLE event DROP COLUMN score")
     db.conn.commit()
     with caplog.at_level(logging.WARNING, logger="grafit.db"):
         db.init_schema()
@@ -844,4 +846,192 @@ def test_an_unchanged_profile_does_not_rescan_enum_columns(db, monkeypatch):
         raise AssertionError("rescanned")
 
     monkeypatch.setattr(Database, "_reresolve_enums", rescan)
+    db.init_schema()
+
+
+def _fit(path, *messages):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin")
+    for name, fields in messages:
+        writer.add(name, **fields)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(writer.build())
+    return path
+
+
+def _event(offset, **fields):
+    return "event", {"timestamp": T0 + timedelta(seconds=offset), "event": "timer", **fields}
+
+
+def _patch_field(monkeypatch, mesg_num, def_num, **attrs):
+    field = MESSAGE_TYPES[mesg_num].fields[def_num]
+    for name, value in attrs.items():
+        monkeypatch.setattr(field, name, value)
+
+
+def _column(db, table, column):
+    return _stored(db, f'SELECT "{column}" FROM "{table}" ORDER BY id')
+
+
+def test_a_renamed_field_moves_its_column_in_live_and_archived_rows(tmp_path, monkeypatch, caplog):
+    path = tmp_path / "Activity" / "a.fit"
+    first = _fit(path, _event(0, event_group=1), _event(1, event_group=2)).read_bytes()
+    second = _fit(path, _event(0, event_group=1)).read_bytes()
+    with Database(tmp_path / "rename.db") as db:
+        _patch_field(monkeypatch, 21, 4, name="group_number")
+        db.init_schema()
+        path.write_bytes(first)
+        import_file(db, path)
+        path.write_bytes(second)
+        import_file(db, path)
+
+        monkeypatch.undo()
+        with caplog.at_level(logging.INFO, logger="grafit.db"):
+            db.init_schema()
+        assert "renamed 0 table(s) and 1 column(s)" in caplog.text
+        assert "Schema changed" not in caplog.text
+        assert "group_number" not in db.table_columns("event")
+        assert "group_number" not in db.table_columns("_superseded_event")
+        assert _column(db, "_superseded_event", "event_group") == [(1,), (2,)]
+        migrated = _column(db, "event", "event_group")
+        import_file(db, path, force=True)
+        assert migrated == _column(db, "event", "event_group") == [(1,)]
+
+
+def test_a_renamed_and_rescaled_field_stores_what_a_fresh_import_does(tmp_path, monkeypatch):
+    path = _fit(tmp_path / "Location" / "Lctns.fit", ("location", {"name": "EWR", "altitude": 5.2}))
+    with Database(tmp_path / "rescale.db") as db:
+        _patch_field(monkeypatch, 29, 4, name="clock_time", scale=None, offset=None)
+        db.init_schema()
+        import_file(db, path)
+        assert _column(db, "location", "clock_time") == [(2526,)]
+
+        monkeypatch.undo()
+        db.init_schema()
+        assert "clock_time" not in db.table_columns("location")
+        migrated = _column(db, "location", "altitude")
+        import_file(db, path, force=True)
+        assert migrated == _column(db, "location", "altitude")
+        assert migrated[0][0] == pytest.approx(5.2)
+
+
+def test_a_rescaled_array_is_rewritten_element_by_element(tmp_path, monkeypatch):
+    path = _fit(tmp_path / "HRVStatus" / "a.fit", ("hrv", {"time": [0.5, 0.75]}))
+    with Database(tmp_path / "rescale.db") as db:
+        _patch_field(monkeypatch, 78, 0, scale=100)
+        db.init_schema()
+        import_file(db, path)
+        assert _column(db, "hrv", "time") == [("[5.0,7.5]",)]
+
+        monkeypatch.undo()
+        db.init_schema()
+        migrated = _column(db, "hrv", "time")
+        import_file(db, path, force=True)
+        assert migrated == _column(db, "hrv", "time") == [("[0.5,0.75]",)]
+
+
+def test_a_scale_of_one_is_not_a_rescale(db, monkeypatch):
+    def rescale(*args):
+        raise AssertionError("rescaled")
+
+    monkeypatch.setattr(Database, "_rescale_column", rescale)
+    with monkeypatch.context() as m:
+        _patch_field(m, 18, 142, scale=None)
+        db.init_schema()
+    db.init_schema()
+
+
+def test_fields_that_swap_names_keep_their_values(tmp_path, monkeypatch):
+    path = _fit(tmp_path / "Activity" / "a.fit", _event(0, score=3, opponent_score=1))
+    with Database(tmp_path / "swap.db") as db:
+        _patch_field(monkeypatch, 21, 7, name="opponent_score")
+        _patch_field(monkeypatch, 21, 8, name="score")
+        db.init_schema()
+        import_file(db, path)
+        assert _stored(db, "SELECT score, opponent_score FROM event") == [(1, 3)]
+
+        monkeypatch.undo()
+        db.init_schema()
+        assert _stored(db, "SELECT score, opponent_score FROM event") == [(3, 1)]
+
+
+def test_a_renamed_message_moves_its_tables_and_indexes(tmp_path, monkeypatch):
+    path = tmp_path / "HRVStatus" / "a.fit"
+    first = _fit(path, ("hrv", {"time": [0.5]}), ("hrv", {"time": [0.75]})).read_bytes()
+    second = _fit(path, ("hrv", {"time": [0.5]})).read_bytes()
+    with Database(tmp_path / "rename.db") as db:
+        monkeypatch.setattr(MESSAGE_TYPES[78], "name", "old_hrv")
+        db.init_schema()
+        path.write_bytes(first)
+        import_file(db, path)
+        path.write_bytes(second)
+        import_file(db, path)
+
+        monkeypatch.undo()
+        db.init_schema()
+        tables = {row[0] for row in db.conn.execute("SELECT name FROM sqlite_master")}
+        assert not {name for name in tables if "old_hrv" in name}
+        assert {"hrv", "_superseded_hrv", "idx_hrv_import_id"} <= tables
+        assert _stored(db, "SELECT name FROM sqlite_sequence WHERE name LIKE '%hrv'") == [("hrv",)]
+        assert _column(db, "hrv", "time") == [(0.5,)]
+        assert len(_column(db, "_superseded_hrv", "time")) == 2
+
+
+def test_a_field_that_stops_and_starts_being_an_enum_stores_what_a_fresh_import_does(
+    tmp_path, monkeypatch
+):
+    path = _events_fit(tmp_path / "Activity" / "a.fit", (0, "timer"))
+    with Database(tmp_path / "enum.db") as db:
+        db.init_schema()
+        import_file(db, path)
+
+        _patch_field(monkeypatch, 21, 0, type=FIELD_TYPES["event"].base_type)
+        db.init_schema()
+        migrated = _events(db)
+        import_file(db, path, force=True)
+        assert migrated == _events(db) == [("0", "text")]
+
+        monkeypatch.undo()
+        db.init_schema()
+        assert _events(db) == [("timer", "text")]
+
+
+def test_a_rename_onto_an_existing_column_is_skipped_with_a_warning(tmp_path, monkeypatch, caplog):
+    path = _fit(tmp_path / "Activity" / "a.fit", _event(0, event_group=1))
+    with Database(tmp_path / "rename.db") as db:
+        _patch_field(monkeypatch, 21, 4, name="group_number")
+        db.init_schema()
+        import_file(db, path)
+        db.conn.execute("ALTER TABLE event ADD COLUMN event_group INTEGER")
+
+        monkeypatch.undo()
+        with caplog.at_level(logging.WARNING, logger="grafit.db"):
+            db.init_schema()
+
+        assert "Not renaming event.group_number to event_group" in caplog.text
+        assert _stored(db, "SELECT group_number, event_group FROM event") == [(1, None)]
+
+
+def test_a_database_without_identities_records_them_and_renames_nothing(tmp_path, monkeypatch):
+    path = _fit(tmp_path / "Activity" / "a.fit", _event(0, event_group=1))
+    with Database(tmp_path / "rename.db") as db:
+        _patch_field(monkeypatch, 21, 4, name="group_number")
+        db.init_schema()
+        import_file(db, path)
+        db.conn.execute(f"DELETE FROM _schema_meta WHERE key = '{FIELD_IDENTITY_META}'")
+
+        monkeypatch.undo()
+        db.init_schema()
+
+        assert _stored(db, "SELECT group_number, event_group FROM event") == [(1, None)]
+        assert db._get_meta(FIELD_IDENTITY_META) is not None
+
+
+def test_an_unchanged_profile_follows_nothing(db, monkeypatch):
+    def follow(*args):
+        raise AssertionError("followed")
+
+    monkeypatch.setattr(Database, "_drop_views", follow)
+    monkeypatch.setattr(Database, "_convert_columns", follow)
+    assert db._get_meta(FIELD_IDENTITY_META) is not None
     db.init_schema()

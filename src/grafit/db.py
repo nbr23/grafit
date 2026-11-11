@@ -4,7 +4,7 @@ import logging
 import math
 import re
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from itertools import groupby
 
@@ -25,6 +25,7 @@ from grafit.schema import (
     date_time_columns,
     enum_columns,
     enum_value_maps,
+    field_identities,
     generate_full_schema,
     newly_documented,
     schema_fingerprint,
@@ -54,6 +55,7 @@ _ARCHIVED_IMPORT_LOG = ARCHIVE_PREFIX + "import_log"
 _UNKNOWN_FIELD = re.compile(r"unknown_(\d+)")
 MESSAGE_TABLES = frozenset(mt.name for mt in MESSAGE_TYPES.values())
 ENUM_VALUES_META = "enum_values"
+FIELD_IDENTITY_META = "field_identity"
 _LEGACY_ARRAY = "{col} LIKE '%,%' AND {col} NOT LIKE '[%'"
 _LEGACY_ALL_NULL = (
     "field_value LIKE '%,%' AND replace(replace(field_value, 'None', ''), ',', '') = ''"
@@ -82,6 +84,67 @@ def _enum_rewrites(old, new):
         if before != after:
             rewrites[before] = after
     return rewrites
+
+
+def _column_renames(old_fields, new_fields):
+    targets = defaultdict(set)
+    for key, old in old_fields.items():
+        if old[0] is not None and key in new_fields:
+            targets[old[0]].add(new_fields[key][0])
+    return {
+        old: next(iter(new))
+        for old, new in targets.items()
+        if len(new) == 1 and None not in new and old not in new
+    }
+
+
+def _followed_columns(old_fields, new_fields, moved):
+    old_owners = Counter(old[0] for old in old_fields.values())
+    new_owners = Counter(new[0] for new in new_fields.values())
+    for key, new in new_fields.items():
+        old = old_fields.get(key)
+        if old is None or new[0] is None or old[0] is None:
+            continue
+        if old_owners[old[0]] != 1 or new_owners[new[0]] != 1:
+            continue
+        if old[0] == new[0] or moved.get(old[0]) == new[0]:
+            yield new[0], old, new
+
+
+def _decoding(scale, offset):
+    return (scale or 1, offset or 0)
+
+
+# Mirrors fitparse's _apply_scale_offset: scale divides only when truthy, offset subtracts after.
+def _rescaler(old, new, is_float):
+    old_scale, old_offset = _decoding(*old)
+    new_scale, new_offset = new
+
+    def decode(value):
+        if not isinstance(value, (int, float)):
+            return value
+        raw = (value + old_offset) * old_scale
+        if not is_float:
+            raw = round(raw)
+        if new_scale:
+            raw = float(raw) / new_scale
+        if new_offset:
+            raw -= new_offset
+        return raw
+
+    def rescale(value):
+        if isinstance(value, str) and value.startswith("["):
+            return encode_array([decode(e) for e in json.loads(value)])
+        return decode(value)
+
+    return rescale
+
+
+def _enum_type(identity, maps):
+    _, type_name, scale, offset, _ = identity
+    if scale is None and offset is None and type_name in maps:
+        return type_name
+    return None
 
 
 def _stored_enum_key(value):
@@ -234,6 +297,8 @@ class Database:
         self._drop_older_grafit_leftovers()
         migrated = self._rekey_legacy() if self._legacy_tables() else None
         self._add_missing_columns(tracking_table_column_specs())
+        identities = field_identities()
+        followed = self._follow_profile_identity(identities)
         added = self.reconcile_columns()
         self.conn.executescript(generate_full_schema())
         self._column_cache.clear()
@@ -249,7 +314,7 @@ class Database:
                 migrated["left"],
                 LEGACY_OVERFLOW_TABLE,
             )
-        elif previous is not None and previous != current:
+        elif previous is not None and previous != current and added:
             logger.warning(
                 "Schema changed since last run (fitparse upgrade?). Added %d column(s) "
                 "across %d table(s). Existing rows are NULL for new columns — run "
@@ -257,7 +322,19 @@ class Database:
                 len(added),
                 len({t for t, _ in added}),
             )
+        if followed and any(followed.values()):
+            logger.info(
+                "Followed the FIT profile: renamed %d table(s) and %d column(s), rescaled %d"
+                " and re-typed %d column(s)",
+                followed["tables"],
+                followed["columns"],
+                followed["rescaled"],
+                followed["retyped"],
+            )
         self._refresh_enum_values()
+        stored_identities = json.dumps(identities, sort_keys=True)
+        if self._get_meta(FIELD_IDENTITY_META) != stored_identities:
+            self._set_meta(FIELD_IDENTITY_META, stored_identities)
         if self._get_meta("array_encoding") != "json":
             converted = self._migrate_array_encoding()
             if converted:
@@ -332,9 +409,7 @@ class Database:
             if self._get_meta("array_encoding") != "json":
                 self._migrate_array_encoding()
                 self._set_meta("array_encoding", "json")
-            views = self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'")
-            for (view,) in views.fetchall():
-                self.conn.execute(f'DROP VIEW "{view}"')
+            self._drop_views()
             # The array pass can create the overflow archive, so list the tables after it.
             self._column_cache.clear()
             tables = self._legacy_tables()
@@ -514,6 +589,123 @@ class Database:
         else:
             self.conn.execute(f"DROP TABLE {OVERFLOW_TABLE}")
         return left
+
+    def _drop_views(self):
+        views = self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'")
+        for (view,) in views.fetchall():
+            self.conn.execute(f'DROP VIEW "{view}"')
+
+    # Runs before reconcile_columns, which would otherwise add each new name as an empty column.
+    def _follow_profile_identity(self, current):
+        if not self.table_columns("_schema_meta"):
+            return None
+        stored = self._get_meta(FIELD_IDENTITY_META)
+        if stored is None:
+            return None
+        previous = json.loads(stored)
+        if previous == current:
+            return None
+        stored_maps = self._get_meta(ENUM_VALUES_META)
+        maps = (json.loads(stored_maps), enum_value_maps()) if stored_maps is not None else None
+        pairs = [(previous[num], new) for num, new in current.items() if num in previous]
+        table_renames = {
+            old["table"]: new["table"] for old, new in pairs if old["table"] != new["table"]
+        }
+        column_renames = {
+            new["table"]: _column_renames(old["fields"], new["fields"]) for old, new in pairs
+        }
+        counts = Counter(dict.fromkeys(("tables", "columns", "rescaled", "retyped"), 0))
+        with self.transaction():
+            if table_renames or any(column_renames.values()):
+                self._drop_views()
+            blocked = set()
+            for old, new in table_renames.items():
+                renamed = self._rename_table(old, new)
+                if not renamed and self.table_columns(old):
+                    blocked.add(new)
+                    continue
+                self._rename_table(ARCHIVE_PREFIX + old, ARCHIVE_PREFIX + new)
+                counts["tables"] += renamed
+            for old, new in pairs:
+                if new["table"] in blocked:
+                    continue
+                renames = column_renames[new["table"]]
+                self._follow_columns(ARCHIVE_PREFIX + new["table"], renames, old, new, maps)
+                counts.update(self._follow_columns(new["table"], renames, old, new, maps))
+        self._column_cache.clear()
+        return counts
+
+    def _rename_table(self, source, target):
+        if not self.table_columns(source):
+            return False
+        if self.table_columns(target):
+            logger.warning("Not renaming table %s to %s: it already exists", source, target)
+            return False
+        indexes = self.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ?"
+            " AND sql IS NOT NULL",
+            (source,),
+        )
+        for (index,) in indexes.fetchall():
+            self.conn.execute(f'DROP INDEX "{index}"')
+        self.conn.execute(f'ALTER TABLE "{source}" RENAME TO "{target}"')
+        self._column_cache.pop(source, None)
+        self._column_cache.pop(target, None)
+        return True
+
+    def _follow_columns(self, table, renames, old, new, maps):
+        moved = self._rename_columns(table, renames)
+        counts = self._convert_columns(table, old["fields"], new["fields"], moved, maps)
+        counts["columns"] = len(moved)
+        return counts
+
+    def _rename_columns(self, table, renames):
+        actual = self.table_columns(table)
+        moves = {old: new for old, new in renames.items() if old in actual}
+        while True:
+            targets = Counter(moves.values())
+            blocked = [
+                (old, new)
+                for old, new in moves.items()
+                if targets[new] > 1 or (new in actual and new not in moves)
+            ]
+            if not blocked:
+                break
+            for old, new in blocked:
+                logger.warning("Not renaming %s.%s to %s: it already exists", table, old, new)
+                del moves[old]
+        # Through temporary names, so two columns that swap names don't collide.
+        for step, old in enumerate(moves):
+            self.conn.execute(f'ALTER TABLE "{table}" RENAME COLUMN "{old}" TO "_renaming_{step}"')
+        for step, new in enumerate(moves.values()):
+            self.conn.execute(f'ALTER TABLE "{table}" RENAME COLUMN "_renaming_{step}" TO "{new}"')
+        self._column_cache.pop(table, None)
+        return moves
+
+    def _convert_columns(self, table, old_fields, new_fields, moved, maps):
+        columns = self.table_columns(table)
+        counts = Counter()
+        for column, old, new in _followed_columns(old_fields, new_fields, moved):
+            if column not in columns:
+                continue
+            if _decoding(*old[2:4]) != _decoding(*new[2:4]):
+                self._rescale_column(table, column, _rescaler(old[2:4], new[2:4], new[4]))
+                counts["rescaled"] += 1
+            if maps is None:
+                continue
+            stored, current = maps
+            old_type, new_type = _enum_type(old, stored), _enum_type(new, current)
+            if old_type != new_type:
+                rewrites = _enum_rewrites(stored.get(old_type, {}), stored.get(new_type, {}))
+                if rewrites:
+                    self._rewrite_enum_column(table, column, rewrites)
+                    counts["retyped"] += 1
+        return counts
+
+    def _rescale_column(self, table, column, rescale):
+        self.conn.create_function("grafit_rescale", 1, rescale, deterministic=True)
+        q = f'"{column}"'
+        self.conn.execute(f'UPDATE "{table}" SET {q} = grafit_rescale({q}) WHERE {q} IS NOT NULL')
 
     def _refresh_enum_values(self):
         stored = self._get_meta(ENUM_VALUES_META)
