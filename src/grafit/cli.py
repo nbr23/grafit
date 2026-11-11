@@ -97,7 +97,7 @@ def cmd_import(args):
                 "kept in _raw_message"
             )
         if args.fetch_weather:
-            weather.backfill(db)
+            weather.backfill(db, limit=args.weather_limit)
         _report_stale(db.stale_imports(), db.import_locations())
 
     if result.files_failed:
@@ -235,7 +235,7 @@ def cmd_backfill_weather(args):
     db_path = Path(args.db_path)
     with write_lock(db_path), Database(db_path) as db:
         db.init_schema()
-        weather.backfill(db, force=args.force)
+        weather.backfill(db, force=args.force, limit=args.weather_limit)
 
 
 def cmd_demo_data(args):
@@ -281,6 +281,17 @@ def cmd_provisioning_install(args):
     print(f"Provisioning files installed to {dest}")
 
 
+def _add_weather_limit(parser):
+    parser.add_argument(
+        "--weather-limit",
+        type=int,
+        default=weather.MAX_SESSIONS_PER_RUN,
+        metavar="N",
+        help=f"Request weather for at most N sessions per run"
+        f" (default {weather.MAX_SESSIONS_PER_RUN}, 0 for no cap)",
+    )
+
+
 def main():
     ver = package_version("grafit")
     print(f"grafit v{ver}", file=sys.stderr)
@@ -316,6 +327,7 @@ def main():
         action="store_true",
         help="After importing, fetch historical weather (Open-Meteo) for sessions missing it",
     )
+    _add_weather_limit(p_import)
     p_import.set_defaults(func=cmd_import)
 
     p_stats = sub.add_parser("stats", help="Show row counts per table")
@@ -372,6 +384,7 @@ def main():
         action="store_true",
         help="Re-fetch weather even for sessions that already have it",
     )
+    _add_weather_limit(p_weather)
     p_weather.set_defaults(func=cmd_backfill_weather)
 
     p_demo = sub.add_parser(

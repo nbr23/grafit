@@ -175,6 +175,12 @@ CREATE TABLE IF NOT EXISTS _tz_offset (
     offset_seconds INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS _weather_attempt (
+    import_id INTEGER PRIMARY KEY,
+    attempts INTEGER NOT NULL,
+    last_attempt_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS _import_exclude (
     kind TEXT NOT NULL CHECK (kind IN ('hash', 'path')),
     pattern TEXT NOT NULL,

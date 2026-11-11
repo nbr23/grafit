@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+import pytest
+
 from grafit import weather
 
 SAMPLE_PAYLOAD = {
@@ -104,11 +106,13 @@ def test_fetch_for_session_short_circuits_without_coords(db):
         assert m.call_count == 0
 
 
-def test_fetch_for_session_swallows_url_error(db):
+def test_fetch_for_session_reports_an_unreachable_api(db):
     h2 = _log_file(db, "h2")
-    with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("no network")):
-        n = weather.fetch_for_session(db, h2, "h2", 580000000, 27000000, NOON, NOON + 1800)
-    assert n == 0
+    with (
+        patch("urllib.request.urlopen", side_effect=urllib.error.URLError("no network")),
+        pytest.raises(weather.Unreachable),
+    ):
+        weather.fetch_for_session(db, h2, "h2", 580000000, 27000000, NOON, NOON + 1800)
     cnt = db.conn.execute("SELECT COUNT(*) FROM weather_hourly").fetchone()[0]
     assert cnt == 0
 
@@ -254,3 +258,81 @@ def test_session_v_ignores_null_hours(db):
         "SELECT weather_temperature_c FROM session_v WHERE import_id = ?", (gap,)
     ).fetchone()[0]
     assert temp == 20.0
+
+
+def _empty_archive():
+    return patch(
+        "urllib.request.urlopen",
+        side_effect=lambda *a, **kw: _response(
+            _payload("2024-04-19T00:00", 24, temperature=lambda i: None)
+        ),
+    )
+
+
+def _attempts(db):
+    rows = db.conn.execute("SELECT import_id, attempts FROM _weather_attempt ORDER BY import_id")
+    return [tuple(row) for row in rows]
+
+
+def test_backfill_requests_at_most_the_per_run_cap_newest_first(db, capsys):
+    ids = [_add_session(db, f"s{i}", start=NOON + i * 86400) for i in range(5)]
+    with _empty_archive() as m:
+        weather.backfill(db, limit=2, now=NOON)
+    assert m.call_count == 2
+    assert _attempts(db) == [(ids[3], 1), (ids[4], 1)]
+    assert "3 session(s) over the per-run cap of 2" in capsys.readouterr().out
+
+    with _empty_archive() as m:
+        weather.backfill(db, limit=2, now=NOON)
+    assert m.call_count == 2
+    assert {i for i, _ in _attempts(db)} == set(ids[1:])
+
+
+def test_backfill_waits_longer_after_each_unanswered_try(db, capsys):
+    session = _add_session(db, "recent")
+    with _empty_archive() as m:
+        weather.backfill(db, now=NOON)
+        weather.backfill(db, now=NOON + 3600)
+        assert m.call_count == 1
+        assert "1 session(s) waiting to retry" in capsys.readouterr().out
+        weather.backfill(db, now=NOON + 2 * 3600)
+        weather.backfill(db, now=NOON + 5 * 3600)
+        assert m.call_count == 2
+        weather.backfill(db, now=NOON + 6 * 3600)
+    assert m.call_count == 3
+    assert _attempts(db) == [(session, 3)]
+
+
+def test_backfill_gives_up_after_max_attempts_until_forced(db, capsys):
+    session = _add_session(db, "never")
+    db.conn.execute(
+        "INSERT INTO _weather_attempt VALUES (?, ?, ?)", (session, weather.MAX_ATTEMPTS, 0)
+    )
+    db.conn.commit()
+    with _empty_archive() as m:
+        weather.backfill(db, now=NOON + 365 * 86400)
+    assert m.call_count == 0
+    assert f"given up after {weather.MAX_ATTEMPTS} tries" in capsys.readouterr().out
+
+    with patch("urllib.request.urlopen", side_effect=lambda *a, **kw: _response(SAMPLE_PAYLOAD)):
+        fetched, _ = weather.backfill(db, force=True, now=NOON)
+    assert fetched == 1
+    assert _attempts(db) == [(session, 1)]
+
+
+def test_an_unreachable_api_stops_the_run_without_using_up_attempts(db):
+    for name in ("a", "b", "c"):
+        _add_session(db, name)
+    with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")) as m:
+        fetched, warnings = weather.backfill(db, now=NOON)
+    assert (fetched, warnings) == (0, 3)
+    assert m.call_count == 1
+    assert _attempts(db) == []
+
+
+def test_backfill_without_a_cap_requests_every_due_session(db):
+    for i in range(3):
+        _add_session(db, f"s{i}")
+    with _empty_archive() as m:
+        weather.backfill(db, limit=0, now=NOON)
+    assert m.call_count == 3

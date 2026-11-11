@@ -32,8 +32,9 @@ uv run grafit <command> [options]
   - `--reimport-stale` reimport only the files that would change: ones holding messages or fields the current FIT profile now decodes, ones affected by an import fix in a newer GraFIT, and ones imported before GraFIT recorded this. Every `import` reports how many such files there are, by directory.
   - `--no-recursive` do not recurse into subdirectories.
   - `--fetch-weather` look up historical hourly weather (temperature, apparent temperature, humidity) for each session's start coordinates and date from the [Open-Meteo](https://open-meteo.com) archive. Failures are logged and skipped — the FIT import itself never fails because of weather.
-- `backfill-weather <db_path>` — fetch weather for sessions already imported without `--fetch-weather`. Safe to re-run: only sessions missing weather are queried; rate-limited or failed sessions are picked up on the next run.
-  - `--force` re-fetch weather even for sessions that already have it.
+- `backfill-weather <db_path>` — fetch weather for sessions already imported without `--fetch-weather`. Safe to re-run: only sessions missing weather are queried; rate-limited sessions, and every session when the API can't be reached, are picked up on the next run. The archive lags a few days, so a session still missing hours after an answer is retried with a growing wait (2 h, 4 h, ... up to a week) and given up on after 10 tries.
+  - `--force` re-fetch weather even for sessions that already have it, including ones given up on.
+  - `--weather-limit N` request at most N sessions per run, those tried least first and then the newest (default 50, `0` for no cap). `import --fetch-weather` takes it too.
 - `stats <db_path>` — show row counts per table.
 - `purge <db_path> --file-hash <sha256>` — remove all rows imported from a given file. On its own the file comes back on the next import if it is still in the source tree.
   - `--exclude` also keep it from being imported again.

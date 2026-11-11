@@ -14,9 +14,17 @@ SEMICIRCLE_TO_DEGREE = 180.0 / (2**31)
 RATE_LIMIT_RETRIES = 3
 RATE_LIMIT_BACKOFF_SECONDS = 5
 MAX_RETRY_AFTER_SECONDS = 60
+MAX_SESSIONS_PER_RUN = 50
+MAX_ATTEMPTS = 10
+RETRY_BASE_SECONDS = 3600
+MAX_RETRY_INTERVAL_SECONDS = 7 * 86400
 
 
 class RateLimited(Exception):
+    pass
+
+
+class Unreachable(Exception):
     pass
 
 
@@ -114,7 +122,9 @@ def fetch_for_session(
     except urllib.error.HTTPError as e:
         logger.warning("Weather API HTTP %d for %s: %s", e.code, label, e.reason)
         return 0
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as e:
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise Unreachable(str(e)) from e
+    except (json.JSONDecodeError, ValueError) as e:
         logger.warning("Weather fetch failed for %s: %s", label, e)
         return 0
 
@@ -168,20 +178,65 @@ def sessions_missing_weather(db, *, force=False):
     return db.conn.execute(sql).fetchall()
 
 
-def backfill(db, *, force=False):
+def _retry_interval(attempts):
+    return min(RETRY_BASE_SECONDS * 2**attempts, MAX_RETRY_INTERVAL_SECONDS)
+
+
+def _attempts(db):
+    rows = db.conn.execute("SELECT import_id, attempts, last_attempt_at FROM _weather_attempt")
+    return {row[0]: (row[1], row[2]) for row in rows.fetchall()}
+
+
+def _record_attempt(db, import_id, now):
+    db.conn.execute(
+        "INSERT INTO _weather_attempt (import_id, attempts, last_attempt_at) VALUES (?, 1, ?)"
+        " ON CONFLICT(import_id) DO UPDATE SET attempts = attempts + 1,"
+        " last_attempt_at = excluded.last_attempt_at",
+        (import_id, now),
+    )
+    db.conn.commit()
+
+
+# The archive lags a few days, so a recent session is retried with a growing interval and
+# given up on once MAX_ATTEMPTS answers still left hours missing; a periodic import would
+# otherwise re-request every such session on every run.
+def _due(db, sessions, force, limit, now):
+    attempts = {} if force else _attempts(db)
+    due, deferred, given_up = [], 0, 0
+    for row in sessions:
+        tried, last = attempts.get(row["import_id"], (0, None))
+        if tried >= MAX_ATTEMPTS:
+            given_up += 1
+        elif last is not None and now < last + _retry_interval(tried):
+            deferred += 1
+        else:
+            due.append((tried, row))
+    due.sort(key=lambda entry: (entry[0], -entry[1]["ts"]))
+    rows = [row for _, row in due]
+    if limit:
+        return rows[:limit], deferred, given_up, max(len(rows) - limit, 0)
+    return rows, deferred, given_up, 0
+
+
+def backfill(db, *, force=False, limit=MAX_SESSIONS_PER_RUN, now=None):
+    now = int(time.time()) if now is None else now
     sessions = sessions_missing_weather(db, force=force)
-    total = len(sessions)
-    if total == 0:
+    if not sessions:
         print("No sessions need weather data.")
         return 0, 0
 
-    print(f"Fetching weather for {total} session(s)...")
+    batch, deferred, given_up, over_cap = _due(db, sessions, force, limit, now)
+    total = len(batch)
+    if total:
+        print(f"Fetching weather for {total} session(s)...")
     fetched = 0
     warnings = 0
-    for i, row in enumerate(sessions, 1):
+    tried = set()
+    for i, row in enumerate(batch, 1):
         label = row["file_id"]
-        if force:
+        if force and row["import_id"] not in tried:
             db.conn.execute("DELETE FROM weather_hourly WHERE import_id = ?", (row["import_id"],))
+            db.conn.execute("DELETE FROM _weather_attempt WHERE import_id = ?", (row["import_id"],))
             db.conn.commit()
         try:
             count = fetch_for_session(
@@ -193,19 +248,39 @@ def backfill(db, *, force=False):
                 row["ts"],
                 row["end_ts"],
             )
-        except RateLimited:
+        except (RateLimited, Unreachable) as e:
             remaining = total - i + 1
             warnings += remaining
+            reason = "rate limited" if isinstance(e, RateLimited) else f"unreachable ({e})"
             print(
-                f"  [{i}/{total}] {label} rate limited; stopping, "
+                f"  [{i}/{total}] {label} {reason}; stopping, "
                 f"{remaining} session(s) left for the next run"
             )
             break
+        if row["import_id"] not in tried:
+            _record_attempt(db, row["import_id"], now)
+            tried.add(row["import_id"])
         if count > 0:
             fetched += 1
         else:
             warnings += 1
         print(f"  [{i}/{total}] {label} {'OK' if count > 0 else 'skipped'}")
 
-    print(f"Done: {fetched} fetched, {warnings} skipped/failed.")
+    if total:
+        print(f"Done: {fetched} fetched, {warnings} skipped/failed.")
+    _report_held_back(deferred, given_up, over_cap, limit)
     return fetched, warnings
+
+
+def _report_held_back(deferred, given_up, over_cap, limit):
+    if deferred:
+        print(f"Weather: {deferred} session(s) waiting to retry (the archive lags a few days)")
+    if given_up:
+        print(
+            f"Weather: {given_up} session(s) given up after {MAX_ATTEMPTS} tries"
+            " (grafit backfill-weather --force retries them)"
+        )
+    if over_cap:
+        print(
+            f"Weather: {over_cap} session(s) over the per-run cap of {limit}, left for the next run"
+        )
