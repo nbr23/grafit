@@ -9,7 +9,7 @@ from fitparse.profile import FIELD_TYPE_TIMESTAMP, MESSAGE_TYPES
 from fitparse.records import Crc, FieldData, MessageType
 
 from grafit import importer, monitoring, package_version, plane_spotting
-from grafit.db import Database
+from grafit.db import Database, RestoreError
 from grafit.decode import convert_value
 from grafit.demo.fitwrite import FIT_EPOCH, FitWriter, timestamp_16
 from grafit.demo.generate import FILE_TYPE_LOCATIONS
@@ -610,6 +610,97 @@ def test_force_resolves_a_stale_import_at_the_same_path(db, tmp_path):
     assert _count(db, "monitoring") == {current.file_hash: 6}
     assert _count(db, "_superseded_monitoring") == {"stale": 1}
     assert db.monitoring_files_missing_timestamp() == set()
+
+
+def _live_rows(db):
+    return {
+        table: db.conn.execute(
+            f'SELECT id, import_id, {stamp} FROM "{table}" ORDER BY id'
+        ).fetchall()
+        for table, stamp in (
+            ("file_id", "time_created"),
+            ("monitoring_info", "timestamp"),
+            ("monitoring", "timestamp"),
+        )
+    }
+
+
+def test_a_restored_version_is_live_again_and_displaces_the_newer_one(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    before = _live_rows(db)
+    second = import_file(db, _write_monitor(path, T0, 10))
+
+    restored, displaced, archived = db.restore_import(first.import_id)
+
+    assert displaced == [second.import_id]
+    assert (restored, archived) == (1 + 1 + 5, 1 + 1 + 10)
+    assert _live_rows(db) == before
+    assert _logged(db, path) == [(first.file_hash, "success")]
+    assert _archived_log(db) == [(second.file_hash, "success")]
+    assert import_directory(db, path.parent).files_skipped == 1
+    assert _logged(db, path) == [(first.file_hash, "success")]
+
+    db.restore_import(second.import_id)
+    assert _logged(db, path) == [(second.file_hash, "success")]
+    assert _count(db, "monitoring") == {second.file_hash: 10}
+    assert _count(db, "_superseded_monitoring") == {first.file_hash: 5}
+
+
+def test_restoring_a_version_whose_history_was_folded_keeps_every_row_once(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    second = import_file(db, _write_monitor(path, T0 + timedelta(days=1), 5))
+
+    db.restore_import(first.import_id)
+
+    assert _logged(db, path) == [(first.file_hash, "success")]
+    live = _monitoring_timestamps(db)
+    assert len(live) == len(set(live)) == 10
+    assert _count(db, "monitoring") == {first.file_hash: 10}
+    assert _count(db, "_superseded_file_id") == {second.file_hash: 1}
+
+
+def test_a_restored_outdated_copy_becomes_the_live_version(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    newer = import_file(db, _write_monitor(path, T0, 10))
+    older = import_file(db, _write_monitor(path, T0, 5))
+    assert older.status == "outdated"
+
+    db.restore_import(older.import_id)
+
+    assert _logged(db, path) == [(older.file_hash, "success")]
+    assert _count(db, "monitoring") == {older.file_hash: 5}
+    assert _count(db, "_superseded_monitoring") == {newer.file_hash: 10}
+
+
+def test_archived_imports_lists_each_version_with_its_live_replacement(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    second = import_file(db, _write_monitor(path, T0, 10))
+
+    [listed] = db.archived_imports()
+
+    assert listed["id"] == first.import_id
+    assert listed["path"] == "Monitor/M1.FIT"
+    assert listed["status"] == "success"
+    assert listed["rows"] == 5 + 1 + 1
+    assert listed["latest"] == int((T0 + timedelta(minutes=5)).timestamp())
+    assert listed["live"] == [second.import_id]
+
+
+def test_restore_refuses_what_it_cannot_bring_back(db, tmp_path):
+    path = tmp_path / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(path, T0, 5))
+    import_file(db, _write_monitor(path, T0, 10))
+
+    with pytest.raises(RestoreError, match="not archived"):
+        db.restore_import(9999)
+
+    db.log_import(first.file_hash, str(tmp_path / "copy.FIT"), "copy", "Monitor", 1, 0)
+    db.conn.commit()
+    with pytest.raises(RestoreError, match="same file as live import"):
+        db.restore_import(first.import_id)
 
 
 def test_force_keeps_rows_folded_from_an_earlier_version(db, tmp_path):

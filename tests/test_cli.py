@@ -1,6 +1,7 @@
 import sqlite3
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -114,3 +115,45 @@ def test_init_refuses_a_database_from_a_newer_grafit(tmp_path):
         assert result.returncode == 1
         assert "written by a newer grafit (schema 3.0.0" in result.stderr
         assert "Traceback" not in result.stderr
+
+
+def _monitor(path, samples):
+    from grafit.demo.fitwrite import FitWriter, timestamp_16
+
+    start = datetime(2026, 3, 17, 4, 0, tzinfo=UTC)
+    writer = FitWriter()
+    writer.add("file_id", type="monitoring_b", manufacturer="garmin", time_created=start)
+    writer.add("monitoring_info", timestamp=start, local_timestamp=start)
+    for sample in range(1, samples + 1):
+        when = start + timedelta(minutes=sample)
+        writer.add("monitoring", timestamp_16=timestamp_16(when), heart_rate=60)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(writer.build())
+
+
+def test_an_older_copy_is_reported_listed_and_restorable(tmp_path):
+    source = tmp_path / "GARMIN"
+    db_path = tmp_path / "test.db"
+    _monitor(source / "Monitor" / "M1.FIT", 10)
+    assert _run("import", str(source), str(db_path)).returncode == 0
+    _monitor(source / "Monitor" / "M1.FIT", 5)
+
+    imported = _run("import", str(source), str(db_path))
+    assert imported.returncode == 0, imported.stdout + imported.stderr
+    assert "Outdated:  1" in imported.stdout
+    assert "(import 2)" in imported.stdout
+
+    listed = _run("archived", str(db_path), "--path", "Monitor/*")
+    assert listed.returncode == 0
+    [row] = [line.split() for line in listed.stdout.splitlines() if line.strip().startswith("2 ")]
+    assert row[1] == "outdated" and row[-1] == "Monitor/M1.FIT" and row[-2] == "1"
+    assert "No archived versions." in _run("archived", str(db_path), "--path", "Sleep/*").stdout
+
+    restored = _run("restore", str(db_path), "2")
+    assert restored.returncode == 0, restored.stderr
+    assert "Restored import 2: 7 row(s) live again" in restored.stdout
+    assert "Archived import(s) 1 it replaces: 12 row(s)" in restored.stdout
+
+    again = _run("restore", str(db_path), "2")
+    assert again.returncode == 1
+    assert "Cannot restore: import 2 is not archived" in again.stderr

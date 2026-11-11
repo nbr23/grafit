@@ -3,12 +3,13 @@ import logging
 import shutil
 import sys
 from collections import Counter
-from datetime import date
+from datetime import UTC, date, datetime
+from fnmatch import fnmatchcase
 from importlib import resources
 from pathlib import Path
 
 from grafit import package_version, weather
-from grafit.db import Database, NewerSchemaError, write_lock
+from grafit.db import Database, NewerSchemaError, RestoreError, write_lock
 from grafit.importer import import_directory
 from grafit.schema import generate_full_schema
 
@@ -81,7 +82,7 @@ def cmd_import(args):
         if result.files_outdated:
             print(
                 f"Outdated:  {result.files_outdated} older copy/copies archived to _superseded_*"
-                " on arrival; the newer version stays live"
+                " on arrival; the newer version stays live (grafit restore rolls back)"
             )
             for r in result.results:
                 if r.status == "outdated":
@@ -151,6 +152,47 @@ def cmd_purge(args):
             sys.exit(1)
         count = db.purge_file(args.file_hash)
     print(f"Purged {count} rows for hash {args.file_hash}")
+
+
+def _utc(ts):
+    return "-" if ts is None else datetime.fromtimestamp(ts, UTC).strftime("%Y-%m-%d %H:%M")
+
+
+def cmd_archived(args):
+    db_path = Path(args.db_path)
+    _require_existing_db(db_path)
+    with Database(db_path) as db:
+        archived = [
+            a
+            for a in db.archived_imports()
+            if args.path is None or fnmatchcase(a["path"], args.path)
+        ]
+    if not archived:
+        print("No archived versions.")
+        return
+    print(
+        f"  {'id':>6}  {'status':<8}  {'imported':<19}  {'ends':<16}  {'rows':>8}  {'live':>6}  path"
+    )
+    for a in archived:
+        live = ",".join(str(i) for i in a["live"]) or "-"
+        print(
+            f"  {a['id']:>6}  {a['status']:<8}  {a['imported_at']:<19}  {_utc(a['latest']):<16}"
+            f"  {a['rows']:>8}  {live:>6}  {a['path']}"
+        )
+
+
+def cmd_restore(args):
+    db_path = Path(args.db_path)
+    _require_existing_db(db_path)
+    with write_lock(db_path), Database(db_path) as db:
+        try:
+            restored, displaced, archived = db.restore_import(args.import_id)
+        except RestoreError as e:
+            print(f"Cannot restore: {e}", file=sys.stderr)
+            sys.exit(1)
+    print(f"Restored import {args.import_id}: {restored} row(s) live again")
+    if displaced:
+        print(f"Archived import(s) {', '.join(map(str, displaced))} it replaces: {archived} row(s)")
 
 
 def cmd_backfill_weather(args):
@@ -248,6 +290,21 @@ def main():
     p_purge.add_argument("db_path", help="SQLite database path")
     p_purge.add_argument("--file-hash", required=True, help="SHA-256 hash of file to purge")
     p_purge.set_defaults(func=cmd_purge)
+
+    p_archived = sub.add_parser(
+        "archived", help="List file versions kept in the _superseded_* archive"
+    )
+    p_archived.add_argument("db_path", help="SQLite database path")
+    p_archived.add_argument("--path", help="Only versions whose path matches this glob")
+    p_archived.set_defaults(func=cmd_archived)
+
+    p_restore = sub.add_parser(
+        "restore",
+        help="Make an archived file version live again, archiving the one it replaces",
+    )
+    p_restore.add_argument("db_path", help="SQLite database path")
+    p_restore.add_argument("import_id", type=int, help="Archived import id (see grafit archived)")
+    p_restore.set_defaults(func=cmd_restore)
 
     p_weather = sub.add_parser(
         "backfill-weather",

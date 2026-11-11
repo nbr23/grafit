@@ -67,6 +67,10 @@ class NewerSchemaError(RuntimeError):
     pass
 
 
+class RestoreError(RuntimeError):
+    pass
+
+
 def _version(text):
     return tuple(int(part) for part in text.split("."))
 
@@ -238,6 +242,13 @@ def _archive_name(table):
     if table == LEGACY_OVERFLOW_TABLE:
         return ARCHIVED_OVERFLOW_TABLE
     return ARCHIVE_PREFIX + table.lstrip("_")
+
+
+def _live_name(archive):
+    if archive == ARCHIVED_OVERFLOW_TABLE:
+        return LEGACY_OVERFLOW_TABLE
+    name = archive.removeprefix(ARCHIVE_PREFIX)
+    return f"_{name}" if f"_{name}" in (RAW_MESSAGE_TABLE, "_import_log") else name
 
 
 def _rekeyed_ddl(table, columns, archived, extra):
@@ -1255,6 +1266,113 @@ class Database:
             f'INSERT INTO "{archive}" ({names}) SELECT {names} FROM "{table}" WHERE {where}',
             params,
         )
+
+    def _archive_tables(self):
+        cursor = self.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+            " AND name LIKE ? ESCAPE '\\' AND name != ?",
+            (ARCHIVE_PREFIX.replace("_", "\\_") + "%", _ARCHIVED_IMPORT_LOG),
+        )
+        return [row[0] for row in cursor.fetchall()]
+
+    def _serial_of(self, import_id):
+        row = self.conn.execute(
+            "SELECT serial_number FROM file_id WHERE import_id = ? ORDER BY id LIMIT 1",
+            (import_id,),
+        ).fetchone()
+        return None if row is None else row[0]
+
+    def archived_imports(self):
+        if not self.table_columns(_ARCHIVED_IMPORT_LOG):
+            return []
+        rows, latest = Counter(), {}
+        for table in self._archive_tables():
+            if "import_id" not in self.table_columns(table):
+                continue
+            has_ts = "timestamp" in self.table_columns(table)
+            cursor = self.conn.execute(
+                f"SELECT import_id, COUNT(*), {'MAX(timestamp)' if has_ts else 'NULL'}"
+                f' FROM "{table}" GROUP BY import_id'
+            )
+            for import_id, count, ts in cursor.fetchall():
+                rows[import_id] += count
+                if ts is not None:
+                    latest[import_id] = max(ts, latest.get(import_id, ts))
+        source = (
+            "source_path" if "source_path" in self.table_columns(_ARCHIVED_IMPORT_LOG) else "NULL"
+        )
+        logged = self.conn.execute(
+            f"SELECT id, file_hash, status, imported_at, COALESCE({source}, file_path) AS path"
+            f" FROM {_ARCHIVED_IMPORT_LOG} ORDER BY id"
+        ).fetchall()
+        return [
+            {
+                **dict(row),
+                "rows": rows[row["id"]],
+                "latest": latest.get(row["id"]),
+                "live": self.previous_imports(row["path"], row["file_hash"]),
+            }
+            for row in logged
+        ]
+
+    # The version comes back under its own key and then supersedes whatever is live at its
+    # path, so the version it displaces is archived in turn and can be restored the same way.
+    def restore_import(self, import_id):
+        self.check_schema_version()
+        with self.transaction():
+            row = (
+                self.conn.execute(
+                    f"SELECT file_hash FROM {_ARCHIVED_IMPORT_LOG} WHERE id = ?", (import_id,)
+                ).fetchone()
+                if self.table_columns(_ARCHIVED_IMPORT_LOG)
+                else None
+            )
+            if row is None:
+                raise RestoreError(f"import {import_id} is not archived")
+            live = self.conn.execute(
+                "SELECT id FROM _import_log WHERE file_hash = ?", (row["file_hash"],)
+            ).fetchone()
+            if live is not None:
+                raise RestoreError(
+                    f"import {import_id} is the same file as live import {live['id']}"
+                )
+            restored = sum(
+                self._unarchive(table, import_id)
+                for table in self._archive_tables()
+                if "import_id" in self.table_columns(table)
+            )
+            self._unarchive(_ARCHIVED_IMPORT_LOG, import_id, key="id")
+            self.conn.execute(
+                "UPDATE _import_log SET status = 'success' WHERE id = ? AND status = 'outdated'",
+                (import_id,),
+            )
+            path = self.conn.execute(
+                "SELECT COALESCE(source_path, file_path) FROM _import_log WHERE id = ?",
+                (import_id,),
+            ).fetchone()[0]
+            displaced = self.previous_imports(path, row["file_hash"], self._serial_of(import_id))
+            archived = sum(self.supersede(old_id, import_id)[1] for old_id in displaced)
+            self.refresh_tz_offsets()
+        return restored, displaced, archived
+
+    def _unarchive(self, archive, import_id, key="import_id"):
+        table = _live_name(archive)
+        if not self.table_columns(table) or not self._holds(archive, import_id, key):
+            return 0
+        columns = {
+            row["name"]: row["type"]
+            for row in self.conn.execute(f'PRAGMA table_info("{archive}")').fetchall()
+        }
+        for name, sqltype in columns.items():
+            if name not in self.table_columns(table):
+                self.conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {sqltype}')
+        self._column_cache.pop(table, None)
+        names = ", ".join(f'"{name}"' for name in columns)
+        self.conn.execute(
+            f'INSERT INTO "{table}" ({names}) SELECT {names} FROM "{archive}" WHERE {key} = ?',
+            (import_id,),
+        )
+        return self.conn.execute(f'DELETE FROM "{archive}" WHERE {key} = ?', (import_id,)).rowcount
 
     def log_import(
         self,

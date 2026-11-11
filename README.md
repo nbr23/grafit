@@ -36,6 +36,9 @@ uv run grafit <command> [options]
   - `--force` re-fetch weather even for sessions that already have it.
 - `stats <db_path>` — show row counts per table.
 - `purge <db_path> --file-hash <sha256>` — remove all rows imported from a given file.
+- `archived <db_path>` — list the file versions kept in the archive: ones a newer version of the same file replaced, and older copies (a backup restored over the file) that were archived on arrival instead of rolling the newer one back. Shows each version's id, when it was imported, its latest timestamp, its row count and the live version at its path.
+  - `--path GLOB` only versions whose path (below the import root, e.g. `Monitor/*`) matches.
+- `restore <db_path> <import_id>` — make an archived version live again. The version it replaces is archived in turn and can be restored the same way, and later imports skip the replaced version's file instead of reinstating it.
 - `generate-schema <output>` — write the full DDL SQL to a file.
 - `install-provisioning <dest>` — copy the bundled Grafana provisioning (datasource + dashboards) to a directory.
   - `--force` overwrite the destination if it exists.
