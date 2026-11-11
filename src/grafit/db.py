@@ -1076,10 +1076,24 @@ class Database:
         cursor = self.conn.execute("SELECT 1 FROM _import_log WHERE file_hash = ?", (file_hash,))
         return cursor.fetchone() is not None
 
-    def previous_imports(self, file_path, file_hash):
+    # A path matches when either is the other's tail, so the same file imported from the
+    # GARMIN root, one of its directories or another mount point is one file, and rows
+    # logged before source_path existed match on the path they were stored under. The
+    # serial check keeps two watches' Location/Lctns.fit apart when only the tail is known.
+    def previous_imports(self, source_path, file_hash, serial_number=None):
         cursor = self.conn.execute(
-            "SELECT id FROM _import_log WHERE file_path = ? AND file_hash != ? ORDER BY id DESC",
-            (file_path, file_hash),
+            "WITH known AS (SELECT il.id, il.file_hash,"
+            " COALESCE(il.source_path, il.file_path) AS path,"
+            " (SELECT f.serial_number FROM file_id f WHERE f.import_id = il.id"
+            "  ORDER BY f.id LIMIT 1) AS serial"
+            " FROM _import_log il)"
+            " SELECT id FROM known WHERE file_hash != :hash"
+            " AND (path = :path"
+            " OR substr(path, -length(:path) - 1) = '/' || :path"
+            " OR substr(:path, -length(path) - 1) = '/' || path)"
+            " AND (:serial IS NULL OR serial IS NULL OR serial = :serial)"
+            " ORDER BY id DESC",
+            {"hash": file_hash, "path": source_path, "serial": serial_number},
         )
         return [row["id"] for row in cursor.fetchall()]
 
@@ -1230,16 +1244,18 @@ class Database:
         error_message=None,
         unknown_message_count=None,
         undecoded=None,
+        source_path=None,
     ):
         return self.conn.execute(
             """INSERT INTO _import_log
             (file_hash, file_path, file_id, file_dir, file_size, message_count, status,
              error_message, unknown_message_count, undecoded, grafit_version,
-             fitparse_version, schema_fingerprint)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+             fitparse_version, source_path, schema_fingerprint)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                 (SELECT value FROM _schema_meta WHERE key = 'schema_fingerprint'))
             ON CONFLICT(file_hash) DO UPDATE SET
                 file_path = excluded.file_path,
+                source_path = excluded.source_path,
                 file_id = excluded.file_id,
                 file_dir = excluded.file_dir,
                 file_size = excluded.file_size,
@@ -1268,6 +1284,7 @@ class Database:
                 undecoded,
                 package_version("grafit"),
                 package_version("python-fitparse"),
+                source_path,
             ),
         ).fetchone()[0]
 

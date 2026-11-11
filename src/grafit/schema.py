@@ -148,9 +148,11 @@ def generate_tracking_tables():
     grafit_version TEXT,
     fitparse_version TEXT,
     schema_fingerprint TEXT,
-    undecoded TEXT
+    undecoded TEXT,
+    source_path TEXT
 );
 CREATE INDEX IF NOT EXISTS idx__import_log_file_path ON _import_log(file_path);
+CREATE INDEX IF NOT EXISTS idx__import_log_source_path ON _import_log(source_path);
 
 CREATE TABLE IF NOT EXISTS _schema_meta (
     key TEXT PRIMARY KEY,

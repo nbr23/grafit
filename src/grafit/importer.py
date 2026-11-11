@@ -43,7 +43,20 @@ def _generate_file_id(fit_path):
     return f"{dir_name}_{stem}"
 
 
-def import_file(db, fit_path, force=False, reimport=frozenset()):
+# A file's identity is its path below the import root; a file passed on its own is taken
+# to sit in a GARMIN-style <root>/<Type>/<name> tree.
+def _source_path(fit_path, root):
+    return fit_path.relative_to(fit_path.parent.parent if root is None else root).as_posix()
+
+
+def _serial_number(batches):
+    for row in batches.get("file_id", ()):
+        if row.get("serial_number") is not None:
+            return row["serial_number"]
+    return None
+
+
+def import_file(db, fit_path, force=False, reimport=frozenset(), root=None):
     fit_path = Path(fit_path)
     if not fit_path.exists():
         return ImportResult(
@@ -53,6 +66,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
             error_message=f"File not found: {fit_path}",
         )
 
+    source_path = _source_path(fit_path, root)
     try:
         fhash = file_hash(fit_path)
         size = fit_path.stat().st_size
@@ -80,7 +94,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
         unknown_count = len(batches[RAW_MESSAGE_TABLE])
     except Exception as e:
         logger.debug("Failed to decode %s", fit_path, exc_info=True)
-        return _record_failure(db, fit_path, fhash, "", size, _describe(e))
+        return _record_failure(db, fit_path, source_path, fhash, "", size, _describe(e))
 
     file_id = _generate_file_id(fit_path)
     status = "success" if truncated is None else "partial"
@@ -93,7 +107,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
                     file_hash=fhash,
                     status="skipped",
                 )
-            previous = db.previous_imports(str(fit_path), fhash)
+            previous = db.previous_imports(source_path, fhash, _serial_number(batches))
             reimport = db.is_logged(fhash)
             import_id = db.log_import(
                 fhash,
@@ -106,6 +120,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
                 truncated,
                 unknown_message_count=unknown_count,
                 undecoded=undecoded,
+                source_path=source_path,
             )
             staged = db.set_aside(import_id) if reimport else None
 
@@ -127,7 +142,7 @@ def import_file(db, fit_path, force=False, reimport=frozenset()):
                 db.refresh_tz_offsets()
     except Exception as e:  # noqa: BLE001
         logger.error("Failed to import %s: %s", fit_path.name, e)
-        return _record_failure(db, fit_path, fhash, file_id, size, str(e))
+        return _record_failure(db, fit_path, source_path, fhash, file_id, size, str(e))
 
     return ImportResult(
         file_path=str(fit_path),
@@ -299,7 +314,7 @@ def _raw_timestamp(raw_value):
     return raw_value + UTC_REFERENCE
 
 
-def _record_failure(db, fit_path, fhash, file_id, size, message):
+def _record_failure(db, fit_path, source_path, fhash, file_id, size, message):
     try:
         if db.is_imported(fhash):
             db.note_failed_reimport(fhash, message)
@@ -313,6 +328,7 @@ def _record_failure(db, fit_path, fhash, file_id, size, message):
                 0,
                 "error",
                 message,
+                source_path=source_path,
             )
         db.conn.commit()
     except Exception:
@@ -370,7 +386,7 @@ def import_directory(db, path, force=False, recursive=True, reimport=frozenset()
             logger.debug("Skipping hidden %s", fp)
             continue
         if fp.suffix.lower() == ".fit":
-            result = import_file(db, fp, force, reimport)
+            result = import_file(db, fp, force, reimport, root=path)
             batch.add(result)
             if result.status == "success":
                 logger.info("Imported %s (%d messages)", fp.name, result.message_count)

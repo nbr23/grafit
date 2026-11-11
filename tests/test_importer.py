@@ -429,6 +429,75 @@ def test_append_grown_file_replaces_its_previous_import(db, tmp_path):
     assert _count(db, "_superseded_monitoring") == {first.file_hash: 5}
 
 
+def _source_paths(db):
+    rows = db.conn.execute("SELECT file_hash, source_path FROM _import_log ORDER BY id")
+    return [tuple(row) for row in rows]
+
+
+def test_a_grown_file_seen_through_another_mount_replaces_its_previous_import(db, tmp_path):
+    _write_monitor(tmp_path / "host" / "GARMIN" / "Monitor" / "M1.FIT", T0, 5)
+    _write_monitor(tmp_path / "garmin" / "Monitor" / "M1.FIT", T0, 10)
+    first = import_directory(db, tmp_path / "host" / "GARMIN").results[0]
+    second = import_directory(db, tmp_path / "garmin").results[0]
+
+    assert _source_paths(db) == [(second.file_hash, "Monitor/M1.FIT")]
+    assert _count(db, "monitoring") == {second.file_hash: 10}
+    assert _count(db, "_superseded_monitoring") == {first.file_hash: 5}
+
+
+@pytest.mark.parametrize("first_root, second_root", [("Monitor", "."), (".", "Monitor")])
+def test_a_directory_and_its_parent_name_the_same_file(db, tmp_path, first_root, second_root):
+    path = _write_monitor(tmp_path / "GARMIN" / "Monitor" / "M1.FIT", T0, 5)
+    first = import_directory(db, tmp_path / "GARMIN" / first_root).results[0]
+    _write_monitor(path, T0, 10)
+    second = import_directory(db, tmp_path / "GARMIN" / second_root).results[0]
+
+    assert [h for h, _ in _source_paths(db)] == [second.file_hash]
+    assert _count(db, "_superseded_monitoring") == {first.file_hash: 5}
+
+
+def test_a_file_passed_on_its_own_is_named_by_its_type_directory(db, tmp_path):
+    result = import_file(db, _write_monitor(tmp_path / "GARMIN" / "Monitor" / "M1.FIT", T0, 5))
+    assert _source_paths(db) == [(result.file_hash, "Monitor/M1.FIT")]
+
+
+def test_a_version_logged_before_source_paths_matches_by_its_stored_path(db, tmp_path):
+    old = tmp_path / "old-mount" / "Monitor" / "M1.FIT"
+    first = import_file(db, _write_monitor(old, T0, 5))
+    db.conn.execute("UPDATE _import_log SET source_path = NULL")
+    db.conn.commit()
+
+    second = import_file(db, _write_monitor(tmp_path / "garmin" / "Monitor" / "M1.FIT", T0, 10))
+
+    assert [h for h, _ in _source_paths(db)] == [second.file_hash]
+    assert _count(db, "_superseded_monitoring") == {first.file_hash: 5}
+
+
+def _write_watch_locations(path, serial_number, names):
+    writer = FitWriter()
+    writer.add(
+        "file_id",
+        type=FILE_TYPE_LOCATIONS,
+        manufacturer="garmin",
+        serial_number=serial_number,
+        time_created=T0,
+    )
+    for name in names:
+        writer.add("location", name=name)
+    return _write(path, writer)
+
+
+def test_another_watchs_file_under_the_same_name_is_not_superseded(db, tmp_path):
+    fenix = _write_watch_locations(tmp_path / "fenix" / "Location" / "Lctns.fit", 111, ["Home"])
+    fr245 = _write_watch_locations(tmp_path / "fr245" / "Location" / "Lctns.fit", 222, ["Work"])
+    import_directory(db, fenix.parent)
+    import_directory(db, fr245.parent)
+
+    names = db.conn.execute("SELECT name FROM location ORDER BY name").fetchall()
+    assert [row[0] for row in names] == ["Home", "Work"]
+    assert "_superseded_location" not in _archive_tables(db)
+
+
 def test_rows_the_new_version_no_longer_holds_stay_live(db, tmp_path):
     path = tmp_path / "Monitor" / "M1.FIT"
     first = import_file(db, _write_monitor(path, T0, 5))
