@@ -17,7 +17,7 @@ from grafit.db import (
 )
 from grafit.demo.fitwrite import FitWriter
 from grafit.importer import import_file
-from grafit.schema import generate_full_schema, schema_fingerprint
+from grafit.schema import generate_full_schema, schema_fingerprint, view_objects
 
 
 def test_pragmas(db):
@@ -330,6 +330,58 @@ def test_init_schema_no_warn_when_unchanged(db, caplog):
     with caplog.at_level(logging.WARNING, logger="grafit.db"):
         db.init_schema()
     assert not any("Schema changed" in r.message for r in caplog.records)
+
+
+def _stored_views(db):
+    return dict(db.conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'view'"))
+
+
+def _traced(db):
+    statements = []
+    db.conn.set_trace_callback(statements.append)
+    return statements
+
+
+def _view_statements(statements):
+    return [s for s in statements if s.lstrip().upper().startswith(("DROP VIEW", "CREATE VIEW"))]
+
+
+def test_init_schema_leaves_unchanged_views_alone(db):
+    statements = _traced(db)
+    db.init_schema()
+    assert statements
+    assert _view_statements(statements) == []
+
+
+def test_init_schema_replaces_only_changed_views(db, monkeypatch):
+    views = view_objects()
+    name, sql = views[1]
+    changed = sql.replace(" AS\n", " AS\nSELECT * FROM (", 1) + ")"
+    monkeypatch.setattr(
+        "grafit.db.view_objects", lambda: [(n, changed if n == name else s) for n, s in views]
+    )
+    statements = _traced(db)
+    db.init_schema()
+    assert _stored_views(db)[name] == changed
+    replaced = _view_statements(statements)
+    assert replaced == [f'DROP VIEW IF EXISTS "{name}"', changed]
+    assert "BEGIN IMMEDIATE" in statements[: statements.index(replaced[0])]
+
+
+def test_view_changes_roll_back_together(db, monkeypatch):
+    views = view_objects()
+    before = _stored_views(db)
+    name, sql = views[1]
+    last, _ = views[-1]
+    changed = sql.replace(" AS\n", " AS\nSELECT * FROM (", 1) + ")"
+    broken = [
+        (n, changed if n == name else f"CREATE VIEW {last} AS SELECT FROM" if n == last else s)
+        for n, s in views
+    ]
+    monkeypatch.setattr("grafit.db.view_objects", lambda: broken)
+    with pytest.raises(sqlite3.OperationalError):
+        db.init_schema()
+    assert _stored_views(db) == before
 
 
 def test_purge_file_removes_raw_messages(db):

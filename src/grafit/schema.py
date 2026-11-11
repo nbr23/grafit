@@ -675,7 +675,7 @@ FROM plane_sighting ps
 JOIN _import_log il ON ps.import_id = il.id;"""
 
 
-def generate_full_schema():
+def generate_table_schema():
     parts = [generate_tracking_tables(), ""]
 
     for _mesg_num, mt in sorted(MESSAGE_TYPES.items()):
@@ -683,9 +683,11 @@ def generate_full_schema():
         parts.append("")
 
     parts.append(generate_extension_tables())
-    parts.append("")
-    parts.append(generate_views())
     return "\n".join(parts)
+
+
+def generate_full_schema():
+    return f"{generate_table_schema()}\n\n{generate_views()}"
 
 
 def get_table_columns(message_name):
@@ -814,22 +816,32 @@ def _ddl_column_specs(ddl):
         conn.close()
 
 
-def schema_objects():
+def _schema_master_rows():
     conn = sqlite3.connect(":memory:")
     try:
         conn.executescript(generate_full_schema())
-        rows = conn.execute(
+        return conn.execute(
             "SELECT type, name, tbl_name, sql FROM sqlite_master"
-            " WHERE type IN ('table', 'index') AND sql IS NOT NULL"
+            " WHERE sql IS NOT NULL ORDER BY rowid"
         ).fetchall()
     finally:
         conn.close()
+
+
+def schema_objects():
+    rows = _schema_master_rows()
     tables = {name: sql for kind, name, _, sql in rows if kind == "table"}
     indexes = {}
     for kind, _, table, sql in rows:
         if kind == "index":
             indexes.setdefault(table, []).append(sql)
     return tables, indexes
+
+
+# The SQL as SQLite stores it, which normalises the CREATE VIEW prefix, so it compares
+# equal to what an existing database holds.
+def view_objects():
+    return [(name, sql) for kind, name, _, sql in _schema_master_rows() if kind == "view"]
 
 
 def extension_table_column_specs():

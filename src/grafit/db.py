@@ -26,12 +26,13 @@ from grafit.schema import (
     enum_columns,
     enum_value_maps,
     field_identities,
-    generate_full_schema,
+    generate_table_schema,
     newly_documented,
     schema_fingerprint,
     schema_objects,
     string_columns,
     tracking_table_column_specs,
+    view_objects,
 )
 
 logger = logging.getLogger(__name__)
@@ -320,8 +321,9 @@ class Database:
         identities = field_identities()
         followed = self._follow_profile_identity(identities)
         added = self.reconcile_columns()
-        self.conn.executescript(generate_full_schema())
+        self.conn.executescript(generate_table_schema())
         self._column_cache.clear()
+        self._sync_views()
         self.refresh_tz_offsets()
         previous = self._get_meta("schema_fingerprint")
         current = schema_fingerprint()
@@ -618,6 +620,21 @@ class Database:
         else:
             self.conn.execute(f"DROP TABLE {OVERFLOW_TABLE}")
         return left
+
+    # Grafana reads while imports run: an unchanged view is left alone, and the changed ones
+    # are swapped in one transaction, so a reader never sees one missing.
+    def _sync_views(self):
+        stored = dict(
+            self.conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'view'").fetchall()
+        )
+        changed = [(name, sql) for name, sql in view_objects() if stored.get(name) != sql]
+        if not changed:
+            return 0
+        with self.transaction():
+            for name, sql in changed:
+                self.conn.execute(f'DROP VIEW IF EXISTS "{name}"')
+                self.conn.execute(sql)
+        return len(changed)
 
     def _drop_views(self):
         views = self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'")
