@@ -10,10 +10,10 @@ from fitparse.records import Crc, FieldData, MessageType
 
 from grafit import importer, monitoring, package_version, plane_spotting
 from grafit.db import Database
+from grafit.decode import convert_value
 from grafit.demo.fitwrite import FIT_EPOCH, FitWriter, timestamp_16
 from grafit.demo.generate import FILE_TYPE_LOCATIONS
 from grafit.importer import (
-    _convert_value,
     _generate_file_id,
     file_hash,
     import_directory,
@@ -83,24 +83,24 @@ def _archive_tables(db):
 
 
 def test_convert_value_naive_datetime_is_utc():
-    assert _convert_value(datetime(2024, 1, 4, 13, 20, 43)) == 1704374443
+    assert convert_value(datetime(2024, 1, 4, 13, 20, 43)) == 1704374443
 
 
 def test_convert_value_aware_datetime():
     aware = datetime(2024, 1, 4, 13, 20, 43, tzinfo=UTC)
-    assert _convert_value(aware) == 1704374443
+    assert convert_value(aware) == 1704374443
 
 
 def test_convert_value_stores_arrays_as_json_with_null_for_invalid_elements():
-    assert _convert_value((1, None, 2.5)) == "[1,null,2.5]"
-    assert _convert_value(("walking", "running")) == '["walking","running"]'
+    assert convert_value((1, None, 2.5)) == "[1,null,2.5]"
+    assert convert_value(("walking", "running")) == '["walking","running"]'
     assert (
-        _convert_value((datetime(2024, 1, 4, 13, 20, 43, tzinfo=UTC), None)) == "[1704374443,null]"
+        convert_value((datetime(2024, 1, 4, 13, 20, 43, tzinfo=UTC), None)) == "[1704374443,null]"
     )
 
 
 def test_convert_value_treats_an_array_with_no_valid_element_as_missing():
-    assert _convert_value((None, None, None)) is None
+    assert convert_value((None, None, None)) is None
 
 
 def test_file_hash_deterministic(sample_fit):
@@ -174,11 +174,11 @@ def test_an_import_records_its_provenance(db, sample_fit):
     assert db.stale_imports() == {}
 
 
-def _hide_record_heart_rate(monkeypatch):
-    record = MESSAGE_TYPES[20]
-    fields = {num: f for num, f in record.fields.items() if num != 3}
-    reduced = MessageType(name=record.name, mesg_num=record.mesg_num, fields=fields)
-    monkeypatch.setitem(MESSAGE_TYPES, 20, reduced)
+def _hide_field(monkeypatch, mesg_num, def_num):
+    message = MESSAGE_TYPES[mesg_num]
+    fields = {num: f for num, f in message.fields.items() if num != def_num}
+    reduced = MessageType(name=message.name, mesg_num=mesg_num, fields=fields)
+    monkeypatch.setitem(MESSAGE_TYPES, mesg_num, reduced)
 
 
 def _hide_hrv(monkeypatch):
@@ -189,10 +189,10 @@ def _hide_hrv(monkeypatch):
     "hide, add_affected, decoded",
     [
         pytest.param(
-            _hide_record_heart_rate,
-            lambda w: w.add("record", timestamp=T0, heart_rate=150),
-            ("SELECT heart_rate FROM record WHERE import_id = ?", 150),
-            id="field",
+            lambda monkeypatch: _hide_field(monkeypatch, 20, 6),
+            lambda w: w.add("record", timestamp=T0, speed=2.5),
+            ("SELECT enhanced_speed FROM record WHERE import_id = ?", 2.5),
+            id="field-with-components",
         ),
         pytest.param(
             _hide_hrv,
@@ -924,6 +924,217 @@ def _write_pre_sync_activity(path):
     writer.add("session", timestamp=1300, start_time=1200, sport="running")
     writer.add("activity", timestamp=1300, local_timestamp=1400)
     return _write(path, writer)
+
+
+def _snapshot(db, table):
+    rows = db.conn.execute(f'SELECT * FROM "{table}" ORDER BY id').fetchall()
+    return [
+        {k: json.loads(v) if k == "_extra" and v else v for k, v in dict(r).items() if k != "id"}
+        for r in rows
+    ]
+
+
+def _write_promotable(path, add):
+    writer = FitWriter()
+    writer.add("file_id", type="activity", manufacturer="garmin", time_created=T0)
+    add(writer)
+    return _write(path, writer)
+
+
+@pytest.mark.parametrize(
+    "mesg_num, def_num, table, add, column, value",
+    [
+        pytest.param(
+            20,
+            3,
+            "record",
+            lambda w: w.add("record", timestamp=T0, heart_rate=150),
+            "heart_rate",
+            150,
+            id="plain",
+        ),
+        pytest.param(
+            20,
+            9,
+            "record",
+            lambda w: w.add("record", timestamp=T0, grade=2.5),
+            "grade",
+            2.5,
+            id="scaled",
+        ),
+        pytest.param(
+            78, 0, "hrv", lambda w: w.add("hrv", time=[0.5, 0.75]), "time", "[0.5,0.75]", id="array"
+        ),
+        pytest.param(
+            21,
+            1,
+            "event",
+            lambda w: w.add("event", timestamp=T0, event="timer", event_type="start"),
+            "event_type",
+            "start",
+            id="enum",
+        ),
+        pytest.param(
+            29, 0, "location", lambda w: w.add("location", name="Home"), "name", "Home", id="string"
+        ),
+        pytest.param(
+            0,
+            2,
+            "file_id",
+            lambda w: w.add("device_info", timestamp=T0, manufacturer="garmin"),
+            "garmin_product",
+            "fenix7",
+            id="subfield",
+        ),
+        pytest.param(
+            18,
+            2,
+            "session",
+            lambda w: w.add("session", timestamp=T0, start_time=T0, sport="running"),
+            "start_time",
+            int(T0.timestamp()),
+            id="date-time",
+        ),
+        pytest.param(
+            18,
+            2,
+            "session",
+            lambda w: w.add("session", timestamp=T0, start_time=1200, sport="running"),
+            "start_time",
+            None,
+            id="pre-sync-time",
+        ),
+    ],
+)
+def test_a_newly_documented_field_is_promoted_as_a_fresh_import_stores_it(
+    tmp_path, monkeypatch, mesg_num, def_num, table, add, column, value
+):
+    writer = FitWriter()
+    writer.add(
+        "file_id", type="activity", manufacturer="garmin", garmin_product="fenix7", time_created=T0
+    )
+    add(writer)
+    path = _write(tmp_path / "Activity" / "a.fit", writer)
+
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_field(monkeypatch, mesg_num, def_num)
+        db.init_schema()
+        import_file(db, path)
+        assert db.stale_imports() == {}
+        monkeypatch.undo()
+        db.init_schema()
+
+        promoted = _snapshot(db, table)
+        assert value in [row[column] for row in promoted]
+        assert db.stale_imports() == {}
+        import_file(db, path, force=True)
+        assert _snapshot(db, table) == promoted
+
+
+def test_a_pre_sync_time_stays_in_extra_under_its_name(tmp_path, monkeypatch):
+    path = _write_promotable(
+        tmp_path / "Activity" / "a.fit",
+        lambda w: w.add("session", timestamp=T0, start_time=1200, sport="running"),
+    )
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_field(monkeypatch, 18, 2)
+        db.init_schema()
+        import_file(db, path)
+        monkeypatch.undo()
+        db.init_schema()
+
+        row = db.conn.execute("SELECT start_time, _extra FROM session").fetchone()
+        assert (row[0], json.loads(row[1])) == (None, {"start_time": 1200})
+
+
+def test_archived_rows_and_their_log_are_promoted(tmp_path, monkeypatch):
+    path = tmp_path / "Activity" / "a.fit"
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_field(monkeypatch, 20, 3)
+        db.init_schema()
+        _write_promotable(path, lambda w: w.add("record", timestamp=T0, heart_rate=150))
+        old = import_file(db, path)
+        _write_promotable(path, lambda w: w.add("record", timestamp=T0, heart_rate=160))
+        import_file(db, path)
+        before = db.conn.execute("SELECT _extra FROM _superseded_record").fetchall()
+        assert [r[0] for r in before] == ['{"3":150}']
+        monkeypatch.undo()
+        db.init_schema()
+
+        archived = db.conn.execute("SELECT heart_rate, _extra FROM _superseded_record")
+        assert [tuple(r) for r in archived] == [(150, None)]
+        live = db.conn.execute("SELECT heart_rate, _extra FROM record").fetchall()
+        assert [tuple(r) for r in live] == [(160, None)]
+        undecoded = db.conn.execute(
+            "SELECT undecoded FROM _superseded_import_log WHERE id = ?", (old.import_id,)
+        ).fetchone()[0]
+        assert json.loads(undecoded)["fields"] == {}
+
+
+def test_a_row_whose_reference_cannot_be_resolved_keeps_its_field(tmp_path, monkeypatch):
+    paths = []
+    for serial, name in enumerate(("a.fit", "b.fit"), start=1):
+        writer = FitWriter()
+        writer.add(
+            "file_id",
+            type="activity",
+            manufacturer="garmin",
+            garmin_product="fenix7",
+            serial_number=serial,
+        )
+        paths.append(_write(tmp_path / "Activity" / name, writer))
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_field(monkeypatch, 0, 2)
+        db.init_schema()
+        kept, promoted = (import_file(db, path).import_id for path in paths)
+        db.conn.execute(
+            "UPDATE file_id SET manufacturer = 'not_a_manufacturer' WHERE import_id = ?", (kept,)
+        )
+        db.conn.commit()
+        monkeypatch.undo()
+        db.init_schema()
+
+        rows = db.conn.execute("SELECT import_id, garmin_product, _extra FROM file_id")
+        found = {r[0]: (r[1], r[2] and list(json.loads(r[2]))) for r in rows}
+        assert found == {kept: (None, ["2"]), promoted: ("fenix7", None)}
+        assert db.stale_imports() == {file_hash(paths[0]): {"profile"}}
+
+
+def test_a_field_new_to_the_profile_is_promoted_in_files_without_provenance(tmp_path, monkeypatch):
+    path = _write_promotable(
+        tmp_path / "Activity" / "a.fit",
+        lambda w: w.add("record", timestamp=T0, heart_rate=150),
+    )
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_field(monkeypatch, 20, 3)
+        db.init_schema()
+        import_file(db, path)
+        db.conn.execute("UPDATE _import_log SET undecoded = NULL")
+        db.conn.commit()
+        monkeypatch.undo()
+        db.init_schema()
+
+        row = db.conn.execute("SELECT heart_rate, _extra FROM record").fetchone()
+        assert tuple(row) == (150, None)
+
+
+def test_promotion_runs_once(tmp_path, monkeypatch):
+    path = _write_promotable(
+        tmp_path / "Activity" / "a.fit",
+        lambda w: w.add("record", timestamp=T0, heart_rate=150),
+    )
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_field(monkeypatch, 20, 3)
+        db.init_schema()
+        import_file(db, path)
+        monkeypatch.undo()
+        db.init_schema()
+
+        def scan(*args):
+            raise AssertionError("scanned again")
+
+        monkeypatch.setattr(Database, "_promote_fields", scan)
+        db.init_schema()
 
 
 def test_a_relative_timestamp_is_not_stored_as_a_date(db, tmp_path):

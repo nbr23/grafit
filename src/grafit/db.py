@@ -1,7 +1,6 @@
 import ast
 import json
 import logging
-import math
 import re
 import sqlite3
 from collections import Counter, defaultdict
@@ -16,6 +15,7 @@ except ImportError:
 from fitparse.profile import MESSAGE_TYPES
 
 from grafit import package_version
+from grafit.decode import decode_extra, encode_array, reference_fields, reference_raw
 from grafit.schema import (
     EXTRA_COLUMN,
     MIN_ABSOLUTE_TIMESTAMP,
@@ -68,13 +68,6 @@ class NewerSchemaError(RuntimeError):
 
 def _version(text):
     return tuple(int(part) for part in text.split("."))
-
-
-def encode_array(elements):
-    elements = [None if isinstance(e, float) and not math.isfinite(e) else e for e in elements]
-    if all(e is None for e in elements):
-        return None
-    return json.dumps(elements, separators=(",", ":"), allow_nan=False, default=str)
 
 
 def _enum_rewrites(old, new):
@@ -213,6 +206,33 @@ def _split_messages(rows):
     return messages
 
 
+# Component expansion needs the file's other fields and accumulators that run in file order,
+# so only a re-import can decode a field with components.
+def _promotable(mt, def_num, identities):
+    field = mt.fields[def_num]
+    if any(f.components for f in (field, *(field.subfields or ()))):
+        return False
+    owners = Counter(f[0] for f in identities[str(mt.mesg_num)]["fields"].values())
+    for f in (field, *(field.subfields or ())):
+        column = f.name.lower()
+        if column not in RESERVED_COLUMNS and owners[column] > 1:
+            logger.warning("Not promoting %s.%s: the column is shared", mt.name, column)
+            return False
+    return True
+
+
+def _reference_values(row, extra, refs):
+    values = {}
+    for def_num, ref in refs.items():
+        if str(def_num) in extra:
+            raw = extra[str(def_num)]
+        else:
+            raw = reference_raw(ref, row.get(ref.name.lower()))
+        if raw is not None:
+            values[def_num] = raw
+    return values
+
+
 def _archive_name(table):
     if table == LEGACY_OVERFLOW_TABLE:
         return ARCHIVED_OVERFLOW_TABLE
@@ -317,8 +337,9 @@ class Database:
         elif previous is not None and previous != current and added:
             logger.warning(
                 "Schema changed since last run (fitparse upgrade?). Added %d column(s) "
-                "across %d table(s). Existing rows are NULL for new columns — run "
-                "grafit import --reimport-stale to backfill the files that hold them.",
+                "across %d table(s). Values kept in _extra are promoted; other existing rows"
+                " are NULL for new columns — run grafit import --reimport-stale to backfill"
+                " the files that hold them.",
                 len(added),
                 len({t for t, _ in added}),
             )
@@ -332,6 +353,14 @@ class Database:
                 followed["retyped"],
             )
         self._refresh_enum_values()
+        promoted, fields = self._promote_documented_fields(identities)
+        if promoted:
+            logger.info(
+                "Promoted %d value(s) of %d newly documented field(s) out of %s",
+                promoted,
+                fields,
+                EXTRA_COLUMN,
+            )
         stored_identities = json.dumps(identities, sort_keys=True)
         if self._get_meta(FIELD_IDENTITY_META) != stored_identities:
             self._set_meta(FIELD_IDENTITY_META, stored_identities)
@@ -754,6 +783,139 @@ class Database:
             f'UPDATE "{table}" SET {q} = CASE {q} {cases} END WHERE {q} IN ({placeholders})',
             params,
         ).rowcount
+
+    def _promote_documented_fields(self, identities):
+        candidates = self._promotion_candidates(identities)
+        if not candidates:
+            return 0, 0
+        by_message = defaultdict(list)
+        for mesg_num, def_num in sorted(candidates):
+            by_message[mesg_num].append(MESSAGE_TYPES[mesg_num].fields[def_num])
+        promoted = Counter()
+        remaining = defaultdict(set)
+        with self.transaction():
+            for mesg_num, fields in by_message.items():
+                mt = MESSAGE_TYPES[mesg_num]
+                for table in (mt.name, ARCHIVE_PREFIX + mt.name):
+                    if EXTRA_COLUMN in self.table_columns(table):
+                        promoted.update(self._promote_fields(table, mt, fields, remaining))
+            self._prune_undecoded(candidates, remaining)
+        return sum(promoted.values()), len(promoted)
+
+    def _promotion_candidates(self, identities):
+        documented = set()
+        for log in ("_import_log", _ARCHIVED_IMPORT_LOG):
+            if "undecoded" not in self.table_columns(log):
+                continue
+            rows = self.conn.execute(f'SELECT undecoded FROM "{log}" WHERE undecoded IS NOT NULL')
+            for (undecoded,) in rows.fetchall():
+                for mesg_num, def_nums in json.loads(undecoded).get("fields", {}).items():
+                    documented.update((int(mesg_num), def_num) for def_num in def_nums)
+        stored = self._get_meta(FIELD_IDENTITY_META)
+        if stored is not None:
+            previous = json.loads(stored)
+            for mesg_num, message in identities.items():
+                known = previous.get(mesg_num, {}).get("fields")
+                if known is None:
+                    continue
+                documented.update(
+                    (int(mesg_num), int(key))
+                    for key in message["fields"].keys() - known.keys()
+                    if key.isdigit()
+                )
+        return {
+            (mesg_num, def_num)
+            for mesg_num, def_num in documented
+            if mesg_num in MESSAGE_TYPES
+            and def_num in MESSAGE_TYPES[mesg_num].fields
+            and _promotable(MESSAGE_TYPES[mesg_num], def_num, identities)
+        }
+
+    def _promote_fields(self, table, mt, fields, remaining):
+        refs = {field.def_num: reference_fields(mt, field) for field in fields}
+        columns = self.table_columns(table)
+        selected = "".join(
+            f', "{name}"'
+            for name in sorted({ref.name.lower() for r in refs.values() for ref in r.values()})
+            if name in columns
+        )
+        where = " OR ".join(f"json_type({EXTRA_COLUMN}, ?) IS NOT NULL" for _ in fields)
+        rows = self.conn.execute(
+            f'SELECT id, import_id, {EXTRA_COLUMN}{selected} FROM "{table}" WHERE {where}',
+            [f'$."{field.def_num}"' for field in fields],
+        ).fetchall()
+        promoted = Counter()
+        updates = defaultdict(list)
+        for row in map(dict, rows):
+            stored = json.loads(row[EXTRA_COLUMN])
+            extra, values = dict(stored), {}
+            for field in fields:
+                key = str(field.def_num)
+                if key not in stored:
+                    continue
+                try:
+                    ref_values = _reference_values(row, stored, refs[field.def_num])
+                except ValueError:
+                    remaining[(mt.mesg_num, field.def_num)].add(row["import_id"])
+                    continue
+                decoded = decode_extra(mt.name, field, extra.pop(key), ref_values)
+                promoted[(mt.mesg_num, field.def_num)] += 1
+                if decoded is None:
+                    continue
+                name, value, is_column = decoded
+                if is_column:
+                    values[name] = value
+                else:
+                    extra[name] = value
+            if extra == stored and not values:
+                continue
+            encoded = json.dumps(extra, separators=(",", ":"), allow_nan=False) if extra else None
+            targets = tuple(sorted(values))
+            updates[targets].append((*(values[c] for c in targets), encoded, row["id"]))
+        for targets, params in updates.items():
+            for column in targets:
+                self._ensure_column(table, mt.name, column)
+            assignments = "".join(f'"{column}" = ?, ' for column in targets)
+            self.conn.executemany(
+                f'UPDATE "{table}" SET {assignments}{EXTRA_COLUMN} = ? WHERE id = ?', params
+            )
+        return promoted
+
+    def _ensure_column(self, table, source, column):
+        if column in self.table_columns(table):
+            return
+        declared = {
+            row["name"]: row["type"]
+            for row in self.conn.execute(f'PRAGMA table_info("{source}")').fetchall()
+        }
+        self.conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{column}" {declared[column]}')
+        self._column_cache.pop(table, None)
+
+    def _prune_undecoded(self, promoted, remaining):
+        for log in ("_import_log", _ARCHIVED_IMPORT_LOG):
+            if "undecoded" not in self.table_columns(log):
+                continue
+            rows = self.conn.execute(
+                f'SELECT id, undecoded FROM "{log}" WHERE undecoded IS NOT NULL'
+            ).fetchall()
+            params = []
+            for row in rows:
+                undecoded = json.loads(row["undecoded"])
+                fields = undecoded.get("fields", {})
+                pruned = {}
+                for mesg_num, def_nums in fields.items():
+                    kept = [
+                        d
+                        for d in def_nums
+                        if (int(mesg_num), d) not in promoted
+                        or row["id"] in remaining[(int(mesg_num), d)]
+                    ]
+                    if kept:
+                        pruned[mesg_num] = kept
+                if pruned != fields:
+                    undecoded["fields"] = pruned
+                    params.append((json.dumps(undecoded, separators=(",", ":")), row["id"]))
+            self.conn.executemany(f'UPDATE "{log}" SET undecoded = ? WHERE id = ?', params)
 
     def _migrate_array_encoding(self):
         strings = string_columns()

@@ -1,24 +1,21 @@
 import hashlib
 import json
 import logging
-import math
 import re
 from collections import defaultdict
-from datetime import UTC, datetime, time
 from pathlib import Path
 
 import fitparse
 from fitparse.processors import UTC_REFERENCE
 
 from grafit import monitoring, plane_spotting
-from grafit.db import RAW_MESSAGE_TABLE, encode_array
+from grafit.db import RAW_MESSAGE_TABLE
+from grafit.decode import convert_value, json_value, raw_json, relative_time
 from grafit.models import BatchImportResult, ImportResult
 from grafit.schema import (
-    DATE_TIME_TYPES,
     EXTRA_COLUMN,
     MIN_ABSOLUTE_FIT_TIME,
     RESERVED_COLUMNS,
-    SYSTEM_TIME_FIELDS,
     TZ_OFFSET_SOURCES,
 )
 
@@ -44,26 +41,6 @@ def _generate_file_id(fit_path):
         date_str = m.group(1) + m.group(2) + m.group(3) + m.group(4)
         return f"{dir_name}_{stem}_{date_str}"
     return f"{dir_name}_{stem}"
-
-
-def _convert_value(val):
-    if val is None:
-        return None
-    if isinstance(val, datetime):
-        if val.tzinfo is None:
-            val = val.replace(tzinfo=UTC)
-        return int(val.timestamp())
-    if isinstance(val, time):
-        return val.hour * 3600 + val.minute * 60 + val.second
-    if isinstance(val, bool):
-        return int(val)
-    if isinstance(val, (int, float, str)):
-        return val
-    if isinstance(val, bytes):
-        return val
-    if isinstance(val, tuple):
-        return encode_array([_convert_value(v) for v in val])
-    return str(val)
 
 
 def import_file(db, fit_path, force=False, reimport=frozenset()):
@@ -207,8 +184,8 @@ def _collect_rows(messages, table_columns, is_plane_spotting):
         msg_timestamp = None
         for field_data in message.fields:
             if field_data.name and field_data.name.lower() == "timestamp":
-                if not _relative_time(msg_name, field_data):
-                    msg_timestamp = _convert_value(field_data.value)
+                if not relative_time(msg_name, field_data):
+                    msg_timestamp = convert_value(field_data.value)
                 break
         msg_timestamp = timestamps.resolve(message, msg_timestamp)
         if msg_timestamp is not None and "timestamp" in known_cols:
@@ -223,7 +200,7 @@ def _collect_rows(messages, table_columns, is_plane_spotting):
             if is_plane_spotting and plane_spotting.is_sighting_dev_field(field_data):
                 continue
 
-            val = _convert_value(field_data.value)
+            val = convert_value(field_data.value)
             if val is None:
                 continue
 
@@ -231,21 +208,21 @@ def _collect_rows(messages, table_columns, is_plane_spotting):
             if undocumented:
                 unknown_fields[message.mesg_num].add(field_data.field_def.def_num)
 
-            if _relative_time(msg_name, field_data):
+            if relative_time(msg_name, field_data):
                 extra[name] = field_data.raw_value
             elif field_data.field_type == "devfield":
-                extra[f"dev:{name}"] = [_json_value(field_data.value), field_data.units]
+                extra[f"dev:{name}"] = [json_value(field_data.value), field_data.units]
                 native = _native_column(message, field_data, known_cols)
                 if native is not None:
                     dev_fallbacks.setdefault(native, val)
             elif name == "timestamp":
                 continue
             elif undocumented:
-                extra[str(field_data.field_def.def_num)] = _raw_json(field_data.raw_value)
+                extra[str(field_data.field_def.def_num)] = raw_json(field_data.raw_value)
             elif name in known_cols and name not in RESERVED_COLUMNS:
                 row[name] = val
             else:
-                extra[name] = _json_value(field_data.value)
+                extra[name] = json_value(field_data.value)
 
         for name, val in dev_fallbacks.items():
             row.setdefault(name, val)
@@ -276,21 +253,6 @@ def _undecoded_summary(unknown_messages, unknown_fields):
     )
 
 
-def _json_value(value):
-    if isinstance(value, (tuple, list)):
-        return [_json_value(v) for v in value]
-    return _raw_json(_convert_value(value))
-
-
-def _relative_time(msg_name, field_data):
-    return (
-        field_data.type.name in DATE_TIME_TYPES
-        and isinstance(field_data.raw_value, int)
-        and field_data.raw_value < MIN_ABSOLUTE_FIT_TIME
-        and (msg_name, field_data.name) not in SYSTEM_TIME_FIELDS
-    )
-
-
 def _native_column(message, field_data, known_cols):
     native_num = getattr(field_data.field, "native_field_num", None)
     if native_num is None or message.mesg_type is None:
@@ -310,10 +272,10 @@ def _raw_row(message, seq):
     for field_data in message.fields:
         field_def = field_data.field_def
         if field_def is None:
-            if field_data.name == "timestamp" and not _relative_time(message.name, field_data):
-                timestamp = _convert_value(field_data.value)
+            if field_data.name == "timestamp" and not relative_time(message.name, field_data):
+                timestamp = convert_value(field_data.value)
             continue
-        fields[_raw_key(field_def)] = [field_def.base_type.name, _raw_json(field_data.raw_value)]
+        fields[_raw_key(field_def)] = [field_def.base_type.name, raw_json(field_data.raw_value)]
         if field_def.def_num == _FIT_TIMESTAMP and timestamp is None:
             timestamp = _raw_timestamp(field_data.raw_value)
     return {
@@ -329,18 +291,6 @@ def _raw_key(field_def):
     if dev_data_index is None:
         return str(field_def.def_num)
     return f"dev{dev_data_index}.{field_def.def_num}"
-
-
-def _raw_json(value):
-    if isinstance(value, (tuple, list)):
-        return [_raw_json(v) for v in value]
-    if isinstance(value, bytes):
-        return list(value)
-    if isinstance(value, float) and not math.isfinite(value):
-        return None
-    if value is None or isinstance(value, (int, float, str)):
-        return value
-    return str(value)
 
 
 def _raw_timestamp(raw_value):

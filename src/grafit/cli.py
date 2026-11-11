@@ -53,7 +53,7 @@ def cmd_import(args):
         if added:
             print(
                 f"Schema:    added {len(added)} new column(s) "
-                "(--reimport-stale backfills the files that hold them)"
+                "(values kept in _extra were promoted; --reimport-stale backfills the rest)"
             )
         versions, kept, archived = db.supersede_stale_imports()
         if versions:

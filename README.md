@@ -47,7 +47,7 @@ Global flag: `-v` / `--verbose` for debug logging.
 
 ### Upgrading
 
-The schema is generated from the FIT profile, so upgrading GraFIT (or its `python-fitparse` dependency) can add new fields. On the next `import`/`init`, missing columns are added to existing tables automatically (you'll see a `Schema: added N new column(s)` notice). New columns are NULL for already-imported rows. Each imported file records what it held that couldn't be decoded, so `import` reports which files a profile upgrade affects; `grafit import <GARMIN> <db_path> --reimport-stale` re-imports just those. Files imported by a GraFIT that didn't keep that record yet count as stale, so a database's first `--reimport-stale` re-imports everything once.
+The schema is generated from the FIT profile, so upgrading GraFIT (or its `python-fitparse` dependency) can add new fields. On the next `import`/`init`, missing columns are added to existing tables automatically (you'll see a `Schema: added N new column(s)` notice). Values a newly documented field had in already-imported rows were kept raw, so they are decoded into the new column on that run without the source file; other new columns are NULL for already-imported rows. Each imported file records what it held that couldn't be decoded, so `import` reports which files a profile upgrade affects; `grafit import <GARMIN> <db_path> --reimport-stale` re-imports just those. Files imported by a GraFIT that didn't keep that record yet count as stale, so a database's first `--reimport-stale` re-imports everything once.
 
 Monitor files imported by older versions have no timestamps on the 24/7 heart rate and intraday step samples; `import` counts them among the stale files, and `--reimport-stale` fixes them.
 
