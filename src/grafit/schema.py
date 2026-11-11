@@ -173,6 +173,13 @@ CREATE INDEX IF NOT EXISTS idx__raw_message_file ON _raw_message(import_id, mesg
 CREATE TABLE IF NOT EXISTS _tz_offset (
     start_ts INTEGER PRIMARY KEY,
     offset_seconds INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS _import_exclude (
+    kind TEXT NOT NULL CHECK (kind IN ('hash', 'path')),
+    pattern TEXT NOT NULL,
+    added_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S','now')),
+    PRIMARY KEY (kind, pattern)
 );"""
 
 

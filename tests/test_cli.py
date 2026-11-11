@@ -157,3 +157,41 @@ def test_an_older_copy_is_reported_listed_and_restorable(tmp_path):
     again = _run("restore", str(db_path), "2")
     assert again.returncode == 1
     assert "Cannot restore: import 2 is not archived" in again.stderr
+
+
+def test_purge_exclude_keeps_a_file_out_and_exclude_manages_the_list(tmp_path):
+    source = tmp_path / "GARMIN"
+    db_path = tmp_path / "test.db"
+    _monitor(source / "Monitor" / "M1.FIT", 10)
+    _run("import", str(source), str(db_path))
+    with sqlite3.connect(db_path) as conn:
+        [(file_hash,)] = conn.execute("SELECT file_hash FROM _import_log").fetchall()
+    conn.close()
+
+    purged = _run("purge", str(db_path), "--file-hash", file_hash, "--exclude")
+    assert purged.returncode == 0, purged.stderr
+    assert "Excluded it from future imports" in purged.stdout
+    assert "Excluded:  1" in _run("import", str(source), str(db_path)).stdout
+
+    added = _run("exclude", str(db_path), "--path", "Monitor/*")
+    assert "Excluded path Monitor/*" in added.stdout
+    listed = _run("exclude", str(db_path), "--list").stdout
+    assert "hash" in listed and file_hash in listed and "Monitor/*" in listed
+
+    _run("exclude", str(db_path), "--remove", "--path", "Monitor/*", "--file-hash", file_hash)
+    assert _run("exclude", str(db_path), "--list").stdout == ""
+    assert "Imported:  1" in _run("import", str(source), str(db_path)).stdout
+
+    assert _run("exclude", str(db_path)).returncode == 2
+    assert _run("exclude", str(db_path), "--list", "--path", "x").returncode == 2
+
+
+def test_excluding_a_path_reports_files_already_imported(tmp_path):
+    source = tmp_path / "GARMIN"
+    db_path = tmp_path / "test.db"
+    _monitor(source / "Monitor" / "M1.FIT", 10)
+    _run("import", str(source), str(db_path))
+
+    added = _run("exclude", str(db_path), "--path", "Monitor/*")
+
+    assert "1 imported file(s) already match" in added.stdout

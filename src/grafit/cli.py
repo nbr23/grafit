@@ -79,6 +79,8 @@ def cmd_import(args):
                 if r.status == "partial":
                     print(f"  PARTIAL: {r.file_path}: {r.error_message}")
         print(f"Skipped:   {result.files_skipped}")
+        if result.files_excluded:
+            print(f"Excluded:  {result.files_excluded} (see grafit exclude --list)")
         if result.files_outdated:
             print(
                 f"Outdated:  {result.files_outdated} older copy/copies archived to _superseded_*"
@@ -151,7 +153,41 @@ def cmd_purge(args):
             print(f"Not a grafit database: {db_path}", file=sys.stderr)
             sys.exit(1)
         count = db.purge_file(args.file_hash)
+        if args.exclude:
+            db.init_schema()
+            db.exclude("hash", args.file_hash)
     print(f"Purged {count} rows for hash {args.file_hash}")
+    if args.exclude:
+        print("Excluded it from future imports (grafit exclude --remove to undo)")
+
+
+def cmd_exclude(args):
+    db_path = Path(args.db_path)
+    _require_existing_db(db_path)
+    entries = [("hash", h) for h in args.file_hash] + [("path", g) for g in args.path]
+    if args.list == bool(entries):
+        print("Give --list, or at least one --file-hash/--path", file=sys.stderr)
+        sys.exit(2)
+    with write_lock(db_path), Database(db_path) as db:
+        if not db.table_columns("_import_log"):
+            print(f"Not a grafit database: {db_path}", file=sys.stderr)
+            sys.exit(1)
+        db.init_schema()
+        if args.list:
+            for kind, pattern, added_at in db.exclusions():
+                print(f"  {kind:<4}  {added_at}  {pattern}")
+            return
+        for kind, pattern in entries:
+            changed = db.include(kind, pattern) if args.remove else db.exclude(kind, pattern)
+            verb = "Removed" if args.remove else "Excluded"
+            print(f"{verb} {kind} {pattern}" + ("" if changed else " (no change)"))
+            if kind == "path" and not args.remove:
+                matching = db.imports_matching(pattern)
+                if matching:
+                    print(
+                        f"  {len(matching)} imported file(s) already match; their rows stay"
+                        " until purged (grafit purge --file-hash)"
+                    )
 
 
 def _utc(ts):
@@ -289,7 +325,27 @@ def main():
     p_purge = sub.add_parser("purge", help="Remove all data for a file")
     p_purge.add_argument("db_path", help="SQLite database path")
     p_purge.add_argument("--file-hash", required=True, help="SHA-256 hash of file to purge")
+    p_purge.add_argument(
+        "--exclude", action="store_true", help="Also keep the file from being imported again"
+    )
     p_purge.set_defaults(func=cmd_purge)
+
+    p_exclude = sub.add_parser(
+        "exclude", help="Keep files from being imported, by hash or by path glob"
+    )
+    p_exclude.add_argument("db_path", help="SQLite database path")
+    p_exclude.add_argument(
+        "--file-hash", action="append", default=[], help="SHA-256 hash of a file (repeatable)"
+    )
+    p_exclude.add_argument(
+        "--path",
+        action="append",
+        default=[],
+        help="Glob over the path below the import root, e.g. 'Monitor/*' (repeatable)",
+    )
+    p_exclude.add_argument("--remove", action="store_true", help="Remove the given exclusions")
+    p_exclude.add_argument("--list", action="store_true", help="List exclusions")
+    p_exclude.set_defaults(func=cmd_exclude)
 
     p_archived = sub.add_parser(
         "archived", help="List file versions kept in the _superseded_* archive"

@@ -67,6 +67,8 @@ def import_file(db, fit_path, force=False, reimport=frozenset(), root=None):
         )
 
     source_path = _source_path(fit_path, root)
+    if db.is_excluded(source_path=source_path):
+        return ImportResult(file_path=str(fit_path), file_hash="", status="excluded")
     try:
         fhash = file_hash(fit_path)
         size = fit_path.stat().st_size
@@ -77,6 +79,8 @@ def import_file(db, fit_path, force=False, reimport=frozenset(), root=None):
             status="error",
             error_message=_describe(e),
         )
+    if db.is_excluded(file_hash=fhash):
+        return ImportResult(file_path=str(fit_path), file_hash=fhash, status="excluded")
 
     force = force or fhash in reimport
     if _settled(db, fhash, force):

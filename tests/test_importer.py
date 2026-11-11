@@ -703,6 +703,61 @@ def test_restore_refuses_what_it_cannot_bring_back(db, tmp_path):
         db.restore_import(first.import_id)
 
 
+def test_a_purged_and_excluded_file_is_not_imported_again(db, tmp_path):
+    path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
+    first = import_file(db, path)
+    db.purge_file(first.file_hash)
+    assert db.exclude("hash", first.file_hash)
+    assert not db.exclude("hash", first.file_hash)
+
+    result = import_directory(db, path.parent, force=True)
+
+    assert result.files_excluded == 1
+    assert result.files_imported == result.files_failed == 0
+    assert _count(db, "monitoring") == {}
+    assert _logged(db, path) == [(first.file_hash, "purged")]
+
+
+def test_a_path_exclusion_skips_files_before_hashing(db, tmp_path, monkeypatch):
+    _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
+    _write_monitor(tmp_path / "Sleep" / "S1.FIT", T0, 5)
+    db.exclude("path", "Sleep/*")
+    hashed = []
+    monkeypatch.setattr(importer, "file_hash", lambda p: hashed.append(p.name) or p.name)
+
+    result = import_directory(db, tmp_path)
+
+    assert hashed == ["M1.FIT"]
+    assert result.files_excluded == 1
+    assert [r.status for r in result.results if r.file_path.endswith("S1.FIT")] == ["excluded"]
+
+
+def test_a_file_passed_on_its_own_is_excluded_too(db, tmp_path):
+    path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
+    db.exclude("path", "Monitor/M1.*")
+    assert import_file(db, path).status == "excluded"
+
+
+def test_removing_an_exclusion_lets_the_file_back_in(db, tmp_path):
+    path = _write_monitor(tmp_path / "Monitor" / "M1.FIT", T0, 5)
+    db.exclude("hash", importer.file_hash(path))
+    assert import_file(db, path).status == "excluded"
+
+    assert db.include("hash", importer.file_hash(path))
+    assert not db.include("hash", importer.file_hash(path))
+    assert import_file(db, path).status == "success"
+    assert db.exclusions() == []
+
+
+def test_imports_matching_a_glob_include_rows_logged_before_source_paths(db, tmp_path):
+    new = import_file(db, _write_monitor(tmp_path / "a" / "Monitor" / "M1.FIT", T0, 5))
+    old = import_file(db, _write_monitor(tmp_path / "b" / "Monitor" / "M2.FIT", T0, 6))
+    db.conn.execute("UPDATE _import_log SET source_path = NULL WHERE id = ?", (old.import_id,))
+    import_file(db, _write_monitor(tmp_path / "c" / "Sleep" / "S1.FIT", T0, 5))
+
+    assert db.imports_matching("Monitor/*") == [new.file_hash, old.file_hash]
+
+
 def test_force_keeps_rows_folded_from_an_earlier_version(db, tmp_path):
     path = tmp_path / "Monitor" / "M1.FIT"
     first = import_file(db, _write_monitor(path, T0, 5))

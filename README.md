@@ -35,7 +35,11 @@ uv run grafit <command> [options]
 - `backfill-weather <db_path>` — fetch weather for sessions already imported without `--fetch-weather`. Safe to re-run: only sessions missing weather are queried; rate-limited or failed sessions are picked up on the next run.
   - `--force` re-fetch weather even for sessions that already have it.
 - `stats <db_path>` — show row counts per table.
-- `purge <db_path> --file-hash <sha256>` — remove all rows imported from a given file.
+- `purge <db_path> --file-hash <sha256>` — remove all rows imported from a given file. On its own the file comes back on the next import if it is still in the source tree.
+  - `--exclude` also keep it from being imported again.
+- `exclude <db_path>` — keep files from being imported. Exclusions are stored in the database, so they hold for every later `import`.
+  - `--file-hash <sha256>` one version of a file; `--path GLOB` a glob over the path below the import root, e.g. `Monitor/*` or `Activity/2024-*`. Both repeatable. Already imported files that match stay until purged; adding a path reports how many there are.
+  - `--remove` drop the given exclusions; `--list` show them.
 - `archived <db_path>` — list the file versions kept in the archive: ones a newer version of the same file replaced, and older copies (a backup restored over the file) that were archived on arrival instead of rolling the newer one back. Shows each version's id, when it was imported, its latest timestamp, its row count and the live version at its path.
   - `--path GLOB` only versions whose path (below the import root, e.g. `Monitor/*`) matches.
 - `restore <db_path> <import_id>` — make an archived version live again. The version it replaces is archived in turn and can be restored the same way, and later imports skip the replaced version's file instead of reinstating it.

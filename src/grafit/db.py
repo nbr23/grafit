@@ -5,6 +5,7 @@ import re
 import sqlite3
 from collections import Counter, defaultdict
 from contextlib import contextmanager
+from fnmatch import fnmatchcase
 from itertools import groupby
 
 try:
@@ -53,6 +54,7 @@ OVERFLOW_TABLE = "_field_overflow"
 LEGACY_OVERFLOW_TABLE = "_legacy_field_overflow"
 ARCHIVED_OVERFLOW_TABLE = ARCHIVE_PREFIX + "field_overflow"
 _ARCHIVED_IMPORT_LOG = ARCHIVE_PREFIX + "import_log"
+EXCLUDE_TABLE = "_import_exclude"
 _UNKNOWN_FIELD = re.compile(r"unknown_(\d+)")
 MESSAGE_TABLES = frozenset(mt.name for mt in MESSAGE_TYPES.values())
 ENUM_VALUES_META = "enum_values"
@@ -242,6 +244,14 @@ def _archive_name(table):
     if table == LEGACY_OVERFLOW_TABLE:
         return ARCHIVED_OVERFLOW_TABLE
     return ARCHIVE_PREFIX + table.lstrip("_")
+
+
+# Rows logged before source_path existed only have the path as given, so a glob over the
+# root-relative path also matches it anywhere below a directory.
+def _logged_path_matches(row, pattern):
+    if row["source_path"] is not None:
+        return fnmatchcase(row["source_path"], pattern)
+    return fnmatchcase(row["file_path"], pattern) or fnmatchcase(row["file_path"], f"*/{pattern}")
 
 
 def _live_name(archive):
@@ -1106,6 +1116,42 @@ class Database:
             archived += self._retire(table, import_id, archive=True)
         self._retire("_import_log", import_id, archive=True, key="id")
         return archived
+
+    def exclude(self, kind, pattern):
+        cursor = self.conn.execute(
+            f"INSERT OR IGNORE INTO {EXCLUDE_TABLE} (kind, pattern) VALUES (?, ?)", (kind, pattern)
+        )
+        self.conn.commit()
+        return cursor.rowcount == 1
+
+    def include(self, kind, pattern):
+        cursor = self.conn.execute(
+            f"DELETE FROM {EXCLUDE_TABLE} WHERE kind = ? AND pattern = ?", (kind, pattern)
+        )
+        self.conn.commit()
+        return cursor.rowcount == 1
+
+    def exclusions(self):
+        if not self.table_columns(EXCLUDE_TABLE):
+            return []
+        cursor = self.conn.execute(
+            f"SELECT kind, pattern, added_at FROM {EXCLUDE_TABLE} ORDER BY kind, pattern"
+        )
+        return [tuple(row) for row in cursor.fetchall()]
+
+    def is_excluded(self, source_path=None, file_hash=None):
+        return any(
+            (kind == "path" and source_path is not None and fnmatchcase(source_path, pattern))
+            or (kind == "hash" and pattern == file_hash)
+            for kind, pattern, _ in self.exclusions()
+        )
+
+    def imports_matching(self, pattern):
+        cursor = self.conn.execute(
+            "SELECT file_hash, source_path, file_path FROM _import_log"
+            f" WHERE status IN {_IMPORTED} ORDER BY id"
+        )
+        return [row["file_hash"] for row in cursor.fetchall() if _logged_path_matches(row, pattern)]
 
     def is_logged(self, file_hash):
         cursor = self.conn.execute("SELECT 1 FROM _import_log WHERE file_hash = ?", (file_hash,))
