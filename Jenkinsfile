@@ -8,6 +8,7 @@ pipeline {
 
 	environment {
 		UV_IMAGE = 'ghcr.io/astral-sh/uv:python3.13-trixie-slim'
+		NODE_IMAGE = 'node:24-slim'
 	}
 
 	stages {
@@ -59,6 +60,19 @@ pipeline {
 					REAL_PWD=$PWD
 				fi
 				docker run --rm -v $REAL_PWD:/app -w /app $UV_IMAGE bash -c "uv run --locked --extra dev pytest"
+				'''
+			}
+		}
+		stage('Test dashboards (Node)') {
+			steps {
+				sh '''
+				# If we are within docker, we need to hack around to get the volume mount path on the host system for our docker runs down below
+				if docker inspect `hostname` 2>/dev/null; then
+					REAL_PWD=$(echo $PWD | sed "s|$AGENT_WORKDIR|$JENKINS_HOME_VOL_SRC|")
+				else
+					REAL_PWD=$PWD
+				fi
+				docker run --rm -v $REAL_PWD:/app -w /app $NODE_IMAGE node --test tests/test_dashboard_time_sync.cjs
 				'''
 			}
 		}

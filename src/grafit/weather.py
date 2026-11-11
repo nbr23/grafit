@@ -63,8 +63,8 @@ def _get_json(url, timeout):
 
 def fetch_hourly(lat_deg, lon_deg, start_date, end_date, *, timeout=10):
     params = {
-        "latitude": f"{lat_deg:.4f}",
-        "longitude": f"{lon_deg:.4f}",
+        "latitude": f"{lat_deg:.2f}",
+        "longitude": f"{lon_deg:.2f}",
         "start_date": start_date,
         "end_date": end_date,
         "hourly": ",".join(WEATHER_VARIABLES),

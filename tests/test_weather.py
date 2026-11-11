@@ -37,6 +37,15 @@ def test_fetch_hourly_parses_payload():
     assert rows[0]["hour_timestamp"] % 3600 == 0
 
 
+def test_fetch_hourly_sends_coordinates_at_two_decimals():
+    with patch("urllib.request.urlopen") as m:
+        m.return_value.__enter__.return_value = _mock_response(SAMPLE_PAYLOAD)
+        weather.fetch_hourly(48.8584, 2.2945, "2024-04-19", "2024-04-19")
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(m.call_args.args[0]).query)
+    assert query["latitude"] == ["48.86"]
+    assert query["longitude"] == ["2.29"]
+
+
 NOON = 1713528000
 
 
