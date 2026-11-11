@@ -68,7 +68,7 @@ Always import a tree through the same path: `./GARMIN` and `/garmin` count as di
 
 A `docker-compose.yml` is provided to run Grafana with the SQLite datasource plugin against `./fit_data.db` and the bundled dashboards mounted from `./grafana-provisioning`.
 
-> **Note:** the bundled compose file enables anonymous admin access and disables the login form. It is intended for local use only — do not expose it to a network.
+> **Note:** the bundled compose file enables anonymous admin access and disables the login form, so it publishes Grafana on `127.0.0.1` only. It is intended for local use — do not expose it to a network.
 
 Drop your FIT files into `./GARMIN` and bring it up:
 

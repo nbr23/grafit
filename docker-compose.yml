@@ -20,7 +20,7 @@ services:
       grafit-init:
         condition: service_completed_successfully
     ports:
-      - 3000:3000
+      - 127.0.0.1:3000:3000
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=secret
       - GF_PLUGINS_PREINSTALL_SYNC=frser-sqlite-datasource,gapit-htmlgraphics-panel
