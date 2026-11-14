@@ -87,9 +87,9 @@
               "showLegend": true,
               "style": {
                 "color": {
-                  "fixed": "dark-green"
+                  "fixed": "green"
                 },
-                "opacity": 0.4,
+                "opacity": 0.9,
                 "rotation": {
                   "fixed": 0,
                   "max": 360,
@@ -97,7 +97,7 @@
                   "mode": "mod"
                 },
                 "size": {
-                  "fixed": 8,
+                  "fixed": 10,
                   "max": 15,
                   "min": 2
                 },
@@ -113,7 +113,7 @@
                 "textConfig": {
                   "fontSize": 12,
                   "offsetX": 0,
-                  "offsetY": 0,
+                  "offsetY": 16,
                   "textAlign": "center",
                   "textBaseline": "middle"
                 }
