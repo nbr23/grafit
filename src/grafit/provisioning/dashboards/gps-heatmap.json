@@ -376,7 +376,47 @@
             },
             "name": "GPS Heatmap",
             "tooltip": true,
-            "type": "heatmap"
+            "type": "heatmap",
+            "filterData": {
+              "id": "byRefId",
+              "options": "A"
+            }
+          },
+          {
+            "config": {
+              "showLegend": false,
+              "style": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "opacity": 0,
+                "size": {
+                  "fixed": 1,
+                  "max": 1,
+                  "min": 1
+                },
+                "symbol": {
+                  "fixed": "img/icons/marker/circle.svg",
+                  "mode": "fixed"
+                }
+              }
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "B"
+            },
+            "location": {
+              "coords": {
+                "lat": "position_lat",
+                "lon": "position_long"
+              },
+              "latitude": "position_lat",
+              "longitude": "position_long",
+              "mode": "coords"
+            },
+            "name": "Bounds",
+            "tooltip": false,
+            "type": "markers"
           }
         ],
         "tooltip": {
@@ -402,6 +442,21 @@
           "queryType": "",
           "rawQueryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND r.id % 5 = 0;",
           "refId": "A",
+          "timeColumns": [
+            "time",
+            "ts",
+            "timestamp"
+          ]
+        },
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "sqlite-datasource"
+          },
+          "queryText": "WITH p AS (\n  SELECT\n    CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n    CAST(r.position_long AS REAL) / 11930465 as position_long\n  FROM record r\n  JOIN session s ON r.import_id = s.import_id\n  WHERE r.position_lat IS NOT NULL\n    AND r.position_long IS NOT NULL\n    AND r.position_lat != ''\n    AND r.position_long != ''\n    AND s.sport LIKE '$sport'\n    AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n)\nSELECT MIN(position_lat) as position_lat, MIN(position_long) as position_long FROM p\nUNION ALL\nSELECT MAX(position_lat), MAX(position_long) FROM p;",
+          "queryType": "",
+          "rawQueryText": "WITH p AS (\n  SELECT\n    CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n    CAST(r.position_long AS REAL) / 11930465 as position_long\n  FROM record r\n  JOIN session s ON r.import_id = s.import_id\n  WHERE r.position_lat IS NOT NULL\n    AND r.position_long IS NOT NULL\n    AND r.position_lat != ''\n    AND r.position_long != ''\n    AND s.sport LIKE '$sport'\n    AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n)\nSELECT MIN(position_lat) as position_lat, MIN(position_long) as position_long FROM p\nUNION ALL\nSELECT MAX(position_lat), MAX(position_long) FROM p;",
+          "refId": "B",
           "timeColumns": [
             "time",
             "ts",
