@@ -2978,7 +2978,7 @@
             "uid": "sqlite-datasource"
           },
           "queryText": "SELECT $__to/1000 AS time,\n  COALESCE(sport, 'unknown') AS sport,\n  ROUND(SUM(total_distance) / 1000.0, 1) AS km\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY 2\nHAVING SUM(total_distance) > 0\nORDER BY km DESC;",
-          "queryType": "",
+          "queryType": "time series",
           "rawQueryText": "SELECT $__to/1000 AS time,\n  COALESCE(sport, 'unknown') AS sport,\n  ROUND(SUM(total_distance) / 1000.0, 1) AS km\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND timestamp BETWEEN $__from/1000 AND $__to/1000\nGROUP BY 2\nHAVING SUM(total_distance) > 0\nORDER BY km DESC;",
           "refId": "A",
           "timeColumns": [
@@ -3251,7 +3251,7 @@
             "uid": "sqlite-datasource"
           },
           "queryText": "WITH days AS (\n  SELECT day, (start_ts + end_ts) / 2 AS time\n  FROM local_day_v\n  WHERE end_ts > $__from/1000 AND start_ts < $__to/1000\n),\nsessions AS (\n  SELECT local_day, COALESCE(sport, 'unknown') AS sport, total_distance\n  FROM session_v\n  WHERE '$device' IN ('*', device)\n),\nsports AS (\n  SELECT DISTINCT s.sport\n  FROM sessions s\n  JOIN days d ON d.day = s.local_day\n  WHERE s.total_distance > 0\n)\nSELECT d.time, sp.sport, COALESCE(SUM(s.total_distance), 0) / 1000.0 AS km\nFROM days d\nCROSS JOIN sports sp\nLEFT JOIN sessions s ON s.local_day = d.day AND s.sport = sp.sport\nGROUP BY d.day, sp.sport\nORDER BY d.day, sp.sport;",
-          "queryType": "",
+          "queryType": "time series",
           "rawQueryText": "WITH days AS (\n  SELECT day, (start_ts + end_ts) / 2 AS time\n  FROM local_day_v\n  WHERE end_ts > $__from/1000 AND start_ts < $__to/1000\n),\nsessions AS (\n  SELECT local_day, COALESCE(sport, 'unknown') AS sport, total_distance\n  FROM session_v\n  WHERE '$device' IN ('*', device)\n),\nsports AS (\n  SELECT DISTINCT s.sport\n  FROM sessions s\n  JOIN days d ON d.day = s.local_day\n  WHERE s.total_distance > 0\n)\nSELECT d.time, sp.sport, COALESCE(SUM(s.total_distance), 0) / 1000.0 AS km\nFROM days d\nCROSS JOIN sports sp\nLEFT JOIN sessions s ON s.local_day = d.day AND s.sport = sp.sport\nGROUP BY d.day, sp.sport\nORDER BY d.day, sp.sport;",
           "refId": "A",
           "timeColumns": [
@@ -3387,7 +3387,7 @@
           "color": {
             "mode": "thresholds"
           },
-          "decimals": 1,
+          "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -3527,7 +3527,7 @@
           "custom": {
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Distance (km)",
+            "axisLabel": "Steps",
             "axisPlacement": "auto",
             "fillOpacity": 80,
             "gradientMode": "none",
@@ -3541,7 +3541,7 @@
               "type": "linear"
             }
           },
-          "decimals": 1,
+          "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
