@@ -579,18 +579,20 @@ class DemoDataGenerator:
     def _heart_rate_rows(self, plan):
         exercising_hr = int(self.persona["physiology"]["max_hr"] * 0.78)
         awake_level = plan.resting_hr
+        wander = 0.0
         rows = []
         when = plan.start
         while when < plan.end:
             if plan.asleep(when):
-                heart_rate = plan.resting_hr + plan.rng.randint(-2, 4)
+                level = plan.resting_hr + 1
             elif plan.exercising(when):
-                heart_rate = exercising_hr + plan.rng.randint(-4, 4)
+                level = exercising_hr
             else:
                 if (when - plan.start).total_seconds() % MONITORING_INTERVAL_S == 0:
                     awake_level = plan.resting_hr + plan.rng.randint(8, 30)
-                heart_rate = awake_level + plan.rng.randint(-2, 2)
-            rows.append((when, heart_rate))
+                level = awake_level
+            wander = wander * 0.9 + plan.rng.gauss(0.0, 0.7)
+            rows.append((when, round(level + wander)))
             when += timedelta(seconds=HEART_RATE_INTERVAL_S)
         return rows
 
