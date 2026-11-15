@@ -4,6 +4,17 @@ Loads Garmin FIT files into a SQLite database and visualizes them in Grafana.
 
 GraFIT parses `.fit` files (activities, sleep, GPS, etc.) using [python-fitparse](https://github.com/nbr23/python-fitparse), writes them to SQLite using a schema generated from the FIT profile, and ships with Grafana provisioning (datasource + dashboards) so you can browse the data immediately.
 
+## Dashboards
+
+Screenshots of the bundled dashboards on the [demo data](#demo-data). Click one for the full page.
+
+| | |
+|---|---|
+| [![Overview](docs/screenshots/overview-top.png)](docs/screenshots/overview.png)<br>Overview | [![Day Summary](docs/screenshots/day-summary-top.png)](docs/screenshots/day-summary.png)<br>Day Summary |
+| [![Overnight Summary](docs/screenshots/overnight-summary-top.png)](docs/screenshots/overnight-summary.png)<br>Overnight Summary | [![Activity Summary](docs/screenshots/activity-summary-top.png)](docs/screenshots/activity-summary.png)<br>Activity Summary |
+| [![Records](docs/screenshots/records-top.png)](docs/screenshots/records.png)<br>Records | [![GPS Heatmap](docs/screenshots/gps-heatmap-top.png)](docs/screenshots/gps-heatmap.png)<br>GPS Heatmap |
+| [![Garmin Saved Locations](docs/screenshots/garmin-locations-top.png)](docs/screenshots/garmin-locations.png)<br>Saved Locations |
+
 ## Install
 
 ```
@@ -97,5 +108,13 @@ docker compose -f docker-compose.demo.yml up
 ```
 
 That generates the FIT files into their own volume, imports them into a separate database and starts Grafana on http://localhost:3000 with everything populated. Set `GRAFIT_DEMO_DAYS=90` to generate less history — a year takes a couple of minutes and about 460 MB of database, 90 days about 115 MB.
+
+The screenshots in [Dashboards](#dashboards) are taken from this demo. To refresh them in `docs/screenshots/`:
+
+```
+tools/refresh_screenshots.sh
+```
+
+It generates fresh demo data in a throwaway compose project (`grafit-screenshots`, Grafana on port 3199), takes the screenshots and removes the project and its volumes again, so a running demo or real stack is left alone. Arguments go to `tools/screenshot_dashboards.py`, e.g. `--only overview`.
 
 Demo route geometry © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors ([ODbL](https://opendatacommons.org/licenses/odbl/)), elevations from [Open-Meteo](https://open-meteo.com) (Copernicus DEM GLO-90).

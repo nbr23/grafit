@@ -12,7 +12,7 @@ services:
       - grafit_db:/db
       - grafit_provisioning:/provisioning
     entrypoint: sh
-    command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx --from /src grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && uvx --from /src grafit init /db/fit.db && { uvx --from /src grafit import /garmin /db/fit.db --fetch-weather || [ $$? -eq 3 ]; }"
+    command: -c "rm -rf /tmp/p /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx --from /src grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && uvx --from /src grafit init /db/fit.db && { uvx --from /src grafit import /garmin /db/fit.db --fetch-weather || [ $$? -eq 3 ]; }"
 
   grafana:
     image: grafana/grafana-oss:latest

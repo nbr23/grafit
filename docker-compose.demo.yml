@@ -25,7 +25,7 @@ services:
     environment:
       - GRAFIT_DEMO_DAYS=${GRAFIT_DEMO_DAYS:-90}
     entrypoint: sh
-    command: -c "rm -rf /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx --from /src grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && { [ -n \"$$(ls -A /fit)\" ] || uvx --from /src grafit demo-data /fit --days $$GRAFIT_DEMO_DAYS; } && uvx --from /src grafit init /db/fit.db && { uvx --from /src grafit import /fit /db/fit.db || [ $$? -eq 3 ]; } && uvx --from /src grafit demo-weather /db/fit.db"
+    command: -c "rm -rf /tmp/p /provisioning/dashboards /provisioning/datasources /provisioning/plugins && uvx --from /src grafit install-provisioning /tmp/p && cp -r /tmp/p/. /provisioning/ && { [ -n \"$$(ls -A /fit)\" ] || uvx --from /src grafit demo-data /fit --days $$GRAFIT_DEMO_DAYS; } && uvx --from /src grafit init /db/fit.db && { uvx --from /src grafit import /fit /db/fit.db || [ $$? -eq 3 ]; } && uvx --from /src grafit demo-weather /db/fit.db"
 
   grafana:
     image: grafana/grafana-oss:latest
@@ -33,7 +33,7 @@ services:
       grafit-demo-init:
         condition: service_completed_successfully
     ports:
-      - 127.0.0.1:3000:3000
+      - 127.0.0.1:${GRAFIT_DEMO_PORT:-3000}:3000
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=secret
       - GF_PLUGINS_PREINSTALL_SYNC=frser-sqlite-datasource,gapit-htmlgraphics-panel
@@ -46,3 +46,29 @@ services:
       - grafit_demo_grafana_data:/var/lib/grafana
       - grafit_demo_db:/home/grafana
       - grafit_demo_provisioning:/etc/grafana/provisioning:ro
+
+  screenshots:
+    profiles: [screenshots]
+    build:
+      dockerfile_inline: |
+        FROM mcr.microsoft.com/playwright/python:v1.65.2-noble
+        COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+    depends_on:
+      - grafana
+    user: "${UID:-1000}"
+    environment:
+      - HOME=/tmp
+    volumes:
+      - .:/src:ro
+      - ./docs/screenshots:/out
+    # the playwright package has to match the image's browser build exactly
+    entrypoint:
+      - uv
+      - run
+      - --with
+      - playwright==1.65.2
+      - /src/tools/screenshot_dashboards.py
+      - --url
+      - http://grafana:3000
+      - --out
+      - /out

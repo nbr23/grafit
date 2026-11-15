@@ -12,3 +12,4 @@ tests/fixtures/plane_spotting*.fit
 # generated demo dataset
 demo-garmin/
 grafit_demo_db/
+.DS_Store
