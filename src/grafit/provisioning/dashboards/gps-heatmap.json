@@ -359,10 +359,13 @@
           {
             "config": {
               "weight": {
-                "fixed": 1
+                "field": "weight",
+                "fixed": 1,
+                "min": 0.02,
+                "max": 0.15
               },
-              "radius": 10,
-              "blur": 15,
+              "radius": 4,
+              "blur": 6,
               "opacity": 0.6
             },
             "location": {
@@ -438,9 +441,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND r.id % 5 = 0;",
+          "queryText": "SELECT\n  ROUND(CAST(r.position_lat AS REAL) / 11930465, 4) as position_lat,\n  ROUND(CAST(r.position_long AS REAL) / 11930465, 4) as position_long,\n  COUNT(*) as weight\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\nGROUP BY 1, 2;",
           "queryType": "",
-          "rawQueryText": "SELECT\n  CAST(r.position_lat AS REAL) / 11930465 as position_lat,\n  CAST(r.position_long AS REAL) / 11930465 as position_long\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND r.id % 5 = 0;",
+          "rawQueryText": "SELECT\n  ROUND(CAST(r.position_lat AS REAL) / 11930465, 4) as position_lat,\n  ROUND(CAST(r.position_long AS REAL) / 11930465, 4) as position_long,\n  COUNT(*) as weight\nFROM record r\nJOIN session s ON r.import_id = s.import_id\nWHERE r.position_lat IS NOT NULL\n  AND r.position_long IS NOT NULL\n  AND r.position_lat != ''\n  AND r.position_long != ''\n  AND s.sport LIKE '$sport'\n  AND s.import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\nGROUP BY 1, 2;",
           "refId": "A",
           "timeColumns": [
             "time",
@@ -527,7 +530,9 @@
       }
     ]
   },
-  "timepicker": {},
+  "timepicker": {
+    "hidden": true
+  },
   "timezone": "",
   "title": "GPS Heatmap",
   "uid": "gps-heatmap",

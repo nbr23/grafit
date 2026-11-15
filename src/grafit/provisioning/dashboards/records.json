@@ -72,7 +72,8 @@
               }
             ]
           },
-          "unit": "dthms"
+          "unit": "dthms",
+          "noValue": "\u2013"
         },
         "overrides": []
       },
@@ -138,7 +139,8 @@
               }
             ]
           },
-          "unit": "lengthkm"
+          "unit": "lengthkm",
+          "noValue": "\u2013"
         },
         "overrides": []
       },
@@ -204,7 +206,8 @@
               }
             ]
           },
-          "unit": "lengthm"
+          "unit": "lengthm",
+          "noValue": "\u2013"
         },
         "overrides": []
       },
@@ -270,7 +273,8 @@
               }
             ]
           },
-          "unit": "velocitykmh"
+          "unit": "velocitykmh",
+          "noValue": "\u2013"
         },
         "overrides": []
       },
@@ -336,7 +340,8 @@
               }
             ]
           },
-          "unit": "velocitykmh"
+          "unit": "velocitykmh",
+          "noValue": "\u2013"
         },
         "overrides": []
       },

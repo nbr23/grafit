@@ -541,9 +541,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Nap Time\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day';",
+          "queryText": "SELECT COALESCE(SUM(nap_duration_minutes), 0) * 60 as \"Nap Time\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day';",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(nap_duration_minutes) * 60 as \"Nap Time\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day';",
+          "rawQueryText": "SELECT COALESCE(SUM(nap_duration_minutes), 0) * 60 as \"Nap Time\"\nFROM nap_event_v\nWHERE '$device' IN ('*', device)\n  AND local_day = '$day';",
           "refId": "A"
         }
       ],
