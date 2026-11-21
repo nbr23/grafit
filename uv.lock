@@ -77,7 +77,7 @@ dev = [
 requires-dist = [
     { name = "black", marker = "extra == 'dev'", specifier = ">=23.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
-    { name = "python-fitparse", specifier = "==2.14.0" },
+    { name = "python-fitparse", specifier = "==2.15.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
     { name = "tzdata" },
 ]
@@ -164,11 +164,11 @@ wheels = [
 
 [[package]]
 name = "python-fitparse"
-version = "2.14.0"
+version = "2.15.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e0/76/3d6c50d05f2d4bdb36c0bd275d4f7dc9debd30d6332e55386bfbbb1a60fd/python_fitparse-2.14.0.tar.gz", hash = "sha256:8754ed32b059ecccb1f69b3d1f2fc8bbe4e2f8a1183c601358075e17120f660a", size = 116401, upload-time = "2026-11-11T03:01:03.596Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cc/fa/31bce4041552f99e297d89bf3a746e786f6e7b42ea4d439bb99c2303decf/python_fitparse-2.15.0.tar.gz", hash = "sha256:2e6eabf11698603df4370c7b4c1b06bb23edee1bc889860d384fbcb47f35caf2", size = 116471, upload-time = "2026-11-17T20:29:09.59Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e4/0c/712aeb7e19a6222d42a9f06bac6b3719f5ec18239b6d6ae571d14398babf/python_fitparse-2.14.0-py3-none-any.whl", hash = "sha256:a2f47e5635363d7e08eaf4d322bcd7dc668cbed95164f45c0888304aa1ff80ce", size = 107549, upload-time = "2026-11-11T03:01:02.295Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/8a/390477404b61380f4925189e3f7ef2299045eec03cd28138638faeaeebb5/python_fitparse-2.15.0-py3-none-any.whl", hash = "sha256:8f3db51dfc056475e206cf1d827dfb280dd9ddef95151d854d3cf243916e95ab", size = 107613, upload-time = "2026-11-17T20:29:07.977Z" },
 ]
 
 [[package]]
