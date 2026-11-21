@@ -1,7 +1,9 @@
+import json
 import sqlite3
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+from importlib.metadata import version
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -26,6 +28,33 @@ def test_generate_schema(tmp_path):
     content = out.read_text()
     assert "CREATE TABLE" in content
     assert "record" in content
+
+
+def test_provisioned_dashboard_credits(tmp_path):
+    dest = tmp_path / "provisioning"
+    result = _run("install-provisioning", str(dest))
+    assert result.returncode == 0, result.stderr
+
+    for path in (dest / "dashboards").glob("*.json"):
+        dashboard = json.loads(path.read_text())
+        panels = dashboard["panels"]
+        if path.stem in {"location-dashboard", "plane-spotting", "records"}:
+            panel = panels[-1]
+            assert panel["gridPos"]["y"] == max(
+                p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels[:-1]
+            )
+        else:
+            panel = panels[0]
+            assert panel["gridPos"]["y"] == 0
+            assert min(p["gridPos"]["y"] for p in panels[1:]) == 1
+        assert panel["gridPos"]["h"] == 1
+        assert panel["options"]["useGrafanaScrollbar"] is False
+        assert panel["options"]["add100Percentage"] is False
+        header = panel["options"]["html"]
+        assert dashboard["title"] in header
+        assert 'href="https://github.com/nbr23/grafit"' in header
+        assert 'href="https://nbr23.com"' in header
+        assert f"GraFIT v{version('grafit')}" in header
 
 
 def test_init(tmp_path):

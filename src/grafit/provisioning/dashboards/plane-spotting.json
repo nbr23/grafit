@@ -1051,6 +1051,24 @@
       ],
       "title": "Sightings per Day",
       "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "grafana"
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 36
+      },
+      "id": 15,
+      "options": {
+        "html": "<header data-grafit></header>"
+      },
+      "transparent": true,
+      "type": "gapit-htmlgraphics-panel"
     }
   ],
   "refresh": "",

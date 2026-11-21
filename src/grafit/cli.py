@@ -1,10 +1,12 @@
 import argparse
+import json
 import logging
 import shutil
 import sys
 from collections import Counter
 from datetime import UTC, date, datetime
 from fnmatch import fnmatchcase
+from html import escape
 from importlib import resources
 from pathlib import Path
 
@@ -277,6 +279,33 @@ def cmd_provisioning_install(args):
             shutil.copytree(src_path, dest, dirs_exist_ok=True)
         else:
             shutil.copytree(src_path, dest)
+
+    version = escape(package_version("grafit"))
+    for path in (dest / "dashboards").glob("*.json"):
+        dashboard = json.loads(path.read_text(encoding="utf-8"))
+        for panel in dashboard["panels"]:
+            options = panel.get("options", {})
+            if options.get("html") == "<header data-grafit></header>":
+                title = escape(dashboard["title"])
+                options["useGrafanaScrollbar"] = False
+                options["add100Percentage"] = False
+                options["css"] = (
+                    "header { display: flex; width: 100%; align-items: center; gap: 6px; "
+                    "font-size: 11px; line-height: 1; white-space: nowrap; }\n"
+                    "small { margin-inline-start: auto; font-size: 10px; }\n"
+                    "a { color: inherit; text-decoration: underline; opacity: .8; }\n"
+                    "a:hover, a:focus-visible { opacity: 1; }"
+                )
+                options["html"] = (
+                    f'<header>{title} <small><a href="https://github.com/nbr23/grafit" '
+                    'target="_blank" rel="noopener noreferrer" title="View GraFIT on GitHub">'
+                    f'GraFIT v{version}</a> · <a href="https://nbr23.com" '
+                    'target="_blank" rel="noopener noreferrer">nbr23</a></small></header>'
+                )
+                path.write_text(
+                    json.dumps(dashboard, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                )
+                break
 
     print(f"Provisioning files installed to {dest}")
 

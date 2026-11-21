@@ -50,7 +50,7 @@
       },
       "id": 100,
       "options": {
-        "html": "<div></div>",
+        "html": "<header data-grafit></header>",
         "renderOnMount": true,
         "onRender": "if (window.myButtonClickHandler) return;\nwindow.myButtonClickHandler = true;\nconst selector = 'button[data-testid=\"time-series-zoom-to-data\"]';\nconst findAndClickButton = () => { const b = document.querySelector(selector); if (b) b.click(); };\nconst observer = new MutationObserver(() => findAndClickButton());\nobserver.observe(document.body, { childList: true, subtree: true });\nsetTimeout(findAndClickButton, 500);"
       },
