@@ -30,9 +30,15 @@ def _write(path, writer):
     return path
 
 
-def _write_monitor(path, start, samples, every=timedelta(minutes=1)):
+def _write_monitor(path, start, samples, every=timedelta(minutes=1), serial_number=None):
     writer = FitWriter()
-    writer.add("file_id", type="monitoring_b", manufacturer="garmin", time_created=start)
+    writer.add(
+        "file_id",
+        type="monitoring_b",
+        manufacturer="garmin",
+        serial_number=serial_number,
+        time_created=start,
+    )
     writer.add("monitoring_info", timestamp=start, local_timestamp=start - timedelta(hours=4))
     for sample in range(1, samples + 1):
         when = start + sample * every
@@ -496,6 +502,77 @@ def test_another_watchs_file_under_the_same_name_is_not_superseded(db, tmp_path)
     names = db.conn.execute("SELECT name FROM location ORDER BY name").fetchall()
     assert [row[0] for row in names] == ["Home", "Work"]
     assert "_superseded_location" not in _archive_tables(db)
+
+
+FENIX, FR970 = 111, 222
+
+
+def _swap_watches(db, tmp_path, between=True):
+    path = tmp_path / "Monitor" / "MBQ00000.FIT"
+    fenix = import_file(db, _write_monitor(path, T0, 5, serial_number=FENIX))
+    if between:
+        other = tmp_path / "Monitor" / "MBR00000.FIT"
+        import_file(db, _write_monitor(other, T0 + timedelta(days=1), 2, serial_number=FENIX))
+    later = T0 + timedelta(days=730)
+    fr970 = import_file(db, _write_monitor(path, later, 3, serial_number=FR970))
+    return path, fenix, fr970
+
+
+def _monitoring_of(db, *versions):
+    counts = _count(db, "monitoring")
+    return [counts.get(version.file_hash, 0) for version in versions]
+
+
+def test_two_watches_writing_one_path_both_stay_live(db, tmp_path):
+    path, fenix, fr970 = _swap_watches(db, tmp_path)
+
+    assert db.supersede_stale_imports() == (0, 0, 0)
+
+    assert _logged(db, path) == [(fenix.file_hash, "success"), (fr970.file_hash, "success")]
+    assert _monitoring_of(db, fenix, fr970) == [5, 3]
+
+
+def test_a_version_another_watch_replaced_comes_back_with_its_folded_rows(db, tmp_path):
+    path, fenix, fr970 = _swap_watches(db, tmp_path)
+    before = _live_rows(db)
+    db.supersede(fenix.import_id, fr970.import_id)
+    db.conn.commit()
+    assert _monitoring_of(db, fenix, fr970) == [0, 5 + 3]
+    [listed] = db.archived_imports()
+    assert listed["live"] == []
+
+    assert db.restore_cross_device_supersedes() == (1, 5 + 1)
+
+    assert _live_rows(db) == before
+    assert _logged(db, path) == [(fenix.file_hash, "success"), (fr970.file_hash, "success")]
+    assert db.archived_imports() == []
+    assert db.restore_cross_device_supersedes() == (0, 0)
+    assert db.supersede_stale_imports() == (0, 0, 0)
+
+
+def test_folded_rows_stay_when_their_ids_run_straight_into_the_other_watchs(db, tmp_path):
+    path, fenix, fr970 = _swap_watches(db, tmp_path, between=False)
+    db.supersede(fenix.import_id, fr970.import_id)
+    db.conn.commit()
+
+    assert db.restore_cross_device_supersedes() == (1, 0)
+
+    assert _logged(db, path) == [(fenix.file_hash, "success"), (fr970.file_hash, "success")]
+    assert _monitoring_of(db, fenix, fr970) == [0, 5 + 3]
+
+
+def test_folded_rows_stay_when_the_other_watch_has_rotated_the_file(db, tmp_path, caplog):
+    path, fenix, fr970 = _swap_watches(db, tmp_path)
+    db.supersede(fenix.import_id, fr970.import_id)
+    db.conn.commit()
+    later = T0 + timedelta(days=731)
+    newer = import_file(db, _write_monitor(path, later, 3, serial_number=FR970))
+
+    assert db.restore_cross_device_supersedes() == (1, 0)
+
+    assert "stay there" in caplog.text
+    assert _logged(db, path) == [(fenix.file_hash, "success"), (newer.file_hash, "success")]
+    assert _monitoring_of(db, fenix, newer) == [0, 5 + 3 + 3]
 
 
 def _archived_log(db):

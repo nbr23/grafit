@@ -81,6 +81,8 @@ Garmin devices keep appending to Monitor and Device files after they're first sy
 
 Databases built by older versions can hold several imports of the same path. `import` folds them the same way before it starts and reports it (`Superseded: N older import(s) replaced; ...`).
 
+Two watches syncing to the same path (a new watch reusing a Monitor file name, `Location/Lctns.fit`) are told apart by the serial number in the file, so neither replaces the other. If an older version let one watch's file replace the other's, `import` brings the replaced version back before it starts and reports it (`Restored: N version(s) another watch had replaced; ...`).
+
 Always import a tree through the same path: `./GARMIN` and `/garmin` count as different files.
 
 ## Grafana

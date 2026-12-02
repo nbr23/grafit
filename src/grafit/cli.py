@@ -58,6 +58,12 @@ def cmd_import(args):
                 f"Schema:    added {len(added)} new column(s) "
                 "(values kept in _extra were promoted; --reimport-stale backfills the rest)"
             )
+        restored, reclaimed = db.restore_cross_device_supersedes()
+        if restored:
+            print(
+                f"Restored:  {restored} version(s) another watch had replaced; "
+                f"{reclaimed} row(s) moved back"
+            )
         versions, kept, archived = db.supersede_stale_imports()
         if versions:
             print(

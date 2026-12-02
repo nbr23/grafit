@@ -246,6 +246,13 @@ def _archive_name(table):
     return ARCHIVE_PREFIX + table.lstrip("_")
 
 
+def _first_serial(file_id_table, log_alias):
+    return (
+        f'(SELECT f.serial_number FROM "{file_id_table}" f'
+        f" WHERE f.import_id = {log_alias}.id ORDER BY f.id LIMIT 1)"
+    )
+
+
 # Rows logged before source_path existed only have the path as given, so a glob over the
 # root-relative path also matches it anywhere below a directory.
 def _logged_path_matches(row, pattern):
@@ -1165,8 +1172,7 @@ class Database:
         cursor = self.conn.execute(
             "WITH known AS (SELECT il.id, il.file_hash,"
             " COALESCE(il.source_path, il.file_path) AS path,"
-            " (SELECT f.serial_number FROM file_id f WHERE f.import_id = il.id"
-            "  ORDER BY f.id LIMIT 1) AS serial"
+            f" {_first_serial('file_id', 'il')} AS serial"
             " FROM _import_log il)"
             " SELECT id FROM known WHERE file_hash != :hash"
             " AND (path = :path"
@@ -1215,11 +1221,14 @@ class Database:
         folded = retired = 0
         with self.transaction():
             stale = self.conn.execute(
-                "SELECT old.id AS old_id, latest.id AS new_id, latest.status AS new_status"
-                " FROM _import_log old JOIN _import_log latest"
+                f"WITH v AS (SELECT il.*, {_first_serial('file_id', 'il')} AS serial"
+                " FROM _import_log il)"
+                " SELECT old.id AS old_id, latest.id AS new_id, latest.status AS new_status"
+                " FROM v old JOIN v latest"
                 " ON latest.file_path = old.file_path AND latest.id > old.id"
-                " WHERE latest.id = (SELECT MAX(id) FROM _import_log"
-                f" WHERE file_path = old.file_path AND status IN {_IMPORTED})"
+                " WHERE latest.id = (SELECT MAX(c.id) FROM v c"
+                f" WHERE c.file_path = old.file_path AND c.status IN {_IMPORTED}"
+                " AND (old.serial IS NULL OR c.serial IS NULL OR c.serial = old.serial))"
                 " ORDER BY old.file_path, old.id DESC"
             ).fetchall()
             for row in stale:
@@ -1321,9 +1330,11 @@ class Database:
         )
         return [row[0] for row in cursor.fetchall()]
 
-    def _serial_of(self, import_id):
+    def _serial_of(self, import_id, table="file_id"):
+        if not self.table_columns(table):
+            return None
         row = self.conn.execute(
-            "SELECT serial_number FROM file_id WHERE import_id = ? ORDER BY id LIMIT 1",
+            f'SELECT serial_number FROM "{table}" WHERE import_id = ? ORDER BY id LIMIT 1',
             (import_id,),
         ).fetchone()
         return None if row is None else row[0]
@@ -1351,12 +1362,15 @@ class Database:
             f"SELECT id, file_hash, status, imported_at, COALESCE({source}, file_path) AS path"
             f" FROM {_ARCHIVED_IMPORT_LOG} ORDER BY id"
         ).fetchall()
+        archived_file_id = _archive_name("file_id")
         return [
             {
                 **dict(row),
                 "rows": rows[row["id"]],
                 "latest": latest.get(row["id"]),
-                "live": self.previous_imports(row["path"], row["file_hash"]),
+                "live": self.previous_imports(
+                    row["path"], row["file_hash"], self._serial_of(row["id"], archived_file_id)
+                ),
             }
             for row in logged
         ]
@@ -1382,24 +1396,119 @@ class Database:
                 raise RestoreError(
                     f"import {import_id} is the same file as live import {live['id']}"
                 )
-            restored = sum(
-                self._unarchive(table, import_id)
-                for table in self._archive_tables()
-                if "import_id" in self.table_columns(table)
-            )
-            self._unarchive(_ARCHIVED_IMPORT_LOG, import_id, key="id")
-            self.conn.execute(
-                "UPDATE _import_log SET status = 'success' WHERE id = ? AND status = 'outdated'",
-                (import_id,),
-            )
-            path = self.conn.execute(
-                "SELECT COALESCE(source_path, file_path) FROM _import_log WHERE id = ?",
-                (import_id,),
-            ).fetchone()[0]
-            displaced = self.previous_imports(path, row["file_hash"], self._serial_of(import_id))
-            archived = sum(self.supersede(old_id, import_id)[1] for old_id in displaced)
+            result = self._restore(import_id)
             self.refresh_tz_offsets()
+        return result
+
+    def _restore(self, import_id):
+        restored = sum(
+            self._unarchive(table, import_id)
+            for table in self._archive_tables()
+            if "import_id" in self.table_columns(table)
+        )
+        self._unarchive(_ARCHIVED_IMPORT_LOG, import_id, key="id")
+        self.conn.execute(
+            "UPDATE _import_log SET status = 'success' WHERE id = ? AND status = 'outdated'",
+            (import_id,),
+        )
+        row = self.conn.execute(
+            "SELECT file_hash, COALESCE(source_path, file_path) AS path"
+            " FROM _import_log WHERE id = ?",
+            (import_id,),
+        ).fetchone()
+        displaced = self.previous_imports(row["path"], row["file_hash"], self._serial_of(import_id))
+        archived = sum(self.supersede(old_id, import_id)[1] for old_id in displaced)
         return restored, displaced, archived
+
+    def _versions(self):
+        live = (
+            "SELECT il.id, il.file_hash, il.file_path, il.status, 0 AS archived,"
+            f" {_first_serial('file_id', 'il')} AS serial FROM _import_log il"
+        )
+        if not self.table_columns(_ARCHIVED_IMPORT_LOG):
+            return live
+        archived_file_id = _archive_name("file_id")
+        serial = (
+            _first_serial(archived_file_id, "al")
+            if self.table_columns(archived_file_id)
+            else "NULL"
+        )
+        return (
+            f"{live} UNION ALL SELECT al.id, al.file_hash, al.file_path, al.status, 1,"
+            f" {serial} FROM {_ARCHIVED_IMPORT_LOG} al"
+        )
+
+    def restore_cross_device_supersedes(self):
+        if not self.table_columns(_ARCHIVED_IMPORT_LOG):
+            return 0, 0
+        reclaimed = 0
+        with self.transaction():
+            found = self.conn.execute(
+                f"WITH v AS ({self._versions()})"
+                " SELECT a.id, a.file_path, a.serial FROM v a"
+                f" WHERE a.archived AND a.status IN {_IMPORTED} AND a.serial IS NOT NULL"
+                " AND a.id = (SELECT MAX(w.id) FROM v w"
+                " WHERE w.file_path = a.file_path AND w.serial = a.serial)"
+                " AND EXISTS (SELECT 1 FROM v b WHERE NOT b.archived"
+                " AND b.file_path = a.file_path AND b.serial != a.serial AND b.id > a.id)"
+                " AND NOT EXISTS (SELECT 1 FROM _import_log l WHERE l.file_hash = a.file_hash)"
+                " ORDER BY a.id"
+            ).fetchall()
+            for row in found:
+                self._restore(row["id"])
+                reclaimed += self._reclaim_folded(row["id"], row["file_path"], row["serial"])
+            if found:
+                self.refresh_tz_offsets()
+        return len(found), reclaimed
+
+    # A version that is its watch's only one at the path holds just its own insert, one
+    # contiguous id run per table, plus the folded rows below it.
+    def _reclaim_folded(self, owner, path, serial):
+        holders = self.conn.execute(
+            f"WITH v AS ({self._versions()})"
+            " SELECT b.id, b.serial, (SELECT COUNT(*) FROM v o"
+            " WHERE o.file_path = b.file_path AND o.serial = b.serial AND o.id != b.id) AS others"
+            " FROM v b WHERE NOT b.archived AND b.file_path = ? AND b.serial != ?",
+            (path, serial),
+        ).fetchall()
+        reclaimed = 0
+        for holder in holders:
+            if holder["others"]:
+                logger.warning(
+                    "Restored import %d at %s; rows it lost to import %d stay there, since"
+                    " that watch has other versions of the file",
+                    owner,
+                    path,
+                    holder["id"],
+                )
+                continue
+            for table in [*self._tables_holding(holder["id"]), RAW_MESSAGE_TABLE]:
+                if "timestamp" in self.table_columns(table):
+                    reclaimed += self._reclaim_below_run(table, holder["id"], owner)
+        return reclaimed
+
+    def _reclaim_below_run(self, table, holder, owner):
+        run_start, run_earliest = self.conn.execute(
+            "WITH r AS (SELECT id, timestamp, id - ROW_NUMBER() OVER (ORDER BY id) AS grp"
+            f' FROM "{table}" WHERE import_id = :holder)'
+            " SELECT MIN(id), MIN(timestamp) FROM r WHERE grp = (SELECT MAX(grp) FROM r)",
+            {"holder": holder},
+        ).fetchone()
+        if run_earliest is None:
+            return 0
+        below = {"holder": holder, "start": run_start, "earliest": run_earliest}
+        mixed = self.conn.execute(
+            f'SELECT 1 FROM "{table}" WHERE import_id = :holder AND id < :start'
+            " AND (timestamp IS NULL OR timestamp >= :earliest) LIMIT 1",
+            below,
+        ).fetchone()
+        if mixed is not None:
+            return 0
+        cursor = self.conn.execute(
+            f'UPDATE "{table}" SET import_id = :owner WHERE import_id = :holder AND id < :start',
+            {**below, "owner": owner},
+        )
+        return cursor.rowcount
 
     def _unarchive(self, archive, import_id, key="import_id"):
         table = _live_name(archive)
