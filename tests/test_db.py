@@ -271,6 +271,49 @@ def test_body_battery_view_maps_stress_level(db):
     assert daily["readings"] == 1
 
 
+def test_wrist_temperature_view_unnests_slots(db):
+    import_ids = [
+        db.log_import(f"wt{n}", f"/path/Metrics/W{n}.fit", f"Metrics_W{n}", "Metrics", 1024, 1)
+        for n in range(3)
+    ]
+    db.insert_rows(
+        "wrist_temperature",
+        [
+            {
+                "import_id": import_ids[0],
+                "timestamp": 9000,
+                "start_time": 1800,
+                "temperature": "[34.5,0.0,33.9,null]",
+            },
+            {
+                "import_id": import_ids[1],
+                "timestamp": 10000,
+                "start_time": 5400,
+                "temperature": "[34.1,null,30.2]",
+            },
+            {
+                "import_id": import_ids[2],
+                "timestamp": 20000,
+                "start_time": 14400,
+                "temperature": 29.8,
+            },
+        ],
+    )
+    db.conn.commit()
+
+    rows = db.conn.execute(
+        "SELECT time, celsius, file_id, device FROM wrist_temperature_v ORDER BY time"
+    ).fetchall()
+
+    assert [(row["time"], row["celsius"], row["file_id"]) for row in rows] == [
+        (1800, 34.5, "Metrics_W0"),
+        (5400, 34.1, "Metrics_W1"),
+        (9000, 30.2, "Metrics_W1"),
+        (14400, 29.8, "Metrics_W2"),
+    ]
+    assert {row["device"] for row in rows} == {"unknown"}
+
+
 def test_reconcile_adds_missing_column(db):
     db.conn.execute("DROP VIEW body_battery_v")
     db.conn.execute("DROP VIEW daily_body_battery_v")

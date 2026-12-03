@@ -45,6 +45,7 @@ TABLES = [
     "sleep_disruption_severity_period",
     "sleep_disruption_overnight_severity",
     "split_summary",
+    "wrist_temperature",
 ]
 
 VIEWS = [
@@ -61,6 +62,7 @@ VIEWS = [
     "nap_event_v",
     "local_day_v",
     "plane_sighting_v",
+    "wrist_temperature_v",
 ]
 
 
@@ -237,6 +239,77 @@ def test_every_night_has_skin_temperature_samples(demo_db):
     for night in nights:
         assert night["samples"] > 4 * 60
         assert -3 < night["mean"] < 1
+
+
+def test_every_day_has_a_wrist_temperature_series(demo_db):
+    days = demo_db.conn.execute(
+        """
+        SELECT d.day, (d.end_ts - d.start_ts) / 1800 AS slots, COUNT(w.time) AS written,
+          AVG(w.celsius) AS mean
+        FROM local_day_v d
+        LEFT JOIN wrist_temperature_v w ON w.time >= d.start_ts AND w.time < d.end_ts
+        WHERE d.day BETWEEN ? AND ?
+        GROUP BY d.day
+        ORDER BY d.day
+        """,
+        ((DEMO_END - timedelta(days=DEMO_DAYS - 1)).isoformat(), DEMO_END.isoformat()),
+    ).fetchall()
+    assert len(days) == DEMO_DAYS
+    *complete, last = days
+    assert all(day["written"] == day["slots"] for day in complete)
+    assert last["written"] > 24
+    assert all(30 < day["mean"] < 33 for day in days)
+
+
+def test_wrist_temperature_is_plausible(demo_db):
+    low, high = demo_db.conn.execute(
+        "SELECT MIN(celsius), MAX(celsius) FROM wrist_temperature_v"
+    ).fetchone()
+    assert 25 < low and high < 36
+    nights = demo_db.conn.execute("""
+        SELECT AVG(w.celsius) AS mean
+        FROM sleep_assessment_v sa
+        JOIN wrist_temperature_v w
+          ON w.time >= sa.sleep_start + 3600 AND w.time + 1800 <= sa.sleep_end
+        WHERE sa.device = '*'
+        GROUP BY sa.id
+        """).fetchall()
+    assert len(nights) == DEMO_DAYS
+    assert all(33 < night["mean"] < 35.5 for night in nights)
+    runs = demo_db.conn.execute("""
+        SELECT AVG(w.celsius) AS mean
+        FROM session s
+        JOIN wrist_temperature_v w
+          ON w.time >= s.start_time AND w.time + 1800 <= s.start_time + s.total_elapsed_time
+        WHERE s.sport = 'running'
+        GROUP BY s.id
+        """).fetchall()
+    assert runs
+    assert all(27 < run["mean"] < 30 for run in runs)
+
+
+def test_overlapping_wrist_temperature_writes_keep_the_newest(demo_db):
+    rows = demo_db.conn.execute("""
+        WITH written AS (
+          SELECT wt.start_time + 1800 * je.key AS time, wt.timestamp AS written_at,
+            je.value AS celsius
+          FROM wrist_temperature wt, json_each(wt.temperature) je
+          WHERE je.value IS NOT NULL
+        )
+        SELECT v.celsius,
+          (SELECT COUNT(*) FROM written w WHERE w.time = v.time) AS writes,
+          (SELECT w.celsius FROM written w WHERE w.time = v.time
+           ORDER BY w.written_at DESC LIMIT 1) AS newest,
+          (SELECT w.celsius FROM written w WHERE w.time = v.time
+           ORDER BY w.written_at LIMIT 1) AS oldest
+        FROM wrist_temperature_v v
+        """).fetchall()
+    times = demo_db.conn.execute("SELECT COUNT(DISTINCT time) FROM wrist_temperature_v").fetchone()
+    assert len(rows) == times[0]
+    rewritten = [row for row in rows if row["writes"] > 1]
+    assert len(rewritten) >= 2 * 3 * (DEMO_DAYS - 1)
+    assert all(row["celsius"] == row["newest"] for row in rewritten)
+    assert any(row["oldest"] != row["newest"] for row in rewritten)
 
 
 def test_vo2_max_updates_after_every_run(demo_db):

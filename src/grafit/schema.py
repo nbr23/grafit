@@ -633,6 +633,27 @@ JOIN _import_log il ON sl.import_id = il.id
 JOIN device_v d ON d.import_id = sl.import_id
 WHERE sl.stress_level_time IS NOT NULL AND sl.body_battery IS NOT NULL;
 
+DROP VIEW IF EXISTS wrist_temperature_v;
+CREATE VIEW wrist_temperature_v AS
+WITH slots AS (
+  SELECT wt.import_id, d.device,
+    wt.start_time + 1800 * COALESCE(je.key, 0) AS time,
+    je.value AS celsius,
+    ROW_NUMBER() OVER (
+      PARTITION BY d.device, wt.start_time + 1800 * COALESCE(je.key, 0)
+      ORDER BY wt.timestamp DESC, wt.import_id DESC, wt.id DESC
+    ) AS newest
+  FROM wrist_temperature wt
+  JOIN device_v d ON d.import_id = wt.import_id
+  JOIN json_each(wt.temperature) je
+  -- the watch writes 0, not the uint16 invalid value, for some slots without a reading
+  WHERE wt.start_time IS NOT NULL AND je.value > 0
+)
+SELECT s.import_id, il.file_id, s.device, s.time, s.celsius
+FROM slots s
+JOIN _import_log il ON s.import_id = il.id
+WHERE s.newest = 1;
+
 DROP VIEW IF EXISTS daily_body_battery_v;
 CREATE VIEW daily_body_battery_v AS
 WITH samples AS NOT MATERIALIZED (

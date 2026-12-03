@@ -37,6 +37,7 @@ POPULATED = {
         WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
     "split_summary": """SELECT COUNT(*) FROM split_summary
         WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
+    "wrist_temperature_v": "SELECT COUNT(*) FROM wrist_temperature_v WHERE device = :device",
 }
 
 KNOWN_EMPTY = {
@@ -48,6 +49,7 @@ KNOWN_EMPTY = {
         "hrv_status_summary",
         "skin_temp_overnight",
         "sleep_disruption_overnight_severity",
+        "wrist_temperature_v",
     },
 }
 

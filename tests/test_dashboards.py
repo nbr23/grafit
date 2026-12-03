@@ -21,7 +21,7 @@ AGGREGATING_VIEWS = {
     "sleep_assessment_v",
     "sleep_stage_totals_v",
 }
-PER_ROW_VIEWS = {"session_v", "nap_event_v", "body_battery_v"}
+PER_ROW_VIEWS = {"session_v", "nap_event_v", "body_battery_v", "wrist_temperature_v"}
 DEVICE_FILTER = "FROM device_v WHERE '$device' IN ('*', device)"
 NIGHT_FILTER = "import_id = (SELECT import_id FROM sleep_assessment_v"
 NIGHT_DISRUPTION_FILTER = "import_id = (SELECT import_id FROM disruption)"

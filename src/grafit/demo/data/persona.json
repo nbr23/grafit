@@ -19,7 +19,8 @@
       "record_wellness",
       "plane_spotting",
       "locations",
-      "sleep_disruption"
+      "sleep_disruption",
+      "wrist_temperature"
     ]
   },
   "physiology": {
@@ -31,6 +32,7 @@
     "resting_metabolic_rate": 1720,
     "hrv_range": [46, 78],
     "skin_temp_c": 32.4,
+    "wrist_temp_c": 34.8,
     "vo2_max_range": [47, 52]
   },
   "sports": {

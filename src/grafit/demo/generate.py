@@ -26,6 +26,9 @@ STRESS_INTERVAL_S = 180
 SPO2_INTERVAL_S = 180
 HRV_INTERVAL_S = 300
 SKIN_TEMP_INTERVAL_S = 60
+WRIST_TEMP_SLOT_S = 1800
+WRIST_TEMP_SLOTS = 48
+WRIST_TEMP_REWRITTEN_SLOTS = 2
 RESPIRATION_ASLEEP_INTERVAL_S = 120
 RESPIRATION_AWAKE_INTERVAL_S = 600
 
@@ -61,6 +64,11 @@ _DISRUPTION = {
     "high": ((1, 2), {"medium": 0.6, "low": 0.4}),
 }
 _DISRUPTION_UNSCORED = (2, 4)
+
+_SKIN_TEMP_AWAKE = -4.0
+_SKIN_TEMP_ASLEEP_DROP = 1.0
+_SKIN_TEMP_SETTLE = timedelta(minutes=45)
+_WRIST_TEMP_EXERCISING = -6.0
 
 # The FIT activity_type enum has no hiking.
 _MONITORING_ACTIVITY_TYPE = {
@@ -730,15 +738,61 @@ class DemoDataGenerator:
 
     def _skin_temp_samples(self, plan):
         rng = random.Random(f"{self.seed}:skintemp:{plan.day.isoformat()}")
-        asleep = plan.skin_temp_deviation - 1.0
         wobble = 0.0
         when = plan.sleep_end - timedelta(days=1)
         while when < plan.sleep_end:
-            settled = _clamp((when - plan.sleep_start) / timedelta(minutes=45), 0.0, 1.0)
-            spread = _lerp(1.2, 0.25, settled)
-            wobble += -0.08 * wobble + rng.gauss(0.0, spread * 0.4)
-            yield when, round(_lerp(-4.0, asleep, settled) + wobble, 4)
+            settled = _clamp((when - plan.sleep_start) / _SKIN_TEMP_SETTLE, 0.0, 1.0)
+            wobble = _skin_temp_wobble(rng, wobble, settled)
+            yield when, round(_skin_temp_level(plan, settled) + wobble, 4)
             when += timedelta(seconds=SKIN_TEMP_INTERVAL_S)
+
+    def write_wrist_temperature(self, previous, plan, dest):
+        last_writes, last_samples = self._wrist_temperature_day(previous)
+        writes, samples = self._wrist_temperature_day(plan)
+        samples = last_samples + samples
+        paths = []
+        rewrite = timedelta(seconds=WRIST_TEMP_SLOT_S * (WRIST_TEMP_REWRITTEN_SLOTS - 1))
+        last = last_writes[-1]
+        for written in writes:
+            start = _wrist_temp_slot(last) - rewrite
+            temperatures = _wrist_temp_slots(samples, previous.start, start, written)
+            writer = FitWriter()
+            self.add_file_id(writer, FILE_TYPE_METRICS, written)
+            writer.add(
+                "wrist_temperature",
+                timestamp=written,
+                start_time=start,
+                temperature=temperatures + [None] * (WRIST_TEMP_SLOTS - len(temperatures)),
+            )
+            local = written + timedelta(seconds=utc_offset(written))
+            path = dest / "Metrics" / f"{local:%Y-%m-%d-%H-%M-%S}.fit"
+            _write(path, writer)
+            paths.append(path)
+            last = written
+        return paths
+
+    def _wrist_temperature_day(self, plan):
+        rng = random.Random(f"{self.seed}:wristtemp:{plan.day.isoformat()}")
+        writes = [
+            plan.sleep_start - timedelta(seconds=rng.randint(30 * 60, 90 * 60)),
+            plan.sleep_end + timedelta(seconds=rng.randint(10 * 60, 40 * 60)),
+            plan.end - timedelta(seconds=rng.randint(20 * 60, 90 * 60)),
+        ]
+        reference = self.persona["physiology"]["wrist_temp_c"]
+        samples = []
+        wobble = 0.0
+        when = plan.start
+        while when < plan.end:
+            asleep_for = min(when - plan.sleep_start, plan.sleep_end + _SKIN_TEMP_SETTLE - when)
+            settled = _clamp(asleep_for / _SKIN_TEMP_SETTLE, 0.0, 1.0)
+            wobble = _skin_temp_wobble(rng, wobble, settled)
+            if plan.exercising(when):
+                level = _WRIST_TEMP_EXERCISING
+            else:
+                level = _skin_temp_level(plan, settled)
+            samples.append(reference + level + wobble)
+            when += timedelta(seconds=SKIN_TEMP_INTERVAL_S)
+        return writes, samples
 
     def write_locations(self, dest):
         """The device names a saved location after the local time it was saved."""
@@ -910,6 +964,8 @@ class DemoDataGenerator:
                 written.append(self.write_skin_temp(plan, dest))
             if self.writes("sleep_disruption"):
                 written.append(self.write_sleep_disruption(plan, dest))
+            if self.writes("wrist_temperature"):
+                written.extend(self.write_wrist_temperature(previous, plan, dest))
             if plan.activity:
                 written.extend(self.write_activity(plan, dest))
             if day in spotting:
@@ -971,6 +1027,34 @@ def _airframe(rng, template):
         else registration
     )
     return aircraft
+
+
+def _skin_temp_level(plan, settled):
+    asleep = plan.skin_temp_deviation - _SKIN_TEMP_ASLEEP_DROP
+    return _lerp(_SKIN_TEMP_AWAKE, asleep, settled)
+
+
+def _skin_temp_wobble(rng, wobble, settled):
+    spread = _lerp(1.2, 0.25, settled)
+    return wobble + (-0.08 * wobble + rng.gauss(0.0, spread * 0.4))
+
+
+def _wrist_temp_slot(when):
+    epoch = int(when.timestamp())
+    return datetime.fromtimestamp(epoch - epoch % WRIST_TEMP_SLOT_S, UTC)
+
+
+def _wrist_temp_slots(samples, origin, start, written):
+    slots = []
+    slot = start
+    while slot < written:
+        until = min(slot + timedelta(seconds=WRIST_TEMP_SLOT_S), written)
+        first = int((slot - origin).total_seconds()) // SKIN_TEMP_INTERVAL_S
+        last = -(-int((until - origin).total_seconds()) // SKIN_TEMP_INTERVAL_S)
+        values = samples[first:last]
+        slots.append(round(sum(values) / len(values), 3))
+        slot += timedelta(seconds=WRIST_TEMP_SLOT_S)
+    return slots
 
 
 def _type_intensity(activity_type):

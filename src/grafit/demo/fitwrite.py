@@ -1,6 +1,7 @@
 """Minimal FIT encoder: def nums, scales, offsets and enums come from the fitparse
 profile, so whatever fitparse can read, this can write."""
 
+import math
 import struct
 from datetime import datetime
 
@@ -85,6 +86,16 @@ def timestamp_16(when):
     return (int(when.timestamp()) - FIT_EPOCH) & 0xFFFF
 
 
+def _invalid(base_type):
+    base = BASE_TYPES[base_type]
+    if base.fmt in ("f", "d"):
+        return math.nan
+    if base.name.endswith("z"):
+        return 0
+    bits = struct.calcsize(base.fmt) * 8
+    return (1 << (bits - 1)) - 1 if base.name.startswith("sint") else (1 << bits) - 1
+
+
 def _encode_string(value, size=None):
     raw = str(value).encode("utf-8")
     if size is None:
@@ -100,6 +111,10 @@ def _encode(base_type, value, *, scale=None, offset=None, enum_values=None, size
             for v in value
         ]
         return b"".join(p for p, _ in parts), sum(s for _, s in parts)
+
+    if value is None:
+        fmt = BASE_TYPES[base_type].fmt
+        return struct.pack("<" + fmt, _invalid(base_type)), struct.calcsize(fmt)
 
     if base_type == _STRING:
         raw = _encode_string(value, size)
