@@ -9,7 +9,7 @@ description = "Garmin FIT file loader for SQLite + Grafana"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "python-fitparse==2.16.0",
+    "python-fitparse==2.17.0",
     "tzdata",
 ]
 
