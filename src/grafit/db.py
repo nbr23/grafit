@@ -22,6 +22,7 @@ from grafit.schema import (
     MIN_ABSOLUTE_TIMESTAMP,
     RESERVED_COLUMNS,
     TZ_OFFSET_REFRESH_SQL,
+    TZ_OFFSET_SOURCES,
     all_table_column_specs,
     date_time_columns,
     enum_columns,
@@ -228,6 +229,58 @@ def _promotable(mt, def_num, identities):
     return True
 
 
+def _decodable(mesg_num):
+    mt = MESSAGE_TYPES.get(mesg_num)
+    return mt is not None and not any(
+        f.components for field in mt.fields.values() for f in (field, *(field.subfields or ()))
+    )
+
+
+def _invalid(raw):
+    return raw is None or (isinstance(raw, list) and all(e is None for e in raw))
+
+
+# Developer fields were stored without their field_description, so only a re-import can name
+# them; a row holding one stays raw.
+def _decode_raw_fields(mt, fields, columns):
+    if not all(key.isdigit() for key in fields):
+        return None
+    raw = {int(key): value for key, (_, value) in fields.items()}
+    refs = {def_num: value for def_num, value in raw.items() if value is not None}
+    values, extra, undocumented = {}, {}, set()
+    for def_num, value in raw.items():
+        field = mt.fields.get(def_num)
+        if field is None:
+            if not _invalid(value):
+                extra[str(def_num)] = value
+                undocumented.add(def_num)
+            continue
+        decoded = decode_extra(mt.name, field, value, refs)
+        if decoded is None:
+            continue
+        name, val, is_column = decoded
+        if is_column and name in columns:
+            values[name] = val
+        else:
+            extra[name] = val
+    return values, extra, undocumented
+
+
+def _without_decoded(undecoded, mesg_num, kept, def_nums):
+    if not kept and mesg_num in undecoded.get("messages", ()):
+        undecoded["messages"] = [m for m in undecoded["messages"] if m != mesg_num]
+    if def_nums:
+        fields = undecoded.setdefault("fields", {})
+        fields[str(mesg_num)] = sorted(set(fields.get(str(mesg_num), ())) | def_nums)
+        undecoded["fields"] = {key: fields[key] for key in sorted(fields, key=int)}
+    return undecoded
+
+
+def _chunks(items, size=500):
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
 def _reference_values(row, extra, refs):
     values = {}
     for def_num, ref in refs.items():
@@ -383,6 +436,14 @@ class Database:
                 followed["retyped"],
             )
         self._refresh_enum_values()
+        decoded, messages = self._decode_documented_messages()
+        if decoded:
+            logger.info(
+                "Decoded %d message(s) of %d newly documented type(s) out of %s",
+                decoded,
+                messages,
+                RAW_MESSAGE_TABLE,
+            )
         promoted, fields = self._promote_documented_fields(identities)
         if promoted:
             logger.info(
@@ -960,6 +1021,108 @@ class Database:
                 if pruned != fields:
                     undecoded["fields"] = pruned
                     params.append((json.dumps(undecoded, separators=(",", ":")), row["id"]))
+            self.conn.executemany(f'UPDATE "{log}" SET undecoded = ? WHERE id = ?', params)
+
+    def _decode_documented_messages(self):
+        sources = [
+            table
+            for table in (RAW_MESSAGE_TABLE, _archive_name(RAW_MESSAGE_TABLE))
+            if self.table_columns(table)
+        ]
+        documented = sorted(
+            {
+                mesg_num
+                for source in sources
+                for (mesg_num,) in self.conn.execute(
+                    f'SELECT DISTINCT mesg_num FROM "{source}"'
+                ).fetchall()
+                if _decodable(mesg_num) and self.table_columns(MESSAGE_TYPES[mesg_num].name)
+            }
+        )
+        if not documented:
+            return 0, 0
+        decoded = {}
+        with self.transaction():
+            for mesg_num in documented:
+                decoded[mesg_num] = self._decode_raw_messages(MESSAGE_TYPES[mesg_num], sources)
+            if any(MESSAGE_TYPES[m].name in TZ_OFFSET_SOURCES for m, n in decoded.items() if n):
+                self.refresh_tz_offsets()
+        return sum(decoded.values()), sum(1 for n in decoded.values() if n)
+
+    # Rows are inserted in their raw id order so a file's rows keep their order and their id
+    # run, and archived rows take ids from the live table's sequence, which restore keeps.
+    def _decode_raw_messages(self, mt, sources):
+        rows = sorted(
+            (
+                {**dict(row), "source": source}
+                for source in sources
+                for row in self.conn.execute(
+                    f'SELECT id, import_id, timestamp, fields FROM "{source}" WHERE mesg_num = ?',
+                    (mt.mesg_num,),
+                ).fetchall()
+            ),
+            key=lambda row: row["id"],
+        )
+        columns = self.table_columns(mt.name)
+        moved, archived = defaultdict(list), []
+        counts, undocumented, kept = Counter(), defaultdict(set), set()
+        for row in rows:
+            decoded = _decode_raw_fields(mt, json.loads(row["fields"]), columns)
+            if decoded is None:
+                kept.add(row["import_id"])
+                continue
+            values, extra, unknown = decoded
+            values["import_id"] = row["import_id"]
+            if "timestamp" in columns:
+                values["timestamp"] = row["timestamp"]
+            values[EXTRA_COLUMN] = (
+                json.dumps(extra, separators=(",", ":"), allow_nan=False) if extra else None
+            )
+            names = ", ".join(f'"{name}"' for name in values)
+            placeholders = ", ".join("?" for _ in values)
+            new_id = self.conn.execute(
+                f'INSERT INTO "{mt.name}" ({names}) VALUES ({placeholders})', list(values.values())
+            ).lastrowid
+            moved[row["source"]].append(row["id"])
+            if row["source"] != RAW_MESSAGE_TABLE:
+                archived.append(new_id)
+            counts[row["import_id"]] += 1
+            undocumented[row["import_id"]] |= unknown
+        for chunk in _chunks(archived):
+            where = f"id IN ({', '.join('?' for _ in chunk)})"
+            self._archive(mt.name, where, chunk)
+            self.conn.execute(f'DELETE FROM "{mt.name}" WHERE {where}', chunk)
+        for source, ids in moved.items():
+            for chunk in _chunks(ids):
+                self.conn.execute(
+                    f'DELETE FROM "{source}" WHERE id IN ({", ".join("?" for _ in chunk)})', chunk
+                )
+        self._record_decoded_messages(mt.mesg_num, counts, undocumented, kept)
+        return sum(counts.values())
+
+    def _record_decoded_messages(self, mesg_num, counts, undocumented, kept):
+        for log in ("_import_log", _ARCHIVED_IMPORT_LOG):
+            if "undecoded" not in self.table_columns(log):
+                continue
+            self.conn.executemany(
+                f'UPDATE "{log}" SET message_count = message_count + ?,'
+                " unknown_message_count = MAX(unknown_message_count - ?, 0) WHERE id = ?",
+                [(n, n, import_id) for import_id, n in counts.items()],
+            )
+            rows = self.conn.execute(
+                f'SELECT id, undecoded FROM "{log}" WHERE undecoded IS NOT NULL'
+            ).fetchall()
+            params = []
+            for row in rows:
+                before = json.loads(row["undecoded"])
+                after = _without_decoded(
+                    json.loads(row["undecoded"]),
+                    mesg_num,
+                    row["id"] in kept,
+                    undocumented.get(row["id"], set()),
+                )
+                if after != before:
+                    params.append((json.dumps(after, separators=(",", ":")), row["id"]))
             self.conn.executemany(f'UPDATE "{log}" SET undecoded = ? WHERE id = ?', params)
 
     def _migrate_array_encoding(self):

@@ -201,10 +201,10 @@ def _hide_hrv(monkeypatch):
             id="field-with-components",
         ),
         pytest.param(
-            _hide_hrv,
-            lambda w: w.add("hrv", time=[0.5, 0.75]),
-            ("SELECT time FROM hrv WHERE import_id = ?", "[0.5,0.75]"),
-            id="message",
+            lambda monkeypatch: monkeypatch.delitem(MESSAGE_TYPES, 21),
+            lambda w: w.add("event", timestamp=T0, event="timer", event_type="start"),
+            ("SELECT event_type FROM event WHERE import_id = ?", "start"),
+            id="message-with-components",
         ),
     ],
 )
@@ -1481,6 +1481,164 @@ def test_promotion_runs_once(tmp_path, monkeypatch):
             raise AssertionError("scanned again")
 
         monkeypatch.setattr(Database, "_promote_fields", scan)
+        db.init_schema()
+
+
+def _log_provenance(db, fhash):
+    row = db.conn.execute(
+        "SELECT message_count, unknown_message_count, undecoded FROM _import_log"
+        " WHERE file_hash = ?",
+        (fhash,),
+    ).fetchone()
+    return row[0], row[1], json.loads(row[2])
+
+
+@pytest.mark.parametrize(
+    "mesg_num, table, add",
+    [
+        pytest.param(78, "hrv", lambda w: w.add("hrv", time=[0.5, 0.75]), id="array"),
+        pytest.param(
+            23,
+            "device_info",
+            lambda w: w.add(
+                "device_info",
+                timestamp=T0,
+                manufacturer="garmin",
+                garmin_product="fenix7",
+                software_version=12.34,
+                _raw={200: ("uint8", 7)},
+            ),
+            id="subfield-scale-and-undocumented-field",
+        ),
+        pytest.param(
+            23,
+            "device_info",
+            lambda w: w.add("device_info", timestamp=1200, manufacturer="garmin"),
+            id="pre-sync-timestamp",
+        ),
+    ],
+)
+def test_a_newly_documented_message_is_decoded_as_a_fresh_import_stores_it(
+    tmp_path, monkeypatch, mesg_num, table, add
+):
+    path = _write_promotable(tmp_path / "Activity" / "a.fit", add)
+    with Database(tmp_path / "evolving.db") as db:
+        monkeypatch.delitem(MESSAGE_TYPES, mesg_num)
+        db.init_schema()
+        fhash = import_file(db, path).file_hash
+        assert [m for m, *_ in _raw_messages(db, fhash)] == [mesg_num]
+        monkeypatch.undo()
+        db.init_schema()
+
+        decoded = _snapshot(db, table)
+        provenance = _log_provenance(db, fhash)
+        assert decoded
+        assert _raw_messages(db, fhash) == []
+        assert db.stale_imports() == {}
+        import_file(db, path, force=True)
+        assert _snapshot(db, table) == decoded
+        assert _log_provenance(db, fhash) == provenance
+
+
+def test_decoded_messages_keep_their_file_order(tmp_path, monkeypatch):
+    path = _write_promotable(
+        tmp_path / "Activity" / "a.fit",
+        lambda w: [w.add("hrv", time=[n / 10]) for n in range(1, 4)],
+    )
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_hrv(monkeypatch)
+        db.init_schema()
+        import_file(db, path)
+        monkeypatch.undo()
+        db.init_schema()
+
+        rows = db.conn.execute("SELECT time FROM hrv ORDER BY id").fetchall()
+        assert [r[0] for r in rows] == [0.1, 0.2, 0.3]
+
+
+def test_archived_raw_messages_are_decoded_into_the_archive_and_restore(tmp_path, monkeypatch):
+    path = tmp_path / "Activity" / "a.fit"
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_hrv(monkeypatch)
+        db.init_schema()
+        _write_promotable(path, lambda w: w.add("hrv", time=[0.5]))
+        old = import_file(db, path)
+        _write_promotable(path, lambda w: w.add("hrv", time=[0.75]))
+        new = import_file(db, path)
+        assert _raw_messages(db, old.file_hash, "_superseded_raw_message")
+        monkeypatch.undo()
+        db.init_schema()
+
+        assert db.conn.execute("SELECT COUNT(*) FROM _superseded_raw_message").fetchone()[0] == 0
+        archived = db.conn.execute("SELECT import_id, time FROM _superseded_hrv").fetchall()
+        assert [tuple(r) for r in archived] == [(old.import_id, 0.5)]
+        live = db.conn.execute("SELECT import_id, time FROM hrv").fetchall()
+        assert [tuple(r) for r in live] == [(new.import_id, 0.75)]
+        undecoded = db.conn.execute(
+            "SELECT undecoded FROM _superseded_import_log WHERE id = ?", (old.import_id,)
+        ).fetchone()[0]
+        assert json.loads(undecoded)["messages"] == []
+
+        db.restore_import(old.import_id)
+        live = db.conn.execute("SELECT import_id, time FROM hrv").fetchall()
+        assert [tuple(r) for r in live] == [(old.import_id, 0.5)]
+        archived = db.conn.execute("SELECT import_id, time FROM _superseded_hrv").fetchall()
+        assert [tuple(r) for r in archived] == [(new.import_id, 0.75)]
+
+
+def test_messages_that_need_their_file_stay_raw(tmp_path, monkeypatch):
+    path = _write_promotable(
+        tmp_path / "Activity" / "a.fit",
+        lambda w: (
+            w.add("event", timestamp=T0, event="timer", event_type="start"),
+            w.add("hrv", time=[0.5]),
+        ),
+    )
+    with Database(tmp_path / "evolving.db") as db:
+        monkeypatch.delitem(MESSAGE_TYPES, 21)
+        _hide_hrv(monkeypatch)
+        db.init_schema()
+        fhash = import_file(db, path).file_hash
+        db.conn.execute(
+            "UPDATE _raw_message SET fields = json_set(fields, '$.\"dev0.1\"', json('[\"uint8\", 3]'))"
+            " WHERE mesg_num = 78"
+        )
+        db.conn.commit()
+        monkeypatch.undo()
+        db.init_schema()
+
+        assert sorted(m for m, *_ in _raw_messages(db, fhash)) == [21, 78]
+        assert _count(db, "event") == _count(db, "hrv") == {}
+        assert _log_provenance(db, fhash)[2]["messages"] == [21, 78]
+        assert db.stale_imports() == {fhash: {"profile"}}
+
+
+def test_a_decoded_time_zone_source_refreshes_the_offsets(tmp_path, monkeypatch):
+    with Database(tmp_path / "evolving.db") as db:
+        db.init_schema()
+        monkeypatch.delitem(MESSAGE_TYPES, 103)
+        import_file(db, _write_monitor(tmp_path / "Monitor" / "M1.fit", T0, 2))
+        assert db.conn.execute("SELECT COUNT(*) FROM _tz_offset").fetchone()[0] == 0
+        monkeypatch.undo()
+        db.init_schema()
+
+        offsets = db.conn.execute("SELECT offset_seconds FROM _tz_offset").fetchall()
+        assert [r[0] for r in offsets] == [-4 * 3600]
+
+
+def test_raw_message_decoding_runs_once(tmp_path, monkeypatch):
+    path = _write_promotable(tmp_path / "Activity" / "a.fit", lambda w: w.add("hrv", time=[0.5]))
+    with Database(tmp_path / "evolving.db") as db:
+        _hide_hrv(monkeypatch)
+        db.init_schema()
+        import_file(db, path)
+        monkeypatch.undo()
+        db.init_schema()
+
+        def scan(*args):
+            raise AssertionError("decoded again")
+
+        monkeypatch.setattr(Database, "_decode_raw_messages", scan)
         db.init_schema()
 
 
