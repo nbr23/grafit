@@ -21,7 +21,8 @@
       "locations",
       "sleep_disruption",
       "wrist_temperature",
-      "impact_load"
+      "impact_load",
+      "running_load"
     ]
   },
   "physiology": {
@@ -34,7 +35,8 @@
     "hrv_range": [46, 78],
     "skin_temp_c": 32.4,
     "wrist_temp_c": 34.8,
-    "vo2_max_range": [47, 52]
+    "vo2_max_range": [47, 52],
+    "running_tolerance": 38500
   },
   "sports": {
     "running": {

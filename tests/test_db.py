@@ -314,6 +314,52 @@ def test_wrist_temperature_view_unnests_slots(db):
     assert {row["device"] for row in rows} == {"unknown"}
 
 
+def test_running_load_views_keep_the_last_write(db):
+    tuesday = datetime(2026, 11, 24, 12, tzinfo=UTC)
+    week = 1925
+    writes = [
+        (tuesday, week, 0, 0.0, 21991),
+        (tuesday, week, 5870, 5004.0, 23926),
+        (tuesday + timedelta(hours=21), week, 5870, 5004.0, 23926),
+        (tuesday + timedelta(hours=27), week, 9340, 7705.0, 23926),
+        (tuesday + timedelta(days=6), week + 1, 0, 0.0, 23827),
+    ]
+    for n, (written, week_number, load, distance, tolerance) in enumerate(writes):
+        import_id = db.log_import(
+            f"rl{n}", f"/path/Metrics/R{n}.fit", f"Metrics_R{n}", "Metrics", 1024, 1
+        )
+        row = {
+            "import_id": import_id,
+            "timestamp": int(written.timestamp()),
+            "week": week_number,
+            "impact_load": load,
+            "distance": distance,
+            "running_tolerance": tolerance,
+        }
+        db.insert_rows("weekly_running_load", [row])
+    db.conn.commit()
+
+    weekly = db.conn.execute(
+        "SELECT week_start, device, impact_load, distance_km, running_tolerance"
+        " FROM weekly_running_load_v ORDER BY week_start, device"
+    ).fetchall()
+    assert [tuple(row) for row in weekly] == [
+        ("2026-11-23", "*", 9340, 7.705, 23926),
+        ("2026-11-23", "unknown", 9340, 7.705, 23926),
+        ("2026-11-30", "*", 0, 0.0, 23827),
+        ("2026-11-30", "unknown", 0, 0.0, 23827),
+    ]
+    daily = db.conn.execute(
+        "SELECT day, week_start, impact_load, running_tolerance"
+        " FROM daily_running_load_v WHERE device = 'unknown' ORDER BY day"
+    ).fetchall()
+    assert [tuple(row) for row in daily] == [
+        ("2026-11-24", "2026-11-23", 5870, 23926),
+        ("2026-11-25", "2026-11-23", 9340, 23926),
+        ("2026-11-30", "2026-11-30", 0, 23827),
+    ]
+
+
 def test_reconcile_adds_missing_column(db):
     db.conn.execute("DROP VIEW body_battery_v")
     db.conn.execute("DROP VIEW daily_body_battery_v")

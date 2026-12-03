@@ -20,6 +20,8 @@ AGGREGATING_VIEWS = {
     "daily_body_battery_v",
     "sleep_assessment_v",
     "sleep_stage_totals_v",
+    "weekly_running_load_v",
+    "daily_running_load_v",
 }
 PER_ROW_VIEWS = {"session_v", "nap_event_v", "body_battery_v", "wrist_temperature_v"}
 DEVICE_FILTER = "FROM device_v WHERE '$device' IN ('*', device)"

@@ -4,6 +4,7 @@ read comes back populated and plausible."""
 import json
 from datetime import UTC, date, datetime, time, timedelta
 from importlib import resources
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,8 @@ TABLES = [
     "sleep_disruption_overnight_severity",
     "split_summary",
     "wrist_temperature",
+    "weekly_running_load",
+    "running_tolerance",
 ]
 
 VIEWS = [
@@ -63,6 +66,8 @@ VIEWS = [
     "local_day_v",
     "plane_sighting_v",
     "wrist_temperature_v",
+    "weekly_running_load_v",
+    "daily_running_load_v",
 ]
 
 
@@ -340,6 +345,103 @@ def test_impact_load_is_on_every_run_and_nothing_else(demo_db):
     assert all(row["impact_load"] is None for row in rows if row["sport"] != "running")
     for row in runs:
         assert 1.0 <= row["impact_load"] / row["total_distance"] < 1.8
+
+
+def _runs(db):
+    return db.conn.execute("""
+        SELECT local_day, start_time + total_elapsed_time AS end_time, impact_load,
+          CAST(total_distance AS INTEGER) AS distance
+        FROM session_v
+        WHERE sport = 'running'
+        """).fetchall()
+
+
+def test_running_load_writes_sum_the_runs_before_them(demo_db):
+    writes = demo_db.conn.execute("""
+        SELECT w.timestamp, w.week, w.impact_load, w.distance, w.running_tolerance,
+          rt.seven_day_distance, rt.running_tolerance AS rated, d.day
+        FROM weekly_running_load w
+        JOIN running_tolerance rt ON rt.import_id = w.import_id
+        JOIN local_day_v d ON w.timestamp >= d.start_ts AND w.timestamp < d.end_ts
+        """).fetchall()
+    assert len(writes) == count(demo_db, "weekly_running_load")
+    runs = _runs(demo_db)
+    assert runs
+    for write in writes:
+        day = date.fromisoformat(write["day"])
+        monday = date(1990, 1, 1) + timedelta(weeks=write["week"])
+        assert monday.weekday() == 0
+        assert monday <= day < monday + timedelta(days=7)
+        done = [run for run in runs if run["end_time"] <= write["timestamp"]]
+        week = [run for run in done if monday.isoformat() <= run["local_day"] <= write["day"]]
+        first = (day - timedelta(days=6)).isoformat()
+        seven_days = [run for run in done if first <= run["local_day"] <= write["day"]]
+        assert write["impact_load"] == sum(run["impact_load"] for run in week)
+        assert write["distance"] == sum(run["distance"] for run in week)
+        assert write["seven_day_distance"] == sum(run["distance"] for run in seven_days)
+        assert write["rated"] == write["running_tolerance"]
+
+
+def test_running_load_is_written_several_times_a_day(demo_db):
+    days = demo_db.conn.execute(
+        """
+        SELECT d.day, MIN(w.timestamp) - d.start_ts AS first_s, COUNT(w.id) AS writes,
+          COUNT(DISTINCT w.running_tolerance) AS tolerances
+        FROM local_day_v d
+        LEFT JOIN weekly_running_load w ON w.timestamp >= d.start_ts AND w.timestamp < d.end_ts
+        WHERE d.day BETWEEN ? AND ?
+        GROUP BY d.day
+        """,
+        ((DEMO_END - timedelta(days=DEMO_DAYS - 1)).isoformat(), DEMO_END.isoformat()),
+    ).fetchall()
+    assert len(days) == DEMO_DAYS
+    assert all(0 < day["first_s"] < 300 for day in days)
+    assert all(day["tolerances"] == 1 for day in days)
+    assert max(day["writes"] for day in days) >= 3
+    after_runs = demo_db.conn.execute("""
+        SELECT COUNT(w.id)
+        FROM session s
+        JOIN weekly_running_load w
+          ON w.timestamp BETWEEN s.start_time + s.total_elapsed_time
+            AND s.start_time + s.total_elapsed_time + 60
+        WHERE s.sport = 'running'
+        """).fetchone()[0]
+    assert after_runs == len(_runs(demo_db))
+
+
+def test_running_tolerance_moves_slowly(demo_db):
+    tolerances = [
+        row[0]
+        for row in demo_db.conn.execute(
+            "SELECT running_tolerance FROM daily_running_load_v WHERE device = '*' ORDER BY day"
+        )
+    ]
+    assert len(tolerances) == DEMO_DAYS
+    steps = [abs(b - a) / a for a, b in pairwise(tolerances)]
+    assert any(steps)
+    assert max(steps) < 0.02
+
+
+def test_running_load_views_keep_each_periods_last_write(demo_db):
+    days = demo_db.conn.execute("""
+        SELECT d.day, d.week_start, d.impact_load, d.distance_km, d.running_tolerance
+        FROM daily_running_load_v d
+        WHERE d.device = '*'
+          AND d.day = (
+            SELECT MAX(x.day) FROM daily_running_load_v x
+            WHERE x.device = '*' AND x.week_start = d.week_start
+          )
+        ORDER BY d.week_start
+        """).fetchall()
+    weeks = demo_db.conn.execute("""
+        SELECT week_start, impact_load, distance_km, running_tolerance
+        FROM weekly_running_load_v
+        WHERE device = '*'
+        ORDER BY week_start
+        """).fetchall()
+    assert [tuple(row)[1:] for row in days] == [tuple(row) for row in weeks]
+    assert len(weeks) >= DEMO_DAYS // 7
+    assert all(date.fromisoformat(row["week_start"]).weekday() == 0 for row in weeks)
 
 
 def test_every_night_has_a_sleep_disruption_record(demo_db):

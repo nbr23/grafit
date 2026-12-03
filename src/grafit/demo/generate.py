@@ -7,7 +7,7 @@ previous day's totals are written.
 
 import json
 import random
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from importlib import resources
 from pathlib import Path
 
@@ -42,6 +42,13 @@ FILE_TYPE_METRICS = 44
 FILE_TYPE_SLEEP_DISRUPTION = 79
 VO2_MAX_SPORTS = frozenset({"running"})
 VO2_MAX_DELAY_S = 10
+FIT_WEEK_ORIGIN = date(1990, 1, 1)
+RUNNING_LOAD_MIDNIGHT_S = (150, 240)
+RUNNING_LOAD_EVENING = (time(17, 30), 150 * 60)
+RUNNING_LOAD_EVENING_PROBABILITY = 0.4
+RUNNING_TOLERANCE_HEADROOM = 1.1
+RUNNING_TOLERANCE_CHRONIC_DAYS = 28
+RUNNING_TOLERANCE_TIME_CONSTANT_DAYS = 14
 
 # Byte width of each string sighting field; names and types come from plane_spotting.
 _SIGHTING_STRING_SIZES = {0: 9, 1: 8, 2: 12, 3: 8, 8: 12, 9: 32, 10: 32, 11: 32, 12: 24, 16: 4}
@@ -386,6 +393,59 @@ class DayPlan:
         return {row["activity_type"]: row for row in self.counters}
 
 
+class RunningLoad:
+    def __init__(self, first_day, initial_tolerance):
+        self.first_day = first_day
+        self.initial_tolerance = initial_tolerance
+        self.tolerance = float(initial_tolerance)
+        self.runs = []
+        self.day = None
+
+    def start_day(self, day):
+        if self.day is not None:
+            gap = self._target() - self.tolerance
+            self.tolerance += gap / RUNNING_TOLERANCE_TIME_CONSTANT_DAYS
+        self.day = day
+
+    def add_run(self, impact_load, total_distance):
+        self.runs.append((self.day, impact_load, int(total_distance)))
+
+    # Days before the window carry the load the initial tolerance was rated for.
+    def _target(self):
+        first = self.day - timedelta(days=RUNNING_TOLERANCE_CHRONIC_DAYS - 1)
+        recorded = sum(load for _day, load, _distance in self._runs_since(first))
+        unrecorded_days = max(0, (self.first_day - first).days)
+        baseline = self.initial_tolerance / RUNNING_TOLERANCE_HEADROOM / 7
+        weekly = (recorded + baseline * unrecorded_days) * 7 / RUNNING_TOLERANCE_CHRONIC_DAYS
+        return RUNNING_TOLERANCE_HEADROOM * weekly
+
+    def _runs_since(self, first):
+        return [run for run in self.runs if run[0] >= first]
+
+    def messages(self):
+        week = self._runs_since(self.day - timedelta(days=self.day.weekday()))
+        seven_days = self._runs_since(self.day - timedelta(days=6))
+        tolerance = round(self.tolerance)
+        return (
+            (
+                "running_tolerance",
+                {
+                    "seven_day_distance": sum(distance for _day, _load, distance in seven_days),
+                    "running_tolerance": tolerance,
+                },
+            ),
+            (
+                "weekly_running_load",
+                {
+                    "impact_load": sum(load for _day, load, _distance in week),
+                    "distance": sum(distance for _day, _load, distance in week),
+                    "running_tolerance": tolerance,
+                    "week": (self.day - FIT_WEEK_ORIGIN).days // 7,
+                },
+            ),
+        )
+
+
 class DemoDataGenerator:
     def __init__(self, seed=20260101, end_date=None, days=365, device="device"):
         self.seed = seed
@@ -460,13 +520,16 @@ class DemoDataGenerator:
         )
         writer.add("file_creator", software_version=device["software_version"])
 
-    def write_activity(self, plan, dest):
-        path, end = activity_writer.write(self, plan, dest)
+    def write_activity(self, plan, dest, running_load=None):
+        path, session = activity_writer.write(self, plan, dest)
         if plan.activity["route"].sport not in VO2_MAX_SPORTS:
             return [path]
-        return [path, self.write_vo2_max(plan, end + timedelta(seconds=VO2_MAX_DELAY_S), dest)]
+        if running_load is not None and session["impact_load"] is not None:
+            running_load.add_run(session["impact_load"], session["total_distance"])
+        updated = session["end"] + timedelta(seconds=VO2_MAX_DELAY_S)
+        return [path, self.write_vo2_max(plan, updated, dest, running_load)]
 
-    def write_vo2_max(self, plan, updated, dest):
+    def write_vo2_max(self, plan, updated, dest, running_load=None):
         writer = FitWriter()
         self.add_file_id(writer, FILE_TYPE_METRICS, updated)
         writer.add(
@@ -476,7 +539,28 @@ class DemoDataGenerator:
             max_met_category="generic",
             calibrated_data=False,
         )
+        if running_load is not None:
+            _add_running_load(writer, running_load, updated)
         path = dest / "Metrics" / f"{plan.day.isoformat()}.fit"
+        _write(path, writer)
+        return path
+
+    def running_load_writes(self, day):
+        rng = random.Random(f"{self.seed}:runload:{day.isoformat()}")
+        midnight = to_utc(datetime.combine(day, time()))
+        midnight += timedelta(seconds=rng.randint(*RUNNING_LOAD_MIDNIGHT_S))
+        if rng.random() >= RUNNING_LOAD_EVENING_PROBABILITY:
+            return midnight, None
+        start, span_s = RUNNING_LOAD_EVENING
+        evening = datetime.combine(day, start) + timedelta(seconds=rng.randint(0, span_s))
+        return midnight, to_utc(evening)
+
+    def write_running_load(self, running_load, written, dest):
+        writer = FitWriter()
+        self.add_file_id(writer, FILE_TYPE_METRICS, written)
+        _add_running_load(writer, running_load, written)
+        local = written + timedelta(seconds=utc_offset(written))
+        path = dest / "Metrics" / f"{local:%Y-%m-%d-%H-%M-%S}.fit"
         _write(path, writer)
         return path
 
@@ -952,10 +1036,19 @@ class DemoDataGenerator:
             sessions = self.spotting_days()
             one_off_day = self.one_off_sighting_day(sessions)
             spotting = set(sessions) | {one_off_day}
+        running_load = None
+        if self.writes("running_load"):
+            initial = self.persona["physiology"]["running_tolerance"]
+            running_load = RunningLoad(self.start_date, initial)
         previous = DayPlan(self, self.start_date - timedelta(days=1))
         for offset in range(self.days):
             day = self.start_date + timedelta(days=offset)
             plan = DayPlan(self, day)
+            evening = None
+            if running_load is not None:
+                running_load.start_day(day)
+                midnight, evening = self.running_load_writes(day)
+                written.append(self.write_running_load(running_load, midnight, dest))
             written.append(self.write_sleep(plan, dest))
             written.append(self.write_monitor(previous, plan, dest))
             if self.writes("hrv_status"):
@@ -967,7 +1060,9 @@ class DemoDataGenerator:
             if self.writes("wrist_temperature"):
                 written.extend(self.write_wrist_temperature(previous, plan, dest))
             if plan.activity:
-                written.extend(self.write_activity(plan, dest))
+                written.extend(self.write_activity(plan, dest, running_load))
+            if evening:
+                written.append(self.write_running_load(running_load, evening, dest))
             if day in spotting:
                 one_off = (
                     self.persona["plane_spotting"]["always_sighted"] if day == one_off_day else None
@@ -1101,6 +1196,11 @@ def _overnight_severity(periods, wake):
     if sum(value for key, value in minutes.items() if key != "none") / scored > 0.35:
         return "low"
     return "none"
+
+
+def _add_running_load(writer, running_load, written):
+    for message, fields in running_load.messages():
+        writer.add(message, timestamp=written, **fields)
 
 
 def _write(path, writer):

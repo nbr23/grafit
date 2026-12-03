@@ -268,6 +268,45 @@ def _for_each_device(rows):
   SELECT {rows}.*, '{ALL_DEVICES}' AS device FROM {rows}"""
 
 
+FIT_WEEK_ORIGIN = "1990-01-01"
+
+
+def _fit_week_start(week):
+    return f"date('{FIT_WEEK_ORIGIN}', '+' || (7 * {week}) || ' days')"
+
+
+# MetricsBackup files repeat older states, some at the same timestamp as a newer write,
+# so the import and row ids break timestamp ties.
+def _last_running_load_write(period):
+    return f"""samples AS NOT MATERIALIZED (
+  SELECT id, import_id, timestamp, week, {period} AS period,
+    impact_load, distance, running_tolerance
+  FROM weekly_running_load
+  WHERE timestamp IS NOT NULL AND week IS NOT NULL
+),
+ranked AS (
+  SELECT s.*, d.device, ROW_NUMBER() OVER (
+    PARTITION BY d.device, s.period
+    ORDER BY s.timestamp DESC, s.import_id DESC, s.id DESC
+  ) AS newest
+  FROM samples s
+  JOIN device_v d ON d.import_id = s.import_id
+),
+last AS (
+  SELECT period, device, week, impact_load, distance, running_tolerance
+  FROM ranked
+  WHERE newest = 1
+),
+keyed AS (
+  SELECT * FROM last
+  UNION ALL
+  SELECT period, '{ALL_DEVICES}', MAX(week),
+    MAX(impact_load), MAX(distance), MAX(running_tolerance)
+  FROM last
+  GROUP BY period
+)"""
+
+
 # The watch can log one night twice, a partial file and then the full one: keep the longest.
 def _longest_recording_of_night(start, end):
     return f"""(n.local_day IS NULL OR (n.device, n.import_id) IN (
@@ -681,6 +720,30 @@ SELECT p.day, p.device,
   SUM(p.readings) AS readings
 FROM keyed p
 GROUP BY p.day, p.device;
+
+DROP VIEW IF EXISTS weekly_running_load_v;
+CREATE VIEW weekly_running_load_v AS
+WITH {_last_running_load_write("week")},
+weeks AS (
+  SELECT k.*, {_fit_week_start("k.period")} AS week_start FROM keyed k
+)
+SELECT week_start, device,
+  {_local_noon("week_start")} AS week_timestamp,
+  impact_load,
+  distance / 1000.0 AS distance_km,
+  running_tolerance
+FROM weeks;
+
+DROP VIEW IF EXISTS daily_running_load_v;
+CREATE VIEW daily_running_load_v AS
+WITH {_last_running_load_write(_local_date("timestamp"))}
+SELECT period AS day, device,
+  {_local_noon("period")} AS day_timestamp,
+  {_fit_week_start("week")} AS week_start,
+  impact_load,
+  distance / 1000.0 AS distance_km,
+  running_tolerance
+FROM keyed;
 
 DROP VIEW IF EXISTS plane_sighting_v;
 CREATE VIEW plane_sighting_v AS

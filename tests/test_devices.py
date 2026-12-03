@@ -12,6 +12,8 @@ DAILY_VIEWS = {
     "daily_body_battery_v": "day",
     "sleep_assessment_v": "local_day",
     "sleep_stage_totals_v": "local_day",
+    "weekly_running_load_v": "week_start",
+    "daily_running_load_v": "day",
 }
 
 POPULATED = {
@@ -40,6 +42,10 @@ POPULATED = {
     "wrist_temperature_v": "SELECT COUNT(*) FROM wrist_temperature_v WHERE device = :device",
     "impact_load": """SELECT COUNT(*) FROM session_v
         WHERE device = :device AND impact_load IS NOT NULL""",
+    "weekly_running_load_v": "SELECT COUNT(*) FROM weekly_running_load_v WHERE device = :device",
+    "daily_running_load_v": "SELECT COUNT(*) FROM daily_running_load_v WHERE device = :device",
+    "running_tolerance": """SELECT COUNT(*) FROM running_tolerance
+        WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
 }
 
 KNOWN_EMPTY = {
@@ -53,6 +59,9 @@ KNOWN_EMPTY = {
         "sleep_disruption_overnight_severity",
         "wrist_temperature_v",
         "impact_load",
+        "weekly_running_load_v",
+        "daily_running_load_v",
+        "running_tolerance",
     },
 }
 

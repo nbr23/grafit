@@ -278,6 +278,11 @@ def write(generator, plan, dest):
 
     writer.add("event", timestamp=end, event="timer", event_type="stop_all")
 
+    impact_load = (
+        _impact_load(samples)
+        if route.sport in IMPACT_LOAD_SPORTS and generator.writes("impact_load")
+        else None
+    )
     hr_fraction = summary["avg_heart_rate"] / physiology["max_hr"]
     duration_h = summary["total_elapsed_time"] / 3600.0
     writer.add(
@@ -312,11 +317,7 @@ def write(generator, plan, dest):
             else None
         ),
         avg_grade=round(_mean([s["grade"] for s in samples]), 2),
-        impact_load=(
-            _impact_load(samples)
-            if route.sport in IMPACT_LOAD_SPORTS and generator.writes("impact_load")
-            else None
-        ),
+        impact_load=impact_load,
         **summary,
     )
 
@@ -356,4 +357,8 @@ def write(generator, plan, dest):
     path = dest / "Activity" / f"{start_local:%Y-%m-%d-%H-%M-%S}.fit"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(writer.build())
-    return path, end
+    return path, {
+        "end": end,
+        "impact_load": impact_load,
+        "total_distance": round(total_distance, 2),
+    }
