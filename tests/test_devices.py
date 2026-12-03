@@ -38,6 +38,8 @@ POPULATED = {
     "split_summary": """SELECT COUNT(*) FROM split_summary
         WHERE import_id IN (SELECT import_id FROM device_v WHERE device = :device)""",
     "wrist_temperature_v": "SELECT COUNT(*) FROM wrist_temperature_v WHERE device = :device",
+    "impact_load": """SELECT COUNT(*) FROM session_v
+        WHERE device = :device AND impact_load IS NOT NULL""",
 }
 
 KNOWN_EMPTY = {
@@ -50,6 +52,7 @@ KNOWN_EMPTY = {
         "skin_temp_overnight",
         "sleep_disruption_overnight_severity",
         "wrist_temperature_v",
+        "impact_load",
     },
 }
 

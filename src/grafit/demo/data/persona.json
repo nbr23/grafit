@@ -20,7 +20,8 @@
       "plane_spotting",
       "locations",
       "sleep_disruption",
-      "wrist_temperature"
+      "wrist_temperature",
+      "impact_load"
     ]
   },
   "physiology": {

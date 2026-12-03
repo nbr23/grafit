@@ -15,6 +15,11 @@ PERFORMANCE_CONDITION_AFTER_S = 6 * 60
 RUN_WALK_STAND_SPORTS = frozenset({"running"})
 STAND_BELOW_MS = 0.5
 WALK_BELOW_MS = 1.9
+IMPACT_LOAD_SPORTS = frozenset({"running"})
+IMPACT_RATE_FLOOR = 50.0
+IMPACT_GRADE_WINDOW_S = 60
+IMPACT_GRADE_MIN_SPAN_M = 20.0
+IMPACT_STEEPEST_DESCENT = -4.0
 
 
 def _mean(values):
@@ -139,6 +144,26 @@ def _lap_rows(samples, start, interval_s, split_m):
             }
         )
     return rows
+
+
+def _impact_rate(speed, grade):
+    descent_grade = max(grade, IMPACT_STEEPEST_DESCENT)
+    return max(IMPACT_RATE_FLOOR, 80.0 * speed - 183.0 - 7.0 * descent_grade)
+
+
+def _impact_load(samples):
+    load = 0.5 * samples[-1]["distance"]
+    origin = 0
+    previous = 0.0
+    for sample in samples:
+        while sample["elapsed"] - samples[origin]["elapsed"] > IMPACT_GRADE_WINDOW_S:
+            origin += 1
+        span = sample["distance"] - samples[origin]["distance"]
+        rise = sample["altitude"] - samples[origin]["altitude"]
+        grade = rise / span * 100.0 if span >= IMPACT_GRADE_MIN_SPAN_M else 0.0
+        load += _impact_rate(sample["speed"], grade) / 100.0 * (sample["distance"] - previous)
+        previous = sample["distance"]
+    return round(load)
 
 
 def _gait(speed):
@@ -287,6 +312,11 @@ def write(generator, plan, dest):
             else None
         ),
         avg_grade=round(_mean([s["grade"] for s in samples]), 2),
+        impact_load=(
+            _impact_load(samples)
+            if route.sport in IMPACT_LOAD_SPORTS and generator.writes("impact_load")
+            else None
+        ),
         **summary,
     )
 

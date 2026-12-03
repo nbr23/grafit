@@ -330,6 +330,18 @@ def test_vo2_max_updates_after_every_run(demo_db):
     assert {row["delay"] for row in rows} == {10}
 
 
+def test_impact_load_is_on_every_run_and_nothing_else(demo_db):
+    rows = demo_db.conn.execute(
+        "SELECT sport, impact_load, total_distance FROM session_v ORDER BY start_time"
+    ).fetchall()
+    runs = [row for row in rows if row["sport"] == "running"]
+    assert runs
+    assert all(row["impact_load"] is not None for row in runs)
+    assert all(row["impact_load"] is None for row in rows if row["sport"] != "running")
+    for row in runs:
+        assert 1.0 <= row["impact_load"] / row["total_distance"] < 1.8
+
+
 def test_every_night_has_a_sleep_disruption_record(demo_db):
     nights = demo_db.conn.execute("""
         SELECT sa.sleep_start, sa.sleep_end, o.import_id, o.severity
