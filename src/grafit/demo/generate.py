@@ -18,6 +18,7 @@ from grafit.demo import activity as activity_writer
 from grafit.demo.fitwrite import FitWriter, timestamp_16
 from grafit.demo.localtime import to_utc, utc_offset
 from grafit.demo.track import Route, distance_m, semicircles
+from grafit.schema import SUMMARY_FILE_TYPE
 
 MONITORING_INTERVAL_S = 900
 HEART_RATE_INTERVAL_S = 60
@@ -49,6 +50,10 @@ RUNNING_LOAD_EVENING_PROBABILITY = 0.4
 RUNNING_TOLERANCE_HEADROOM = 1.1
 RUNNING_TOLERANCE_CHRONIC_DAYS = 28
 RUNNING_TOLERANCE_TIME_CONSTANT_DAYS = 14
+ROTATED_ACTIVITIES = 3
+# Far enough back that no running-load write in the window would have counted them.
+ROTATED_GAP_DAYS = 14
+ROTATED_SEARCH_DAYS = 60
 
 # Byte width of each string sighting field; names and types come from plane_spotting.
 _SIGHTING_STRING_SIZES = {0: 9, 1: 8, 2: 12, 3: 8, 8: 12, 9: 32, 10: 32, 11: 32, 12: 24, 16: 4}
@@ -456,6 +461,7 @@ class DemoDataGenerator:
         self.end_date = end_date or (datetime.now(UTC).date() - timedelta(days=1))
         self.days = days
         self.start_date = self.end_date - timedelta(days=days - 1)
+        self.summaries = 0
 
     def fitness_at(self, day):
         span = max((self.end_date - self.start_date).days, 1)
@@ -469,6 +475,9 @@ class DemoDataGenerator:
     def activity_for(self, day, plan):
         if day < self.start_date:
             return None
+        return self.scheduled_activity(day, plan)
+
+    def scheduled_activity(self, day, plan):
         rng = random.Random(f"{self.seed}:activity:{day.isoformat()}")
         for slot in self.persona["schedule"].get(str(day.weekday()), []):
             if rng.random() >= slot["probability"]:
@@ -520,14 +529,40 @@ class DemoDataGenerator:
         )
         writer.add("file_creator", software_version=device["software_version"])
 
+    def summary_path(self, dest):
+        if not self.writes("activity_summary"):
+            return None
+        self.summaries += 1
+        return dest / "SUMMARY" / f"{self.device['summary_prefix']}{self.summaries:04d}.FIT"
+
     def write_activity(self, plan, dest, running_load=None):
-        path, session = activity_writer.write(self, plan, dest)
+        paths, session = activity_writer.write(self, plan, dest, self.summary_path(dest))
         if plan.activity["route"].sport not in VO2_MAX_SPORTS:
-            return [path]
+            return paths
         if running_load is not None and session["impact_load"] is not None:
             running_load.add_run(session["impact_load"], session["total_distance"])
         updated = session["end"] + timedelta(seconds=VO2_MAX_DELAY_S)
-        return [path, self.write_vo2_max(plan, updated, dest, running_load)]
+        return [*paths, self.write_vo2_max(plan, updated, dest, running_load)]
+
+    def rotated_plans(self):
+        plans = []
+        newest = self.start_date - timedelta(days=ROTATED_GAP_DAYS)
+        for offset in range(ROTATED_SEARCH_DAYS):
+            plan = DayPlan(self, newest - timedelta(days=offset))
+            plan.activity = self.scheduled_activity(plan.day, plan)
+            if plan.activity:
+                plans.append(plan)
+            if len(plans) == ROTATED_ACTIVITIES:
+                break
+        return plans[::-1]
+
+    def write_rotated_activities(self, dest):
+        written = []
+        for plan in self.rotated_plans():
+            summary_path = self.summary_path(dest)
+            paths, _ = activity_writer.write(self, plan, dest, summary_path, rotated=True)
+            written.extend(paths)
+        return written
 
     def write_vo2_max(self, plan, updated, dest, running_load=None):
         writer = FitWriter()
@@ -924,41 +959,52 @@ class DemoDataGenerator:
 
         writer = FitWriter()
         self.add_file_id(writer, "activity", start)
-        writer.add(
-            "session",
-            timestamp=start,
-            start_time=start,
-            sport="generic",
-            sub_sport="generic",
-            sport_profile_name=plane_spotting.SPORT_PROFILE_NAME,
-            total_elapsed_time=(end - start).total_seconds(),
-            total_timer_time=(end - start).total_seconds(),
-            num_laps=len(sightings) + 1,
-            first_lap_index=0,
-            trigger="activity_end",
-            start_position_lat=semicircles(vantage["lat"]),
-            start_position_long=semicircles(vantage["lon"]),
-        )
+        session = {
+            "timestamp": start,
+            "start_time": start,
+            "sport": "generic",
+            "sub_sport": "generic",
+            "sport_profile_name": plane_spotting.SPORT_PROFILE_NAME,
+            "total_elapsed_time": (end - start).total_seconds(),
+            "total_timer_time": (end - start).total_seconds(),
+            "num_laps": len(sightings) + 1,
+            "first_lap_index": 0,
+            "trigger": "activity_end",
+            "start_position_lat": semicircles(vantage["lat"]),
+            "start_position_long": semicircles(vantage["lon"]),
+        }
+        writer.add("session", **session)
 
         for index, sighting in enumerate(sightings):
             self._write_sighting_lap(writer, sighting, index, "manual")
         # the logger closes with an auto lap duplicating the last sighting
         self._write_sighting_lap(writer, sightings[-1], len(sightings), "session_end", end)
 
-        writer.add(
-            "activity",
-            timestamp=end,
-            local_timestamp=end + timedelta(seconds=tz_offset),
-            total_timer_time=(end - start).total_seconds(),
-            num_sessions=1,
-            type="manual",
-            event="activity",
-            event_type="stop",
-        )
+        activity = {
+            "timestamp": end,
+            "local_timestamp": end + timedelta(seconds=tz_offset),
+            "total_timer_time": (end - start).total_seconds(),
+            "num_sessions": 1,
+            "type": "manual",
+            "event": "activity",
+            "event_type": "stop",
+        }
+        writer.add("activity", **activity)
 
         path = dest / "Activity" / f"{start_local:%Y-%m-%d-%H-%M-%S}.fit"
         _write(path, writer)
-        return path
+        return [path, *self.write_plane_spotting_summary(dest, session, activity)]
+
+    def write_plane_spotting_summary(self, dest, session, activity):
+        summary_path = self.summary_path(dest)
+        if summary_path is None:
+            return []
+        writer = FitWriter()
+        self.add_file_id(writer, SUMMARY_FILE_TYPE, session["start_time"])
+        writer.add("session", **session)
+        writer.add("activity", **activity)
+        _write(summary_path, writer)
+        return [summary_path]
 
     def _sighting(self, rng, template, when, spotting, vantage):
         aircraft = _airframe(rng, template)
@@ -1040,6 +1086,8 @@ class DemoDataGenerator:
         if self.writes("running_load"):
             initial = self.persona["physiology"]["running_tolerance"]
             running_load = RunningLoad(self.start_date, initial)
+        if self.writes("activity_summary"):
+            written.extend(self.write_rotated_activities(dest))
         previous = DayPlan(self, self.start_date - timedelta(days=1))
         for offset in range(self.days):
             day = self.start_date + timedelta(days=offset)
@@ -1067,7 +1115,7 @@ class DemoDataGenerator:
                 one_off = (
                     self.persona["plane_spotting"]["always_sighted"] if day == one_off_day else None
                 )
-                written.append(self.write_plane_spotting(day, dest, one_off=one_off))
+                written.extend(self.write_plane_spotting(day, dest, one_off=one_off))
             previous = plan
         if self.writes("locations"):
             written.append(self.write_locations(dest))

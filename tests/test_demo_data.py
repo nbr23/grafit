@@ -12,7 +12,7 @@ from fitparse import FitFile
 
 from grafit import plane_spotting
 from grafit.demo import weather as demo_weather
-from grafit.demo.generate import generate
+from grafit.demo.generate import ROTATED_ACTIVITIES, generate
 from grafit.demo.localtime import utc_offset
 from grafit.importer import import_directory
 from tests.conftest import DEMO_DAYS, DEMO_END, DEMO_SEED
@@ -96,6 +96,7 @@ def test_file_tree_mirrors_a_garmin_dump(demo_tree):
         "Location",
         "Metrics",
         "SlpDisr",
+        "SUMMARY",
     }
     assert len(list((demo_tree / "Monitor").glob("*.fit"))) == DEMO_DAYS
     assert (demo_tree / "Location" / "Lctns.fit").exists()
@@ -107,8 +108,8 @@ def test_generation_is_deterministic(tmp_path):
     for dest in (first, second):
         generate(dest, days=3, end_date=DEMO_END, seed=DEMO_SEED)
 
-    written = sorted(path.relative_to(first) for path in first.rglob("*.fit"))
-    assert written == sorted(path.relative_to(second) for path in second.rglob("*.fit"))
+    written = sorted(path.relative_to(first) for path in first.rglob("*.[fF][iI][tT]"))
+    assert written == sorted(path.relative_to(second) for path in second.rglob("*.[fF][iI][tT]"))
     for relative in written:
         assert (first / relative).read_bytes() == (second / relative).read_bytes()
 
@@ -320,10 +321,10 @@ def test_overlapping_wrist_temperature_writes_keep_the_newest(demo_db):
 def test_vo2_max_updates_after_every_run(demo_db):
     rows = demo_db.conn.execute("""
         SELECT m.vo2_max, m.update_time - (s.start_time + s.total_elapsed_time) AS delay
-        FROM session s
+        FROM session_v s
         LEFT JOIN max_met_data m
           ON m.update_time BETWEEN s.start_time AND s.start_time + s.total_elapsed_time + 60
-        WHERE s.sport = 'running'
+        WHERE s.sport = 'running' AND NOT s.summary_only
         ORDER BY s.start_time
         """).fetchall()
     assert len(rows) == count(demo_db, "max_met_data")
@@ -350,7 +351,7 @@ def test_impact_load_is_on_every_run_and_nothing_else(demo_db):
 def _runs(db):
     return db.conn.execute("""
         SELECT local_day, start_time + total_elapsed_time AS end_time, impact_load,
-          CAST(total_distance AS INTEGER) AS distance
+          CAST(total_distance AS INTEGER) AS distance, summary_only
         FROM session_v
         WHERE sport = 'running'
         """).fetchall()
@@ -400,13 +401,13 @@ def test_running_load_is_written_several_times_a_day(demo_db):
     assert max(day["writes"] for day in days) >= 3
     after_runs = demo_db.conn.execute("""
         SELECT COUNT(w.id)
-        FROM session s
+        FROM session_v s
         JOIN weekly_running_load w
           ON w.timestamp BETWEEN s.start_time + s.total_elapsed_time
             AND s.start_time + s.total_elapsed_time + 60
         WHERE s.sport = 'running'
         """).fetchone()[0]
-    assert after_runs == len(_runs(demo_db))
+    assert after_runs == sum(not run["summary_only"] for run in _runs(demo_db))
 
 
 def test_running_tolerance_moves_slowly(demo_db):
@@ -569,10 +570,40 @@ def test_sleep_and_sessions_fall_on_the_local_day(demo_db):
     sessions = demo_db.conn.execute("""
         SELECT s.local_day, il.file_path FROM session_v s
         JOIN _import_log il ON il.id = s.import_id
+        WHERE NOT s.summary_only
         """).fetchall()
     assert sessions
     for session in sessions:
         assert Path(session["file_path"]).stem[:10] == session["local_day"]
+
+
+def test_every_activity_has_a_summary_and_the_oldest_only_that(demo_tree, demo_db):
+    activities = list((demo_tree / "Activity").glob("*.fit"))
+    summaries = list((demo_tree / "SUMMARY").glob("*.FIT"))
+    assert len(summaries) == len(activities) + ROTATED_ACTIVITIES
+
+    sessions = demo_db.conn.execute("""
+        SELECT s.local_day, s.summary_only, il.file_id FROM session_v s
+        JOIN _import_log il ON il.id = s.import_id
+        """).fetchall()
+    assert len(sessions) == len(activities) + ROTATED_ACTIVITIES
+    assert count(demo_db, "session") == len(sessions) + len(activities)
+    summary_only = [row for row in sessions if row["summary_only"]]
+    assert len(summary_only) == ROTATED_ACTIVITIES
+    assert all(row["file_id"].startswith("SUMMARY_") for row in summary_only)
+    first = (DEMO_END - timedelta(days=DEMO_DAYS - 1)).isoformat()
+    assert all(row["local_day"] < first for row in summary_only)
+    assert all(row["local_day"] >= first for row in sessions if not row["summary_only"])
+
+    summary_laps = demo_db.conn.execute("""
+        SELECT COUNT(*) FROM lap_v l
+        JOIN device_v d ON d.import_id = l.import_id
+        WHERE d.file_type = 'activity_summary'
+        """).fetchone()[0]
+    rotated_laps = demo_db.conn.execute(
+        "SELECT SUM(num_laps) FROM session_v WHERE summary_only"
+    ).fetchone()[0]
+    assert summary_laps == rotated_laps
 
 
 def test_time_in_zone_matches_the_dashboard_shape(demo_db):

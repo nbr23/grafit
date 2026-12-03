@@ -7,6 +7,7 @@ from datetime import timedelta
 from grafit.demo import track
 from grafit.demo import weather as demo_weather
 from grafit.demo.fitwrite import FitWriter
+from grafit.schema import SUMMARY_FILE_TYPE
 
 RECORD_INTERVAL_S = 2
 LAP_DISTANCE_M = {"cycling": 5000.0}
@@ -212,7 +213,12 @@ def _split_summary_rows(samples, interval_s):
     return rows
 
 
-def write(generator, plan, dest):
+def _add(writers, message_name, **values):
+    for writer in writers:
+        writer.add(message_name, **values)
+
+
+def write(generator, plan, dest, summary_path, rotated=False):
     activity = plan.activity
     route = activity["route"]
     persona = generator.persona
@@ -238,6 +244,9 @@ def write(generator, plan, dest):
     writer = FitWriter()
     generator.add_file_id(writer, "activity", start)
     writer.add("event", timestamp=start, event="timer", event_type="start")
+    summary_writer = FitWriter()
+    generator.add_file_id(summary_writer, SUMMARY_FILE_TYPE, start)
+    both = (writer, summary_writer)
 
     readiness = _stamina(samples, interval_s, physiology["max_hr"], plan.fitness)
     wellness = generator.writes("record_wellness")
@@ -274,7 +283,7 @@ def write(generator, plan, dest):
         samples, start, interval_s, LAP_DISTANCE_M.get(route.sport, DEFAULT_LAP_DISTANCE_M)
     )
     for lap in laps:
-        writer.add("lap", **lap)
+        _add(both, "lap", **lap)
 
     writer.add("event", timestamp=end, event="timer", event_type="stop_all")
 
@@ -285,7 +294,8 @@ def write(generator, plan, dest):
     )
     hr_fraction = summary["avg_heart_rate"] / physiology["max_hr"]
     duration_h = summary["total_elapsed_time"] / 3600.0
-    writer.add(
+    _add(
+        both,
         "session",
         timestamp=end,
         start_time=start,
@@ -325,7 +335,8 @@ def write(generator, plan, dest):
     zones = [0.0] * (len(boundaries) + 1)
     for sample in samples:
         zones[_zone_index(boundaries, sample["heart_rate"])] += interval_s
-    writer.add(
+    _add(
+        both,
         "time_in_zone",
         timestamp=end,
         reference_mesg="session",
@@ -340,9 +351,10 @@ def write(generator, plan, dest):
 
     if route.sport in RUN_WALK_STAND_SPORTS:
         for index, row in enumerate(_split_summary_rows(samples, interval_s)):
-            writer.add("split_summary", timestamp=end, start_time=start, message_index=index, **row)
+            _add(both, "split_summary", timestamp=end, start_time=start, message_index=index, **row)
 
-    writer.add(
+    _add(
+        both,
         "activity",
         timestamp=end,
         local_timestamp=end + timedelta(seconds=plan.tz_offset),
@@ -353,11 +365,14 @@ def write(generator, plan, dest):
         event_type="stop",
     )
 
-    start_local = start + timedelta(seconds=plan.tz_offset)
-    path = dest / "Activity" / f"{start_local:%Y-%m-%d-%H-%M-%S}.fit"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(writer.build())
-    return path, {
+    written = [(summary_path, summary_writer)] if summary_path else []
+    if not rotated:
+        start_local = start + timedelta(seconds=plan.tz_offset)
+        written.insert(0, (dest / "Activity" / f"{start_local:%Y-%m-%d-%H-%M-%S}.fit", writer))
+    for path, built in written:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(built.build())
+    return [path for path, _ in written], {
         "end": end,
         "impact_load": impact_load,
         "total_distance": round(total_distance, 2),

@@ -4,12 +4,14 @@
     "manufacturer": "garmin",
     "garmin_product": "fr945",
     "serial_number": 3141592653,
+    "summary_prefix": "B7Q2",
     "software_version": 1618
   },
   "legacy_device": {
     "manufacturer": "garmin",
     "garmin_product": "fr235",
     "serial_number": 2718281828,
+    "summary_prefix": "A2K9",
     "software_version": 720,
     "omits": [
       "body_battery",
