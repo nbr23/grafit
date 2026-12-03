@@ -111,9 +111,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT COUNT(DISTINCT import_id) as activities\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
+          "queryText": "SELECT COUNT(DISTINCT import_id) as activities\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND sport LIKE '$sport';",
           "queryType": "",
-          "rawQueryText": "SELECT COUNT(DISTINCT import_id) as activities\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
+          "rawQueryText": "SELECT COUNT(DISTINCT import_id) as activities\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND sport LIKE '$sport';",
           "refId": "A"
         }
       ],
@@ -238,9 +238,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
+          "queryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND sport LIKE '$sport';",
           "queryType": "",
-          "rawQueryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
+          "rawQueryText": "SELECT ROUND(SUM(total_distance) / 1000.0, 1) as total_km\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND sport LIKE '$sport';",
           "refId": "A"
         }
       ],
@@ -302,9 +302,9 @@
             "type": "frser-sqlite-datasource",
             "uid": "sqlite-datasource"
           },
-          "queryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
+          "queryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND sport LIKE '$sport';",
           "queryType": "",
-          "rawQueryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session\nWHERE import_id IN (SELECT import_id FROM device_v WHERE '$device' IN ('*', device))\n  AND sport LIKE '$sport';",
+          "rawQueryText": "SELECT SUM(total_ascent) as total_ascent\nFROM session_v\nWHERE '$device' IN ('*', device)\n  AND sport LIKE '$sport';",
           "refId": "A"
         }
       ],

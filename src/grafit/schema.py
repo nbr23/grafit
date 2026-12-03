@@ -320,6 +320,21 @@ def _longest_recording_of_night(start, end):
 ))"""
 
 
+SUMMARY_FILE_TYPE = "activity_summary"
+
+
+# A watch writes a SUMMARY/ file beside each Activity/ file and may rotate the Activity file
+# away first, so a summary only stands in for its activity while no full twin is imported.
+def _summary_with_full_twin(session, device):
+    return f"""{device}.file_type IS '{SUMMARY_FILE_TYPE}' AND EXISTS (
+    SELECT 1 FROM session twin
+    JOIN device_v twin_device ON twin_device.import_id = twin.import_id
+    WHERE twin.start_time = {session}.start_time
+      AND twin_device.serial_number = {device}.serial_number
+      AND twin_device.file_type IS NOT '{SUMMARY_FILE_TYPE}'
+  )"""
+
+
 def generate_extension_tables():
     return """CREATE TABLE IF NOT EXISTS weather_hourly (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -403,6 +418,7 @@ CREATE VIEW device_v AS
 SELECT il.id AS import_id, il.file_id, fi.manufacturer,
   COALESCE(fi.garmin_product, fi.favero_product, fi.product_name, CAST(fi.product AS TEXT)) AS product,
   fi.serial_number,
+  fi.type AS file_type,
   COALESCE(COALESCE(fi.garmin_product, fi.favero_product, fi.product_name, CAST(fi.product AS TEXT)), fi.manufacturer, 'unknown')
     || COALESCE(' ' || fi.serial_number, '') AS device
 FROM _import_log il
@@ -416,6 +432,7 @@ JOIN _import_log il ON r.import_id = il.id;
 DROP VIEW IF EXISTS session_v;
 CREATE VIEW session_v AS
 SELECT s.*, il.file_id, d.device,
+  d.file_type IS '{SUMMARY_FILE_TYPE}' AS summary_only,
   {session_offset} AS tz_offset_seconds,
   {session_start} + {session_offset} AS local_start_time,
   date({session_start} + {session_offset}, 'unixepoch') AS local_day,
@@ -462,12 +479,21 @@ SELECT s.*, il.file_id, d.device,
   ) AS weather_relativehumidity_pct
 FROM session s
 JOIN _import_log il ON s.import_id = il.id
-JOIN device_v d ON d.import_id = s.import_id;
+JOIN device_v d ON d.import_id = s.import_id
+WHERE NOT ({_summary_with_full_twin("s", "d")});
 
 DROP VIEW IF EXISTS lap_v;
 CREATE VIEW lap_v AS
 SELECT l.*, il.file_id FROM lap l
-JOIN _import_log il ON l.import_id = il.id;
+JOIN _import_log il ON l.import_id = il.id
+WHERE NOT EXISTS (
+  SELECT 1 FROM session s
+  JOIN device_v d ON d.import_id = s.import_id
+  WHERE s.import_id = l.import_id
+    AND (s.first_lap_index IS NULL
+      OR l.message_index BETWEEN s.first_lap_index AND s.first_lap_index + s.num_laps - 1)
+    AND {_summary_with_full_twin("s", "d")}
+);
 
 DROP VIEW IF EXISTS sleep_assessment_v;
 CREATE VIEW sleep_assessment_v AS

@@ -8,7 +8,7 @@ from fitparse.profile import MESSAGE_TYPES
 
 from grafit.demo.fitwrite import FitWriter
 from grafit.importer import import_file
-from grafit.schema import ALL_DEVICES
+from grafit.schema import ALL_DEVICES, SUMMARY_FILE_TYPE
 
 DASHBOARDS = resources.files("grafit") / "provisioning" / "dashboards"
 MACRO = re.compile(r"\$\{?(\w+)\}?")
@@ -219,9 +219,15 @@ def _rows(database, name, title, **values):
     return _run(database, _dashboard_target(name, title), **values)
 
 
-def _activity_file(tmp_path, legs, start=LEG_START, distances=None):
+def _activity_file(tmp_path, legs, start=LEG_START, distances=None, serial=None, summary=False):
     writer = FitWriter()
-    writer.add("file_id", type="activity", manufacturer="garmin", time_created=start)
+    writer.add(
+        "file_id",
+        type=SUMMARY_FILE_TYPE if summary else "activity",
+        manufacturer="garmin",
+        serial_number=serial,
+        time_created=start,
+    )
     when, distance, lap_index, sessions = start, 0.0, 0, []
     for index, leg in enumerate(legs):
         leg_start, leg_distance = when, distance
@@ -231,6 +237,8 @@ def _activity_file(tmp_path, legs, start=LEG_START, distances=None):
             distance = leg_distance + leg["speed"] * sample * RECORD_INTERVAL_S
             if distances:
                 distance = distances(sample, distance)
+            if summary:
+                continue
             writer.add(
                 "record",
                 timestamp=stamp,
@@ -273,6 +281,8 @@ def _activity_file(tmp_path, legs, start=LEG_START, distances=None):
         sessions.append((leg_start, when))
     writer.add("activity", timestamp=when, num_sessions=len(legs), type="manual")
     path = tmp_path / "Activity" / f"{start:%Y-%m-%d-%H-%M-%S}.fit"
+    if summary:
+        path = tmp_path / "SUMMARY" / f"{serial or 0}{start:%H%M%S}.FIT"
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(writer.build())
     return path
@@ -315,6 +325,79 @@ def test_activity_summary_panels_show_only_the_selected_leg(multisport_db):
             multisport_db, "activity-summary", "Time in HR Zone", activity=str(session_id)
         )
         assert list(zones)[: len(leg["zones"])] == leg["zones"]
+
+
+RUN = {"sport": "running", "seconds": 1800, "speed": 3.0, "laps": 3, "zones": [600.0, 1200.0]}
+WATCH = 1111
+OTHER_WATCH = 2222
+
+
+def _import(database, *paths):
+    for path in paths:
+        assert import_file(database, path).status == "success"
+
+
+def _overview_totals(database):
+    window = {"__from": "0", "__to": str(2**50)}
+    activities = sum(row[1] for row in _rows(database, "overview", "Total Activities", **window))
+    distance = sum(row["km"] for row in _rows(database, "overview", "Distance by Sport", **window))
+    return activities, distance
+
+
+def test_a_summary_with_a_full_twin_is_counted_once(db, tmp_path):
+    _import(
+        db,
+        _activity_file(tmp_path, LEGS, serial=WATCH, summary=True),
+        _activity_file(tmp_path, LEGS, serial=WATCH),
+    )
+    sessions = db.conn.execute("SELECT * FROM session_v ORDER BY start_time").fetchall()
+    assert [row["sport"] for row in sessions] == [leg["sport"] for leg in LEGS]
+    assert all(row["file_id"].startswith("Activity_") for row in sessions)
+    assert not any(row["summary_only"] for row in sessions)
+    assert [(row["leg_start"], row["leg_end"]) for row in sessions] == [
+        (-(2**63), sessions[1]["start_time"]),
+        (sessions[1]["start_time"], 2**63 - 1),
+    ]
+    assert _overview_totals(db)[0] == len(LEGS)
+    assert db.conn.execute("SELECT COUNT(*) FROM lap_v").fetchone()[0] == sum(
+        leg["laps"] for leg in LEGS
+    )
+    picker = _dashboard_variable("activity-summary", "activity")
+    for leg, session in zip(LEGS, sessions, strict=True):
+        options = _run(db, picker, activity_type=leg["sport"])
+        assert [row["__value"] for row in options] == [session["id"]]
+        laps = _rows(db, "activity-summary", "Lap Splits", activity=str(session["id"]))
+        assert len(laps) == leg["laps"]
+        (zones,) = _rows(db, "activity-summary", "Time in HR Zone", activity=str(session["id"]))
+        assert list(zones)[: len(leg["zones"])] == leg["zones"]
+
+
+def test_a_summary_without_a_full_twin_is_still_counted(db, tmp_path):
+    _import(db, _activity_file(tmp_path, [RUN], serial=WATCH, summary=True))
+    ((session_id, summary_only),) = db.conn.execute("SELECT id, summary_only FROM session_v")
+    assert summary_only == 1
+    activities, distance = _overview_totals(db)
+    assert activities == 1
+    assert distance == pytest.approx(RUN["seconds"] * RUN["speed"] / 1000, abs=0.1)
+    assert db.conn.execute("SELECT COUNT(*) FROM lap_v").fetchone()[0] == RUN["laps"]
+    (option,) = _run(
+        db, _dashboard_variable("activity-summary", "activity"), activity_type="running"
+    )
+    assert option["__value"] == session_id
+    assert option["__text"].endswith("(summary only)")
+    laps = _rows(db, "activity-summary", "Lap Splits", activity=str(session_id))
+    assert len(laps) == RUN["laps"]
+
+
+def test_two_watches_with_the_same_start_time_stay_separate(db, tmp_path):
+    _import(
+        db,
+        _activity_file(tmp_path, [RUN], serial=WATCH),
+        _activity_file(tmp_path, [RUN], serial=OTHER_WATCH, summary=True),
+    )
+    rows = db.conn.execute("SELECT device, summary_only FROM session_v ORDER BY device").fetchall()
+    assert [tuple(row) for row in rows] == [(f"garmin {WATCH}", 0), (f"garmin {OTHER_WATCH}", 1)]
+    assert _overview_totals(db)[0] == 2
 
 
 def test_records_splits_count_only_the_leg_of_their_sport(multisport_db):
