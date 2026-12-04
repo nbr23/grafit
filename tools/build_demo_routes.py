@@ -4,8 +4,8 @@
 # dependencies = []
 # ///
 
-# Not shipped: the generator only reads the routes.json this writes, so demo data stays
-# offline. Route geometry (c) OpenStreetMap contributors, ODbL; elevations from the
+# Authoring-time only: the demo generator reads the committed routes.json this writes, so
+# generating demo data never touches the network. Route geometry (c) OpenStreetMap contributors, ODbL; elevations from the
 # Open-Meteo elevation API (Copernicus DEM GLO-90). Keep that attribution with the data.
 
 import hashlib
