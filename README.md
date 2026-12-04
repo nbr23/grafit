@@ -99,6 +99,8 @@ docker compose up
 
 A `grafit-init` container installs the bundled provisioning, runs `grafit init`, and runs `grafit import ./GARMIN` against shared volumes; Grafana waits for it to finish before starting. Re-running `docker compose up` reuses the database — already-imported files are skipped by hash.
 
+Weather lookups are off by default: uncomment `--fetch-weather` under the `grafit-init` command to enable them.
+
 Grafana is then available at http://localhost:3000.
 
 ## Demo data
